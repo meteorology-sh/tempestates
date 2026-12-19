@@ -77,9 +77,9 @@
     "count": 9
   },
   "z": {
-    "start": 500.0,
-    "stop": 900.0,
-    "count": 2
+    "start": 200.0,
+    "stop": 1000.0,
+    "count": 5
   },
   "members": 6,
   "perturb": {

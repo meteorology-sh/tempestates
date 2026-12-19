@@ -1,7 +1,18 @@
 //! WebAssembly bindings. Thin: all logic lives in `sim-core`.
 
-use sim_core::{Attribute, Config, Sim};
+use sim_core::{Attribute, Config, Sim, SweepSpec};
 use wasm_bindgen::prelude::*;
+
+/// The exact configuration (with its seed) of one run behind a response map: point `i`,
+/// member `m` of the sweep spec embedded in the map. Opening it reproduces that run.
+#[wasm_bindgen]
+pub fn sweep_run_config(spec_json: &str, i: usize, m: usize) -> Result<String, JsError> {
+    let spec = SweepSpec::from_json(spec_json).map_err(|e| JsError::new(&e.to_string()))?;
+    if i >= spec.n_points() || m >= spec.members {
+        return Err(JsError::new("point or member out of range"));
+    }
+    Ok(spec.run_config(i, m).to_json())
+}
 
 /// A run exposed to JavaScript.
 #[wasm_bindgen]

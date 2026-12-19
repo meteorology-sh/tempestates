@@ -13,7 +13,7 @@ It simulates where the agent from one flare release goes relative to a convectiv
 | `crates/sim-core` | Pure Rust engine: config, flow, RNG, simulation loop. No I/O, deterministic |
 | `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json` (response map on all cores) |
 | `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core` |
-| `viewer/` | Vite + TypeScript front end, WebGL2 renderer |
+| `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2) and response-map views (plan, slice, spread, side by side) |
 | `examples/` | Run configurations (JSON) |
 | `scripts/` | WASM build, native/WASM golden check, Weisman–Klemp sounding generator |
 | `docs/` | `ARCHITECTURE.md`, `PARAMETERS.md` (source of every default), `VALIDATION.md` (what is checked and what is not) |
@@ -28,14 +28,14 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 cargo test                                   # physics checks and the golden files
 cargo run --release -p sim-cli -- run examples/v0-baseline.json
 cargo run --release -p sim-cli -- run examples/v1-wk82.json      # V1: sounding, window, AgI activation
-cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82.json -o map.json   # response map (~1 min on 8 cores)
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82.json -o examples/maps/sweep-v1-wk82.map.json   # regenerate the example map (~1.5 min on 8 cores)
 
 scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs   # WASM matches native
 
 cd viewer && npm install && npm run dev      # builds the WASM, serves the viewer
 ```
 
-The viewer takes URL parameters to open a view directly, e.g. `?example=v1-wk82&colour=temperature&t=1500`.
+The viewer takes URL parameters to open a view directly, e.g. `?example=v1-wk82&colour=temperature&t=1500`, or `?view=map&metric=frac_reached_window&z=2` for the response map.
 
 ## Rules
 

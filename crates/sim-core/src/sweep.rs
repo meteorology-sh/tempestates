@@ -314,11 +314,14 @@ impl SweepSpec {
         cfg
     }
 
-    /// The configuration of the run at point `i`, member `m`.
+    /// The configuration of the run at point `i`, member `m`. The release position is the
+    /// storm-relative point plus the storm centre at t = 0, in the ground frame.
     pub fn run_config(&self, i: usize, m: usize) -> Config {
         let mut cfg = self.member_config(m);
-        cfg.source.position = self.point(i);
-        cfg.seed = mix(self.base.seed ^ mix((m as u64) << 32 | i as u64));
+        let [px, py, pz] = self.point(i);
+        let c = cfg.storm.center;
+        cfg.source.position = [c[0] + px, c[1] + py, pz];
+        cfg.seed = mix(self.base.seed ^ mix((m as u64) << 32 | i as u64)) >> 11; // < 2^53
         cfg
     }
 

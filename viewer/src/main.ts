@@ -2,6 +2,7 @@ import init, { Simulation } from "./wasm/sim_wasm.js";
 import v0Baseline from "../../examples/v0-baseline.json?raw";
 import v1Wk82 from "../../examples/v1-wk82.json?raw";
 import { RAMP, Renderer } from "./render";
+import { MapMode } from "./mapmode";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -71,7 +72,8 @@ async function main() {
   const colourSel = $<HTMLSelectElement>("colour");
   for (const name of Object.keys(EXAMPLES)) exampleSel.add(new Option(name, name));
   for (const [key, m] of Object.entries(MODES)) colourSel.add(new Option(m.label, key));
-  // URL parameters open a view directly: ?example=v1-wk82&colour=temperature&t=900
+  // URL parameters open a view directly: ?example=v1-wk82&colour=temperature&t=900, or
+  // ?view=map&metric=frac_ingested&z=0&y=4&point=42&compare=A:agi.activated_total.m25
   const params = new URLSearchParams(location.search);
   if (params.get("example") && EXAMPLES[params.get("example")!]) exampleSel.value = params.get("example")!;
   if (params.get("colour") && MODES[params.get("colour")!]) colourSel.value = params.get("colour")!;
@@ -80,6 +82,40 @@ async function main() {
   let sim: Simulation | null = null;
   let cfg: any = null;
   let playing = true;
+  let mode: "plume" | "map" = "plume";
+  let plumeBadge = "";
+  const setBadge = (t: string) => ($("badge").textContent = t);
+
+  const mapMode = new MapMode(
+    {
+      badgeFor: (fid) => BADGE[fid] ?? fid,
+      setBadge,
+      openInPlume: (configJson, label) => {
+        let opt = Array.from(exampleSel.options).find((o) => o.value === "(from map)");
+        if (!opt) exampleSel.add((opt = new Option("(from map)", "(from map)")));
+        opt.text = `(from map: ${label})`;
+        exampleSel.value = "(from map)";
+        configBox.value = configJson;
+        setMode("plume");
+        start();
+      },
+    },
+    params,
+  );
+
+  function setMode(m: "plume" | "map") {
+    mode = m;
+    $("tab-plume").classList.toggle("on", m === "plume");
+    $("tab-map").classList.toggle("on", m === "map");
+    $("plume-panel").hidden = m !== "plume";
+    $("map-panel").hidden = m !== "map";
+    $("view").hidden = m !== "plume";
+    $("mapview").hidden = m !== "map";
+    mapMode.show(m === "map");
+    if (m === "plume") setBadge(plumeBadge);
+  }
+  $("tab-plume").addEventListener("click", () => setMode("plume"));
+  $("tab-map").addEventListener("click", () => setMode("map"));
 
   function legend() {
     const m = MODES[colourSel.value];
@@ -97,7 +133,8 @@ async function main() {
       sim = new Simulation(configBox.value);
       cfg = JSON.parse(configBox.value);
       const fid = sim.fidelity();
-      $("badge").textContent = BADGE[fid] ?? fid;
+      plumeBadge = BADGE[fid] ?? fid;
+      if (mode === "plume") setBadge(plumeBadge);
       for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && fid !== "V1";
       if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
       const v1 = JSON.parse(sim.summary_json()).v1;
@@ -118,6 +155,7 @@ async function main() {
   }
 
   exampleSel.addEventListener("change", () => {
+    if (!EXAMPLES[exampleSel.value]) return;
     configBox.value = EXAMPLES[exampleSel.value];
     start();
   });
@@ -147,9 +185,15 @@ async function main() {
     $("play").textContent = "Play";
   }
 
+  if (params.get("view") === "map") setMode("map");
+
   const speed = $<HTMLInputElement>("speed");
   let lastSummary = 0;
   function frame(now: number) {
+    if (mode === "map") {
+      requestAnimationFrame(frame);
+      return;
+    }
     if (sim) {
       if (playing && !sim.finished()) sim.step(Number(speed.value));
       const mode = MODES[colourSel.value];
