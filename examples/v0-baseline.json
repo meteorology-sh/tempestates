@@ -1,0 +1,28 @@
+{
+  "seed": 20260101,
+  "dt": 2.0,
+  "duration": 1200.0,
+  "particles": 20000,
+  "storm": {
+    "center": [0.0, 0.0],
+    "motion": [8.0, 3.0],
+    "cloud_base": 1500.0,
+    "top": 12000.0,
+    "updraft_radius": 3000.0,
+    "w_max": 20.0,
+    "ingest_w_threshold": 1.0
+  },
+  "wind": [
+    { "z": 0.0, "u": 4.0, "v": 2.0 },
+    { "z": 3000.0, "u": 8.0, "v": 3.0 },
+    { "z": 12000.0, "u": 20.0, "v": 5.0 }
+  ],
+  "diffusion": { "k_h": 50.0, "k_v": 20.0 },
+  "source": {
+    "agent": "agi",
+    "position": [-4000.0, -1000.0, 1200.0],
+    "platform_velocity": [0.0, 0.0, 0.0],
+    "burn_duration": 330.0,
+    "mass_g": 200.0
+  }
+}
