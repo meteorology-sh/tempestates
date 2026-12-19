@@ -101,6 +101,9 @@ pub struct AgiSummary {
 pub struct V1Summary {
     /// Lifting condensation level of the surface parcel = cloud base, m.
     pub lcl_m: f64,
+    /// CAPE of the surface parcel in the input sounding, J/kg (see `Thermo::cape_j_kg`).
+    #[serde(default)]
+    pub cape_j_kg: f64,
     /// Seeding window `[cold, warm]`, °C.
     pub window_c: [f64; 2],
     /// Heights of the window's warm and cold edges in the environment, m.
@@ -140,6 +143,9 @@ pub struct Summary {
     /// Fraction of emitted particles that have felt an updraft of at least the threshold.
     pub frac_ingested: f64,
     pub max_height_m: f64,
+    /// 0–6 km bulk shear of the input wind profile, m/s.
+    #[serde(default)]
+    pub bulk_shear_0_6km_m_s: f64,
     #[serde(default)]
     pub fate: Fate,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -451,6 +457,7 @@ impl<F: Flow> Sim<F> {
             frac_above_cloud_base: above as f64 / m,
             frac_ingested: ingested as f64 / m,
             max_height_m: zmax,
+            bulk_shear_0_6km_m_s: self.cfg.bulk_shear_m_s(0.0, 6000.0),
             fate: Fate {
                 in_updraft: fate[0] as f64 / m,
                 detrained_aloft: fate[1] as f64 / m,
@@ -510,6 +517,7 @@ impl<F: Flow> Sim<F> {
         let (we, wc) = (th.window_env(), th.window_core());
         Some(V1Summary {
             lcl_m: th.lcl_m(),
+            cape_j_kg: th.cape_j_kg(),
             window_c: th.window_c(),
             window_env_m: [we.warm_edge_m, we.cold_edge_m],
             window_core_m: [wc.warm_edge_m, wc.cold_edge_m],

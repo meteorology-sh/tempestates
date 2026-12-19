@@ -19,6 +19,19 @@ Status of the checks in the proposal's validation table (§6). None of them uses
 
 The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.635, 0.642, 0.646, 0.646, 0.646 and reached-window fraction 0.373, 0.382, 0.386, 0.389, 0.388. Across three seeds the reached-window fraction spreads by 0.008 at 5000 particles, 0.003 at 20 000, and 0.001 at 80 000.
 
+## Response map (WP 4)
+
+| Check | Test | Result |
+|---|---|---|
+| Thread count does not change the map | `sim-cli/tests/parallel.rs` | Identical maps on 1, 3, and 8 threads, equal to the single-threaded reference |
+| Points follow the documented order | `sweep::points_follow_the_documented_order` | Exact |
+| A member's storm is shared by every point; members differ; factors stay in range | `sweep::members_share_perturbations_across_points_and_stay_in_range` | Pass |
+| Statistics with undefined values | `sweep::statistics_handle_missing_values` | Mean, sample sd, min, max, and `n` correct; all-undefined metrics omitted |
+| Near and far releases separate | `sweep::v0_sweep_has_no_v1_metrics_and_separates_near_from_far` | A release 2 km from the axis is mostly ingested; one 40 km away never is |
+| CAPE of the WK82 sounding | `sweep::v1_sweep_reports_activation_and_the_environment` | 2042 J/kg with q_v0 = 14 g/kg (temperature-based); the commonly quoted value for this sounding is about 2200 J/kg with virtual temperature, from memory |
+
+The example sweep (162 points × 6 members × 1000 particles) takes 50 s on 8 threads. In it, releases on the east side of the storm are ingested and releases on the west side are not, because the prescribed storm moves faster than the low-level wind, so storm-relative inflow comes from the east. That is a property of the prescribed fields, not a finding.
+
 ## V0/V1: storm-structure checks
 
 **`curic2006dispersion` shear dependence: recorded as a structural limit, not run.** In ARPS (600 m horizontal, 300 m vertical grid), strong low-level directional shear produced a flank vortex pair that carried agent released below cloud base to the rear and periphery of the cloud; without directional shear almost all agent entered the main updraft (full text). The V0/V1 updraft is axisymmetric and has no vertical vorticity, so it cannot generate that vortex pair under any hodograph; changing the wind profile only changes where the plume is advected. A V0 run that "found no shear effect" would be the prescribed storm answering the question it assumes. The check stays with V2, as the proposal's table says.
