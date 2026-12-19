@@ -1,11 +1,73 @@
-//! Analytic and conservation checks for the V0 engine (docs/ARCHITECTURE.md, validation table).
+//! Analytic, conservation, well-mixed, and convergence checks for the transport
+//! (docs/VALIDATION.md, layer V0).
 
-use sim_core::{Config, Flow, KinematicStorm, Sim};
+use sim_core::{Config, Flow, KinematicStorm, Sim, Vec3, VerticalDiffusivity};
 
 const BASELINE: &str = include_str!("../../../examples/v0-baseline.json");
 
 fn baseline() -> Config {
     Config::from_json(BASELINE).expect("baseline parses")
+}
+
+/// Moments of the emitted particle cloud: mean and variance per axis.
+fn moments<F: Flow>(sim: &Sim<F>) -> (Vec3, Vec3) {
+    let mut pos = Vec::new();
+    sim.storm_relative_positions(&mut pos);
+    let n = (pos.len() / 3) as f64;
+    let mut mean = [0.0; 3];
+    for p in pos.chunks(3) {
+        for k in 0..3 {
+            mean[k] += f64::from(p[k]) / n;
+        }
+    }
+    let mut var = [0.0; 3];
+    for p in pos.chunks(3) {
+        for k in 0..3 {
+            var[k] += (f64::from(p[k]) - mean[k]).powi(2) / n;
+        }
+    }
+    (mean, var)
+}
+
+/// A point release with given diffusivities, for the analytic flows.
+fn point_release(pos: Vec3, k_h: f64, k_v: f64, duration: f64) -> Config {
+    let mut cfg = baseline();
+    cfg.particles = 20_000;
+    cfg.source.position = pos;
+    cfg.source.burn_duration = 0.0;
+    cfg.diffusion.k_h = k_h;
+    cfg.diffusion.k_v = k_v;
+    cfg.duration = duration;
+    cfg.dt = 2.0;
+    cfg
+}
+
+/// Linear shear `u = alpha z`.
+struct Shear {
+    alpha: f64,
+}
+
+impl Flow for Shear {
+    fn velocity(&self, p: Vec3, _t: f64) -> Vec3 {
+        [self.alpha * p[2], 0.0, 0.0]
+    }
+    fn updraft(&self, _p: Vec3, _t: f64) -> f64 {
+        0.0
+    }
+}
+
+/// Solid-body rotation about the origin.
+struct Rotation {
+    omega: f64,
+}
+
+impl Flow for Rotation {
+    fn velocity(&self, p: Vec3, _t: f64) -> Vec3 {
+        [-self.omega * p[1], self.omega * p[0], 0.0]
+    }
+    fn updraft(&self, _p: Vec3, _t: f64) -> f64 {
+        0.0
+    }
 }
 
 #[test]
@@ -35,6 +97,142 @@ fn uniform_wind_advects_exactly() {
 }
 
 #[test]
+fn shear_flow_moments_match_the_analytic_solution() {
+    // x(t) = x0 + alpha z0 t; var x = 2 K_h t + (2/3) alpha² K_v t³; var y = var z = 2 K t.
+    let (alpha, k, t, z0) = (0.005, 10.0, 600.0, 5000.0);
+    let mut sim = Sim::with_flow(point_release([0.0, 0.0, z0], k, k, t), Shear { alpha }).unwrap();
+    sim.run();
+    let (mean, var) = moments(&sim);
+    assert!(
+        (mean[0] - alpha * z0 * t).abs() < 10.0,
+        "mean x {}",
+        mean[0]
+    );
+    assert!(mean[1].abs() < 10.0 && (mean[2] - z0).abs() < 10.0);
+    let var_x = 2.0 * k * t + 2.0 / 3.0 * alpha * alpha * k * t.powi(3);
+    let rel = |got: f64, want: f64| (got / want - 1.0).abs();
+    eprintln!(
+        "shear: mean x {:.1} (want {:.1}); var x/y/z ratio to analytic {:.4} {:.4} {:.4}",
+        mean[0],
+        alpha * z0 * t,
+        var[0] / var_x,
+        var[1] / (2.0 * k * t),
+        var[2] / (2.0 * k * t)
+    );
+    assert!(rel(var[0], var_x) < 0.04, "var x {} vs {var_x}", var[0]);
+    assert!(rel(var[1], 2.0 * k * t) < 0.04, "var y {}", var[1]);
+    assert!(rel(var[2], 2.0 * k * t) < 0.04, "var z {}", var[2]);
+}
+
+#[test]
+fn solid_body_rotation_returns_the_blob_after_one_period() {
+    let period = 1200.0;
+    let omega = core::f64::consts::TAU / period;
+    let start = [3000.0, 0.0, 5000.0];
+    // Without diffusion every particle comes back to the start (Heun phase error ~0.3 m).
+    let mut sim =
+        Sim::with_flow(point_release(start, 0.0, 0.0, period), Rotation { omega }).unwrap();
+    sim.run();
+    let (mean, _) = moments(&sim);
+    eprintln!(
+        "rotation, no diffusion: return error ({:.3}, {:.3}) m",
+        mean[0] - start[0],
+        mean[1]
+    );
+    assert!(
+        (mean[0] - start[0]).abs() < 1.0 && mean[1].abs() < 1.0,
+        "{mean:?}"
+    );
+    // With diffusion the blob stays centred and spreads isotropically: var = 2 K t per axis.
+    let k = 10.0;
+    let mut sim = Sim::with_flow(point_release(start, k, k, period), Rotation { omega }).unwrap();
+    sim.run();
+    let (mean, var) = moments(&sim);
+    eprintln!(
+        "rotation with K: centre offset ({:.2}, {:.2}) m; var/2Kt {:.4} {:.4}",
+        mean[0] - start[0],
+        mean[1],
+        var[0] / (2.0 * k * period),
+        var[1] / (2.0 * k * period)
+    );
+    assert!(
+        (mean[0] - start[0]).abs() < 5.0 && mean[1].abs() < 5.0,
+        "{mean:?}"
+    );
+    for (axis, v) in var.iter().enumerate() {
+        assert!(
+            (v / (2.0 * k * period) - 1.0).abs() < 0.04,
+            "var[{axis}] {v}"
+        );
+    }
+}
+
+/// Run uniformly spread particles in a reflecting slab [0, h] and return the chi-square
+/// of their final histogram against uniform (10 bins, 9 degrees of freedom).
+fn slab_chi_square(kv: &VerticalDiffusivity, h: f64, with_drift: bool) -> f64 {
+    let (n, dt, steps, bins) = (20_000usize, 1.0, 3000, 10usize);
+    let mut rng = sim_core::rng::Rng::new(99);
+    let mut z: Vec<f64> = (0..n).map(|i| (i as f64 + 0.5) / n as f64 * h).collect();
+    for _ in 0..steps {
+        for zi in z.iter_mut() {
+            let nz = rng.normal();
+            let dz = if with_drift {
+                kv.displacement(*zi, dt, nz)
+            } else {
+                let (k, _) = kv.k_and_gradient(*zi);
+                (2.0 * k * dt).sqrt() * nz
+            };
+            let mut znew = *zi + dz;
+            if znew < 0.0 {
+                znew = -znew;
+            }
+            if znew > h {
+                znew = 2.0 * h - znew;
+            }
+            *zi = znew;
+        }
+    }
+    let mut counts = vec![0usize; bins];
+    for zi in &z {
+        counts[((zi / h * bins as f64) as usize).min(bins - 1)] += 1;
+    }
+    let expect = n as f64 / bins as f64;
+    counts
+        .iter()
+        .map(|&c| (c as f64 - expect).powi(2) / expect)
+        .sum()
+}
+
+#[test]
+fn well_mixed_condition_holds_with_drift_and_fails_without() {
+    // A stratified diffusivity: weak near the ground, strong in the middle, weak on top.
+    let kv = VerticalDiffusivity::profile(vec![
+        (0.0, 0.5),
+        (300.0, 30.0),
+        (700.0, 30.0),
+        (1000.0, 2.0),
+    ]);
+    let with = slab_chi_square(&kv, 1000.0, true);
+    let without = slab_chi_square(&kv, 1000.0, false);
+    eprintln!("well-mixed chi² (9 dof): with drift {with:.1}, without {without:.1}");
+    // 9 degrees of freedom: chi² < 30 has p ≈ 0.0004 under uniformity.
+    assert!(with < 30.0, "chi² with drift {with}");
+    assert!(
+        without > 300.0,
+        "chi² without drift {without}: the test has no power"
+    );
+}
+
+#[test]
+fn constant_diffusivity_has_no_drift() {
+    let kv = VerticalDiffusivity::constant(20.0);
+    assert_eq!(kv.displacement(1234.0, 2.0, 0.0), 0.0);
+    let p = VerticalDiffusivity::profile(vec![(0.0, 1.0), (100.0, 11.0)]);
+    assert_eq!(p.k_and_gradient(50.0), (6.0, 0.1));
+    assert_eq!(p.k_and_gradient(500.0), (11.0, 0.0));
+}
+
+#[test]
 fn same_seed_same_run_different_seed_differs() {
     let run = |seed: u64| {
         let mut cfg = baseline();
@@ -59,6 +257,29 @@ fn mass_is_conserved_once_emission_finishes() {
     let s = sim.summary();
     assert_eq!(s.emitted, 3000);
     assert!((s.mass_g - 200.0).abs() < 1e-9);
+}
+
+#[test]
+fn fate_fractions_partition_the_plume() {
+    let mut cfg = baseline();
+    cfg.particles = 4000;
+    let mut sim = Sim::new(cfg).unwrap();
+    for _ in 0..3 {
+        for _ in 0..150 {
+            sim.step();
+        }
+        let s = sim.summary();
+        let f = &s.fate;
+        let total = f.in_updraft
+            + f.detrained_aloft
+            + f.detrained_below_base
+            + f.missed_below_base
+            + f.missed_aloft;
+        assert!((total - 1.0).abs() < 1e-12, "{f:?}");
+        assert!(f.in_updraft <= s.frac_ingested + 1e-12);
+        let ever = f.in_updraft + f.detrained_aloft + f.detrained_below_base;
+        assert!((ever - s.frac_ingested).abs() < 1e-12);
+    }
 }
 
 #[test]
@@ -100,12 +321,58 @@ fn release_in_the_core_is_ingested_and_far_release_is_not() {
 }
 
 #[test]
+fn metrics_converge_in_timestep_and_particle_count() {
+    let run = |dt: f64, particles: usize| {
+        let mut cfg = baseline();
+        cfg.dt = dt;
+        cfg.particles = particles;
+        let mut sim = Sim::new(cfg).unwrap();
+        sim.run();
+        sim.summary()
+    };
+    // Timestep: halving dt from the baseline's 2 s moves the metrics by less than the
+    // sampling error of 20 000 particles (about 0.003 in a fraction).
+    let (a, b) = (run(2.0, 20_000), run(1.0, 20_000));
+    assert!((a.frac_ingested - b.frac_ingested).abs() < 0.01);
+    assert!((a.frac_above_cloud_base - b.frac_above_cloud_base).abs() < 0.01);
+    assert!((a.mean_position[2] / b.mean_position[2] - 1.0).abs() < 0.02);
+    // Particle count: a small run lies within three binomial standard errors of a large one.
+    eprintln!(
+        "dt 2 vs 1: ingested {:.5} {:.5}; above base {:.5} {:.5}; mean z {:.1} {:.1}",
+        a.frac_ingested,
+        b.frac_ingested,
+        a.frac_above_cloud_base,
+        b.frac_above_cloud_base,
+        a.mean_position[2],
+        b.mean_position[2]
+    );
+    let (small, large) = (run(2.0, 4000), run(2.0, 64_000));
+    eprintln!(
+        "N 4000 vs 64000: ingested {:.5} {:.5}",
+        small.frac_ingested, large.frac_ingested
+    );
+    let f = large.frac_ingested;
+    let se = (f * (1.0 - f) / 4000.0).sqrt();
+    assert!(
+        (small.frac_ingested - f).abs() < 3.0 * se,
+        "{} vs {f}",
+        small.frac_ingested
+    );
+}
+
+#[test]
 fn bad_configs_are_rejected() {
     let mut cfg = baseline();
     cfg.dt = 0.0;
     assert!(Sim::new(cfg).is_err());
     let mut cfg = baseline();
     cfg.wind.reverse();
+    assert!(cfg.validate().is_err());
+    let mut cfg = baseline();
+    cfg.diffusion.k_v_profile = Some(vec![
+        sim_core::DiffusivityLevel { z: 100.0, k: 1.0 },
+        sim_core::DiffusivityLevel { z: 50.0, k: 1.0 },
+    ]);
     assert!(cfg.validate().is_err());
     assert!(Config::from_json("{\"seed\": 1}").is_err());
 }

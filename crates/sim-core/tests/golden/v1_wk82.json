@@ -1,0 +1,71 @@
+{
+  "fidelity": "V1",
+  "seed": 20260101,
+  "time_s": 1800.0,
+  "particles": 20000,
+  "emitted": 20000,
+  "mass_g": 200.0,
+  "mean_position": [
+    12565.25261965682,
+    4724.761358079361,
+    4669.477825408566
+  ],
+  "mean_storm_relative": [
+    -1834.7473803431803,
+    -675.2386419206387,
+    4669.477825408566
+  ],
+  "cloud_base_m": 999.3428914422044,
+  "frac_above_cloud_base": 0.7315,
+  "frac_ingested": 0.6459,
+  "max_height_m": 11499.159977810585,
+  "fate": {
+    "in_updraft": 0.5345,
+    "detrained_aloft": 0.11095,
+    "detrained_below_base": 0.00045,
+    "missed_below_base": 0.26305,
+    "missed_aloft": 0.09105
+  },
+  "v1": {
+    "lcl_m": 999.3428914422044,
+    "window_c": [
+      -15.0,
+      -5.0
+    ],
+    "window_env_m": [
+      4474.777448071213,
+      5965.671641791046
+    ],
+    "window_core_m": [
+      5524.463268945697,
+      7126.96365487389
+    ],
+    "frac_reached_window": 0.3855,
+    "time_to_window_s": {
+      "p10": 1084.3293375205496,
+      "p50": 1326.7084510939783,
+      "p90": 1596.1420793308755
+    },
+    "time_in_window_s": {
+      "p10": 88.0,
+      "p50": 106.0,
+      "p90": 118.0
+    },
+    "agi": {
+      "activated_in_window": {
+        "o24": 0.35037190396007206,
+        "m25": 0.0064217874321156115
+      },
+      "activated_total": {
+        "o24": 0.35266856222703685,
+        "m25": 0.019496819056474216
+      },
+      "frac_in_window_extrapolated": 0.9556420233463035,
+      "frac_total_extrapolated": 0.9586607034932915,
+      "measured_range_c": [
+        -8.3,
+        -5.1
+      ]
+    }
+  }
+}

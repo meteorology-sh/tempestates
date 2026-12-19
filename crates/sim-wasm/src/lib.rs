@@ -1,6 +1,6 @@
 //! WebAssembly bindings. Thin: all logic lives in `sim-core`.
 
-use sim_core::{Config, Sim};
+use sim_core::{Attribute, Config, Sim};
 use wasm_bindgen::prelude::*;
 
 /// A run exposed to JavaScript.
@@ -12,7 +12,7 @@ pub struct Simulation {
 
 #[wasm_bindgen]
 impl Simulation {
-    /// Build a run from a JSON configuration. Throws a string on an invalid config.
+    /// Build a run from a JSON configuration. Throws on an invalid config.
     #[wasm_bindgen(constructor)]
     pub fn new(config_json: &str) -> Result<Simulation, JsError> {
         let cfg = Config::from_json(config_json).map_err(|e| JsError::new(&e.to_string()))?;
@@ -47,13 +47,27 @@ impl Simulation {
         self.buf.clone()
     }
 
+    /// One value per emitted particle, same order as `positions`. `kind` is one of
+    /// `age`, `height`, `temperature`, `ingested`, `window_time`, `activated_o24`.
+    pub fn attribute(&mut self, kind: &str) -> Result<Vec<f32>, JsError> {
+        let a = Attribute::parse(kind)
+            .ok_or_else(|| JsError::new(&format!("unknown attribute {kind}")))?;
+        self.sim.attribute(a, &mut self.buf);
+        Ok(self.buf.clone())
+    }
+
     /// Run summary as JSON.
     pub fn summary_json(&self) -> String {
         self.sim.summary_json()
     }
 
-    /// Fidelity layer badge text.
-    pub fn fidelity() -> String {
-        sim_core::FIDELITY.to_string()
+    /// Fidelity layer of this run (`V0` or `V1`), for the badge.
+    pub fn fidelity(&self) -> String {
+        self.sim.fidelity().to_string()
+    }
+
+    /// Cloud base used by this run, m.
+    pub fn cloud_base(&self) -> f64 {
+        self.sim.cloud_base()
     }
 }

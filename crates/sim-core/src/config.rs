@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Which agent the release carries. V0 only labels it; V1 will give each its own physics.
+/// Which agent the release carries. Only silver iodide has an activation step (V1);
+/// hygroscopic releases are tracked for delivery only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Agent {
@@ -32,8 +33,10 @@ pub struct StormParams {
     pub center: [f64; 2],
     /// Storm motion, m/s (ground frame).
     pub motion: [f64; 2],
-    /// Cloud-base height above ground, m.
-    pub cloud_base: f64,
+    /// Cloud-base height above ground, m. Required without `thermo`; with `thermo` it must
+    /// be omitted, because cloud base is then the lifting condensation level of the sounding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud_base: Option<f64>,
     /// Updraft depth: the updraft is nonzero from the ground to this height, m.
     pub top: f64,
     /// Horizontal e-folding radius of the updraft, m.
@@ -41,17 +44,33 @@ pub struct StormParams {
     /// Peak updraft speed, m/s.
     pub w_max: f64,
     /// A particle counts as ingested once it has felt at least this updraft speed, m/s.
+    /// Above cloud base the same threshold marks a particle as in cloud (V1).
     pub ingest_w_threshold: f64,
 }
 
-/// Constant eddy diffusivities. Placeholder for a stochastic turbulence model.
+/// One level of a vertical eddy-diffusivity profile.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct DiffusivityLevel {
+    /// Height above ground, m.
+    pub z: f64,
+    /// Vertical eddy diffusivity, m²/s.
+    pub k: f64,
+}
+
+/// Eddy diffusivities for the random-displacement turbulence model.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DiffusionParams {
-    /// Horizontal, m²/s.
+    /// Horizontal, m²/s (constant).
     pub k_h: f64,
-    /// Vertical, m²/s.
+    /// Vertical, m²/s, used when `k_v_profile` is absent.
     pub k_v: f64,
+    /// Optional height-dependent vertical diffusivity, piecewise linear in z, strictly
+    /// increasing z, clamped outside. Overrides `k_v`. The transport adds the drift dK/dz
+    /// so the well-mixed condition holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub k_v_profile: Option<Vec<DiffusivityLevel>>,
 }
 
 /// The release: a moving line source, one flare burning along the platform path.
@@ -67,6 +86,31 @@ pub struct SourceParams {
     pub burn_duration: f64,
     /// Mass released, g. Split equally over the simulated particles.
     pub mass_g: f64,
+}
+
+/// One sounding level.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoundingLevel {
+    /// Height above ground, m.
+    pub z: f64,
+    /// Temperature, °C.
+    pub t_c: f64,
+    /// Dew point, °C.
+    pub td_c: f64,
+}
+
+/// Sounding thermodynamics (fidelity layer V1). Present means the run is V1.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThermoParams {
+    /// Surface pressure, hPa.
+    pub surface_pressure_hpa: f64,
+    /// Environmental sounding: first level at z = 0, strictly increasing z, reaching at
+    /// least `storm.top`. Linear in z between levels.
+    pub sounding: Vec<SoundingLevel>,
+    /// Seeding temperature window `[cold, warm]`, °C.
+    pub window_c: [f64; 2],
 }
 
 /// A complete run description.
@@ -85,6 +129,9 @@ pub struct Config {
     pub wind: Vec<WindLevel>,
     pub diffusion: DiffusionParams,
     pub source: SourceParams,
+    /// Sounding thermodynamics. Absent: layer V0. Present: layer V1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermo: Option<ThermoParams>,
 }
 
 /// Why a configuration was rejected.
@@ -99,6 +146,14 @@ impl core::fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
+fn bad<T>(msg: &str) -> Result<T, ConfigError> {
+    Err(ConfigError(msg.to_string()))
+}
+
+fn finite(xs: &[f64]) -> bool {
+    xs.iter().all(|x| x.is_finite())
+}
+
 impl Config {
     /// Parse and validate a JSON configuration.
     pub fn from_json(s: &str) -> Result<Self, ConfigError> {
@@ -107,11 +162,16 @@ impl Config {
         Ok(cfg)
     }
 
-    pub fn validate(&self) -> Result<(), ConfigError> {
-        fn bad<T>(msg: &str) -> Result<T, ConfigError> {
-            Err(ConfigError(msg.to_string()))
+    /// Fidelity layer this configuration runs at.
+    pub fn fidelity(&self) -> &'static str {
+        if self.thermo.is_some() {
+            "V1"
+        } else {
+            "V0"
         }
-        let finite = |xs: &[f64]| xs.iter().all(|x| x.is_finite());
+    }
+
+    pub fn validate(&self) -> Result<(), ConfigError> {
         if !(self.dt.is_finite() && self.dt > 0.0) {
             return bad("dt must be positive");
         }
@@ -124,18 +184,26 @@ impl Config {
         let s = &self.storm;
         if !(finite(&s.center)
             && finite(&s.motion)
-            && finite(&[
-                s.cloud_base,
-                s.top,
-                s.updraft_radius,
-                s.w_max,
-                s.ingest_w_threshold,
-            ]))
+            && finite(&[s.top, s.updraft_radius, s.w_max, s.ingest_w_threshold]))
         {
             return bad("storm values must be finite");
         }
-        if !(s.top > s.cloud_base && s.cloud_base >= 0.0) {
-            return bad("storm needs 0 <= cloud_base < top");
+        if s.top <= 0.0 {
+            return bad("storm top must be positive");
+        }
+        match (s.cloud_base, &self.thermo) {
+            (Some(_), Some(_)) => {
+                return bad(
+                    "omit storm.cloud_base when thermo is set: cloud base is the sounding's LCL",
+                )
+            }
+            (None, None) => return bad("storm.cloud_base is required when thermo is absent"),
+            (Some(cb), None) => {
+                if !(cb.is_finite() && cb >= 0.0 && cb < s.top) {
+                    return bad("storm needs 0 <= cloud_base < top");
+                }
+            }
+            (None, Some(_)) => {}
         }
         if s.updraft_radius <= 0.0 {
             return bad("updraft_radius must be positive");
@@ -153,6 +221,17 @@ impl Config {
         if !(finite(&[d.k_h, d.k_v]) && d.k_h >= 0.0 && d.k_v >= 0.0) {
             return bad("diffusivities must be finite and non-negative");
         }
+        if let Some(p) = &d.k_v_profile {
+            if p.is_empty() {
+                return bad("k_v_profile needs at least one level");
+            }
+            if !p.iter().all(|l| finite(&[l.z, l.k]) && l.k >= 0.0) {
+                return bad("k_v_profile values must be finite and k non-negative");
+            }
+            if !p.windows(2).all(|w| w[1].z > w[0].z) {
+                return bad("k_v_profile levels must have strictly increasing z");
+            }
+        }
         let src = &self.source;
         if !(finite(&src.position)
             && finite(&src.platform_velocity)
@@ -165,6 +244,47 @@ impl Config {
         }
         if src.burn_duration < 0.0 || src.mass_g < 0.0 {
             return bad("burn_duration and mass_g must be non-negative");
+        }
+        if let Some(th) = &self.thermo {
+            th.validate(s.top)?;
+        }
+        Ok(())
+    }
+}
+
+impl ThermoParams {
+    fn validate(&self, storm_top: f64) -> Result<(), ConfigError> {
+        let p = self.surface_pressure_hpa;
+        if !(p.is_finite() && (500.0..=1100.0).contains(&p)) {
+            return bad("surface_pressure_hpa must be between 500 and 1100");
+        }
+        let snd = &self.sounding;
+        if snd.len() < 2 {
+            return bad("sounding needs at least two levels");
+        }
+        if !snd.iter().all(|l| finite(&[l.z, l.t_c, l.td_c])) {
+            return bad("sounding values must be finite");
+        }
+        if snd[0].z != 0.0 {
+            return bad(
+                "the first sounding level must be at z = 0 (the parcel starts at the surface)",
+            );
+        }
+        if !snd.windows(2).all(|w| w[1].z > w[0].z) {
+            return bad("sounding levels must have strictly increasing z");
+        }
+        if !snd
+            .iter()
+            .all(|l| l.td_c <= l.t_c && l.t_c > -100.0 && l.t_c < 60.0)
+        {
+            return bad("sounding needs -100 < t_c < 60 and td_c <= t_c");
+        }
+        if snd[snd.len() - 1].z < storm_top {
+            return bad("sounding must reach storm.top");
+        }
+        let [cold, warm] = self.window_c;
+        if !(finite(&self.window_c) && cold < warm && warm <= 0.0) {
+            return bad("window_c must be [cold, warm] with cold < warm <= 0");
         }
         Ok(())
     }

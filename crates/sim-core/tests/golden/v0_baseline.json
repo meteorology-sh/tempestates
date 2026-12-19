@@ -15,7 +15,15 @@
     -886.3401188118496,
     3715.363217571003
   ],
+  "cloud_base_m": 1500.0,
   "frac_above_cloud_base": 0.7226,
   "frac_ingested": 0.66115,
-  "max_height_m": 11183.649362814687
+  "max_height_m": 11183.649362814687,
+  "fate": {
+    "in_updraft": 0.65985,
+    "detrained_aloft": 0.001,
+    "detrained_below_base": 0.0003,
+    "missed_below_base": 0.26375,
+    "missed_aloft": 0.0751
+  }
 }

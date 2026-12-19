@@ -24,3 +24,9 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# The physics tests run thousands of particles; optimise them so `cargo test` stays quick.
+# Rust does not reorder or fuse floating-point operations at any opt-level, so results are
+# identical to the debug and release builds (the golden file checks this).
+[profile.test]
+opt-level = 3

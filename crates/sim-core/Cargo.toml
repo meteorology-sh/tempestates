@@ -1,6 +1,6 @@
 [package]
 name = "sim-core"
-description = "Deterministic flare-plume engine: kinematic storm, Lagrangian transport, source term"
+description = "Deterministic flare-plume engine: kinematic storm, Lagrangian transport, sounding thermodynamics, AgI activation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
