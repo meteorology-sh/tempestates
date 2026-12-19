@@ -1,6 +1,6 @@
 //! Layer V1: sounding thermodynamics, seeding-window timing, and AgI activation.
 
-use sim_core::{Agent, Config, Sim};
+use sim_core::{Agent, Config, Sim, Thermo};
 
 const V0: &str = include_str!("../../../examples/v0-baseline.json");
 const V1: &str = include_str!("../../../examples/v1-wk82.json");
@@ -143,4 +143,26 @@ fn core_window_sits_above_the_environment_window() {
     let (env, core) = (v.window_env_m, v.window_core_m);
     assert!(core[0].unwrap() > env[0].unwrap());
     assert!(core[1].unwrap() > env[1].unwrap());
+}
+
+/// Weisman and Klemp (1982), p. 506 (`weisman1982` in Oracle, checked against the PDF):
+/// with their sounding the surface parcel has 0.5 to 3 °C negative buoyancy at cloud base
+/// and 4 to 10 °C of buoyancy at 500 mb, depending on q_v0 (11 to 16 g/kg), and the
+/// positive area ranges from about 1000 to 3500 m²/s². The example uses q_v0 = 14 g/kg.
+#[test]
+fn wk82_sounding_matches_the_papers_stated_buoyancy() {
+    let cfg = Config::from_json(include_str!("../../../examples/v1-wk82.json")).unwrap();
+    let th = Thermo::new(cfg.thermo.as_ref().unwrap());
+    let lcl = th.lcl_m();
+    let at_base = th.parcel_t_c(lcl + 1.0) - th.env_t_c(lcl + 1.0);
+    let z500 = (0..15_000)
+        .map(|z| z as f64)
+        .find(|&z| th.pressure_hpa(z) <= 500.0)
+        .unwrap();
+    let at_500 = th.parcel_t_c(z500) - th.env_t_c(z500);
+    let cape = th.cape_j_kg();
+    eprintln!("cloud base {lcl:.0} m: parcel - env {at_base:.2} K; 500 hPa at {z500:.0} m: {at_500:.2} K; CAPE {cape:.0} J/kg");
+    assert!((-3.0..=-0.5).contains(&at_base), "{at_base}");
+    assert!((4.0..=10.0).contains(&at_500), "{at_500}");
+    assert!((1000.0..=3500.0).contains(&cape), "{cape}");
 }

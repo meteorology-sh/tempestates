@@ -9,10 +9,8 @@
 
 theta0 = 300 K, theta_tr = 343 K, z_tr = 12 km, T_tr = 213 K, q_v0 = 14 g/kg by default.
 
-These constants are written from memory of the paper and of its common use as an
-idealized-storm benchmark. Weisman and Klemp (1982) is not yet in Oracle (proposal
-section 11): verify the constants against the full text before citing a result that
-depends on them.
+Checked against the PDF of Weisman and Klemp (1982), Mon. Wea. Rev. 110, eqs. 1-2 on
+p. 506 (Oracle citekey `weisman1982`). The paper varies q_v0 from 11 to 16 g/kg.
 
 Usage: scripts/wk82_sounding.py [--qv0 G_PER_KG] [--top M] [--step M] [--p0 HPA]
 Standard library only.
