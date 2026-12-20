@@ -1,16 +1,21 @@
-// Messages between the viewer and the simulation worker (simworker.ts).
+// Messages between the viewer and the simulation worker (simworker.ts). The worker holds
+// up to two runs, A and B, for side-by-side comparison; they share one thread pool.
+
+export type Slot = "a" | "b";
 
 export type ToWorker =
   | { type: "init"; threads: number }
-  | { type: "load"; gen: number; config: string }
+  | { type: "load"; slot: Slot; gen: number; config: string }
+  | { type: "unload"; slot: Slot }
   // Advance `steps` timesteps, or (with `until`) to that model time, then send a frame.
-  | { type: "step"; gen: number; steps: number; until?: number; attr: string; summary: boolean };
+  | { type: "step"; slot: Slot; gen: number; steps: number; until?: number; attr: string; summary: boolean };
 
 export type FromWorker =
   | { type: "ready"; threaded: boolean; threads: number; note: string }
-  | { type: "loaded"; gen: number; fidelity: string; cloudBase: number; summary: string }
+  | { type: "loaded"; slot: Slot; gen: number; fidelity: string; cloudBase: number; summary: string }
   | {
       type: "frame";
+      slot: Slot;
       gen: number;
       positions: Float32Array;
       values: Float32Array;
@@ -20,4 +25,4 @@ export type FromWorker =
       stepMs: number;
       summaryMs: number;
     }
-  | { type: "error"; gen: number; message: string };
+  | { type: "error"; slot: Slot; gen: number; message: string };

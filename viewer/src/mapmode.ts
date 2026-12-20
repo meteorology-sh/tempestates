@@ -44,7 +44,7 @@ const READOUT = [
 export interface MapModeHost {
   badgeFor: (fidelity: string, agent: string, lifecycle: boolean, downdraft: boolean) => string;
   setBadge: (text: string) => void;
-  openInPlume: (configJson: string, label: string) => void;
+  openInPlume: (configJson: string, label: string, slot: "a" | "b") => void;
 }
 
 function check(map: any): ResponseMap {
@@ -102,7 +102,8 @@ export class MapMode {
       if (hit) this.view.selected = hit;
       this.redraw();
     });
-    $("map-open").addEventListener("click", () => this.openSelected());
+    $("map-open").addEventListener("click", () => this.openSelected("a"));
+    $("map-open-b").addEventListener("click", () => this.openSelected("b"));
     window.addEventListener("resize", () => this.active && this.redraw());
     this.initial = params;
   }
@@ -306,7 +307,9 @@ export class MapMode {
   private readout() {
     const hit = this.view.hover ?? this.view.selected;
     const a = this.a!;
-    $<HTMLButtonElement>("map-open").disabled = !this.view.selected || this.view.selected.map !== a || (severeExceeded(a) && !this.inspect.checked);
+    const closed = !this.view.selected || this.view.selected.map !== a || (severeExceeded(a) && !this.inspect.checked);
+    $<HTMLButtonElement>("map-open").disabled = closed;
+    $<HTMLButtonElement>("map-open-b").disabled = closed;
     const box = $("map-readout");
     box.innerHTML = "";
     const say = (t: string) => {
@@ -344,13 +347,13 @@ export class MapMode {
     box.appendChild(table);
   }
 
-  private openSelected() {
+  private openSelected(slot: "a" | "b") {
     const sel = this.view.selected;
     if (!sel || !this.a || sel.map !== this.a) return;
     try {
       const m = Number(this.memberSel.value);
       const cfg = sweep_run_config(JSON.stringify(sel.map.spec), sel.i, m);
-      this.host.openInPlume(cfg, `map point ${sel.i}, member ${m + 1}`);
+      this.host.openInPlume(cfg, `map point ${sel.i}, member ${m + 1}`, slot);
     } catch (e) {
       this.error(e);
     }

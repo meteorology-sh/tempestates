@@ -82,6 +82,13 @@ interface LineSet {
   color: [number, number, number, number];
 }
 
+/** Orbit camera. Two renderers that share one move together (side-by-side comparison). */
+export class Orbit {
+  yaw = 0.8;
+  pitch = 0.45;
+  dist = 30;
+}
+
 export class Renderer {
   private gl: WebGL2RenderingContext;
   private pProg: WebGLProgram;
@@ -95,12 +102,10 @@ export class Renderer {
   private lines: LineSet[] = [];
   private zmax = 12;
   private range: [number, number] = [0, 1];
-  // orbit camera
-  private yaw = 0.8;
-  private pitch = 0.45;
-  private dist = 30;
-
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private orbit: Orbit = new Orbit(),
+  ) {
     const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true });
     if (!gl) throw new Error("WebGL2 is not available in this browser");
     this.gl = gl;
@@ -140,12 +145,13 @@ export class Renderer {
     this.canvas.addEventListener("pointerup", () => { drag = false; });
     this.canvas.addEventListener("pointermove", (e) => {
       if (!drag) return;
-      this.yaw -= e.movementX * 0.005;
-      this.pitch = Math.max(-1.4, Math.min(1.4, this.pitch + e.movementY * 0.005));
+      const o = this.orbit;
+      o.yaw -= e.movementX * 0.005;
+      o.pitch = Math.max(-1.4, Math.min(1.4, o.pitch + e.movementY * 0.005));
     });
     this.canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
-      this.dist = Math.max(5, Math.min(120, this.dist * Math.exp(e.deltaY * 0.001)));
+      this.orbit.dist = Math.max(5, Math.min(120, this.orbit.dist * Math.exp(e.deltaY * 0.001)));
     }, { passive: false });
   }
 
@@ -247,11 +253,12 @@ export class Renderer {
     gl.viewport(0, 0, w, h);
     gl.clearColor(0.055, 0.067, 0.086, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    const { yaw, pitch, dist } = this.orbit;
     const target = [0, this.zmax * 0.4, 0];
     const eye = [
-      target[0] + this.dist * Math.cos(this.pitch) * Math.sin(this.yaw),
-      target[1] + this.dist * Math.sin(this.pitch),
-      target[2] + this.dist * Math.cos(this.pitch) * Math.cos(this.yaw),
+      target[0] + dist * Math.cos(pitch) * Math.sin(yaw),
+      target[1] + dist * Math.sin(pitch),
+      target[2] + dist * Math.cos(pitch) * Math.cos(yaw),
     ];
     const vp: Mat4 = multiply(perspective(0.9, w / Math.max(h, 1), 0.1, 500), lookAt(eye, target, [0, 1, 0]));
 

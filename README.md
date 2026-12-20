@@ -26,7 +26,7 @@ Open http://localhost:5173/. On ChromeOS (Linux container) the same address work
 Threads never change a result: a run is bit-identical on any number of threads.
 
 **URL parameters** open a view directly:
-- `?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to.
+- `?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-downdraft` to show a second run beside it (same camera, one colour scale); on a map, "Open as B" does the same for two release points.
 - `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3`: a response map (`z` is a level index; `&age=` picks a cloud age on a map that has them).
 - `?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/BUDGET.md`).
 

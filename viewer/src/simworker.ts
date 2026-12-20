@@ -3,7 +3,7 @@
 // (wasm-bindgen-rayon: a pool of nested workers sharing the module's memory) and steps
 // particles in parallel; otherwise the single-threaded build. Both give identical runs.
 
-import type { FromWorker, ToWorker } from "./simprotocol";
+import type { FromWorker, Slot, ToWorker } from "./simprotocol";
 
 type Module = {
   default: () => Promise<unknown>;
@@ -28,8 +28,8 @@ type Sim = {
 const threadedBuild = import.meta.glob("./wasm-threads/sim_wasm.js") as Record<string, () => Promise<Module>>;
 
 let mod: Module | null = null;
-let sim: Sim | null = null;
-let gen = 0;
+const sims: Record<Slot, Sim | null> = { a: null, b: null };
+const gens: Record<Slot, number> = { a: 0, b: 0 };
 const post = (m: FromWorker, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 
 async function init(threads: number): Promise<FromWorker> {
@@ -54,8 +54,8 @@ async function init(threads: number): Promise<FromWorker> {
   return { type: "ready", threaded: false, threads: 1, note: threads > 1 ? why : "" };
 }
 
-function frame(attr: string, withSummary: boolean, stepMs: number): void {
-  const s = sim!;
+function frame(slot: Slot, attr: string, withSummary: boolean, stepMs: number): void {
+  const s = sims[slot]!;
   const positions = s.positions();
   const values = s.attribute(attr);
   let summary: string | undefined;
@@ -66,7 +66,7 @@ function frame(attr: string, withSummary: boolean, stepMs: number): void {
     summaryMs = performance.now() - t;
   }
   post(
-    { type: "frame", gen, positions, values, time: s.time(), finished: s.finished(), summary, stepMs, summaryMs },
+    { type: "frame", slot, gen: gens[slot], positions, values, time: s.time(), finished: s.finished(), summary, stepMs, summaryMs },
     [positions.buffer, values.buffer],
   );
 }
@@ -79,25 +79,32 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         post(await init(m.threads));
         break;
       case "load": {
-        sim?.free();
-        sim = null;
-        gen = m.gen;
+        sims[m.slot]?.free();
+        sims[m.slot] = null;
+        gens[m.slot] = m.gen;
         const s = new mod!.Simulation(m.config);
-        sim = s;
-        post({ type: "loaded", gen, fidelity: s.fidelity(), cloudBase: s.cloud_base(), summary: s.summary_json() });
+        sims[m.slot] = s;
+        post({ type: "loaded", slot: m.slot, gen: m.gen, fidelity: s.fidelity(), cloudBase: s.cloud_base(), summary: s.summary_json() });
         break;
       }
+      case "unload":
+        sims[m.slot]?.free();
+        sims[m.slot] = null;
+        gens[m.slot]++;
+        break;
       case "step": {
-        if (!sim || m.gen !== gen) break;
+        const sim = sims[m.slot];
+        if (!sim || m.gen !== gens[m.slot]) break;
         const t = performance.now();
         if (m.until !== undefined) {
           while (!sim.finished() && sim.time() < m.until) sim.step(1);
         } else if (m.steps > 0 && !sim.finished()) sim.step(m.steps);
-        frame(m.attr, m.summary, performance.now() - t);
+        frame(m.slot, m.attr, m.summary, performance.now() - t);
         break;
       }
     }
   } catch (err) {
-    post({ type: "error", gen: "gen" in m ? m.gen : gen, message: err instanceof Error ? err.message : String(err) });
+    const slot: Slot = "slot" in m ? m.slot : "a";
+    post({ type: "error", slot, gen: "gen" in m ? m.gen : gens[slot], message: err instanceof Error ? err.message : String(err) });
   }
 };
