@@ -82,6 +82,7 @@
           <div id="map-readout"></div>
           <div><label>member <select id="map-member"></select> <button id="map-open" disabled>Open this release in 3D</button></label></div>
           <div class="note">Opens the exact run behind the map (same configuration and seed) in the plume view.</div>
+          <div><button id="map-export-image">Export image</button> <span class="note">PNG of both panels with the badge, colour scales, spread key, and the map's notes.</span></div>
           <div id="map-error" style="color:#ff8a80"></div>
           <ul id="map-notes" class="note"></ul>
           <details><summary>map header</summary><pre id="map-header"></pre></details>
@@ -92,6 +93,7 @@
           <button id="play">Pause</button>
           <button id="reset">Reset</button>
           <button id="export">Export run</button>
+          <button id="export-image">Export image</button>
         </div>
         <label>speed <input id="speed" type="range" min="1" max="20" value="3" /></label>
         <div id="clock"></div>
