@@ -44,7 +44,8 @@ fn column(dx: f64, dy: f64, z: f64, radius: f64, top: f64, w_peak: f64) -> Vec3 
 }
 
 /// Velocity of the air at a point and time (ground frame).
-pub trait Flow {
+/// `Sync` so a step can evaluate it from several threads.
+pub trait Flow: Sync {
     fn velocity(&self, p: Vec3, t: f64) -> Vec3;
     /// Updraft speed felt at a point, for the ingestion flag.
     fn updraft(&self, p: Vec3, t: f64) -> f64;

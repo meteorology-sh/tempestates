@@ -11,7 +11,7 @@ use crate::{
     config::{Agent, Config, ConfigError, DEFAULT_CONCENTRATION_CELL_M},
     flares::{self, FlareType},
     flow::{Flow, KinematicStorm},
-    rng::Rng,
+    rng::{Rng, Stream},
     thermo::{agi, Thermo},
     turbulence::{reflect_ground, VerticalDiffusivity},
     Vec3,
@@ -41,6 +41,174 @@ struct EntryState {
     t_entry: Vec<f64>,
 }
 
+/// Particles per work unit in [`Sim::step`]. Fixed, so the result does not depend on
+/// the number of threads.
+const CHUNK: usize = 4096;
+
+/// What one step reads and does not change.
+struct StepCtx<'a, F: Flow> {
+    flow: &'a F,
+    kv: &'a VerticalDiffusivity,
+    thermo: Option<&'a Thermo>,
+    cloud_base: f64,
+    dt: f64,
+    t: f64,
+    t1: f64,
+    sh: f64,
+    threshold: f64,
+    has_downdraft: bool,
+    top: f64,
+    stream: Stream,
+    /// Normals drawn by all earlier steps.
+    normal_base: u64,
+    t_emit: &'a [f64],
+}
+
+/// The V1 state of one chunk of particles.
+struct V1Chunk<'a> {
+    temp_c: &'a mut [f64],
+    t_window_first: &'a mut [f64],
+    time_in_window: &'a mut [f64],
+    t_min_cloud: &'a mut [f64],
+    t_min_window: &'a mut [f64],
+}
+
+/// The state of particles `start .. start + x.len()`.
+struct Chunk<'a> {
+    start: usize,
+    x: &'a mut [f64],
+    y: &'a mut [f64],
+    z: &'a mut [f64],
+    ingested: &'a mut [bool],
+    t_ingest: &'a mut [f64],
+    downdrafted: &'a mut [bool],
+    v1: Option<V1Chunk<'a>>,
+    t_entry: Option<&'a [f64]>,
+}
+
+/// Split the first `active` particles into chunks of [`CHUNK`].
+#[allow(clippy::too_many_arguments)]
+fn chunks<'a>(
+    active: usize,
+    x: &'a mut [f64],
+    y: &'a mut [f64],
+    z: &'a mut [f64],
+    ingested: &'a mut [bool],
+    t_ingest: &'a mut [f64],
+    downdrafted: &'a mut [bool],
+    v1: Option<&'a mut V1State>,
+    t_entry: Option<&'a [f64]>,
+) -> Vec<Chunk<'a>> {
+    let x = x[..active].chunks_mut(CHUNK);
+    let mut y = y[..active].chunks_mut(CHUNK);
+    let mut z = z[..active].chunks_mut(CHUNK);
+    let mut ing = ingested[..active].chunks_mut(CHUNK);
+    let mut ti = t_ingest[..active].chunks_mut(CHUNK);
+    let mut dd = downdrafted[..active].chunks_mut(CHUNK);
+    let mut te = t_entry.map(|e| e[..active].chunks(CHUNK));
+    let mut v1 = v1.map(|v| {
+        (
+            v.temp_c[..active].chunks_mut(CHUNK),
+            v.t_window_first[..active].chunks_mut(CHUNK),
+            v.time_in_window[..active].chunks_mut(CHUNK),
+            v.t_min_cloud[..active].chunks_mut(CHUNK),
+            v.t_min_window[..active].chunks_mut(CHUNK),
+        )
+    });
+    let mut out = Vec::with_capacity(active.div_ceil(CHUNK));
+    let mut start = 0;
+    for xc in x {
+        let n = xc.len();
+        out.push(Chunk {
+            start,
+            x: xc,
+            y: y.next().expect("same length"),
+            z: z.next().expect("same length"),
+            ingested: ing.next().expect("same length"),
+            t_ingest: ti.next().expect("same length"),
+            downdrafted: dd.next().expect("same length"),
+            v1: v1.as_mut().map(|(a, b, c, d, e)| V1Chunk {
+                temp_c: a.next().expect("same length"),
+                t_window_first: b.next().expect("same length"),
+                time_in_window: c.next().expect("same length"),
+                t_min_cloud: d.next().expect("same length"),
+                t_min_window: e.next().expect("same length"),
+            }),
+            t_entry: te.as_mut().map(|it| it.next().expect("same length")),
+        });
+        start += n;
+    }
+    out
+}
+
+impl<F: Flow> StepCtx<'_, F> {
+    /// Advance one chunk; return the particles that entered the cloud this step.
+    fn advance(&self, c: Chunk<'_>) -> Vec<usize> {
+        let Chunk {
+            start,
+            x,
+            y,
+            z,
+            ingested,
+            t_ingest,
+            downdrafted,
+            mut v1,
+            t_entry,
+        } = c;
+        let (dt, t, t1) = (self.dt, self.t, self.t1);
+        let mut entering = Vec::new();
+        for k in 0..x.len() {
+            let i = start + k;
+            let p0 = [x[k], y[k], z[k]];
+            let k1 = self.flow.velocity(p0, t);
+            let pm = [p0[0] + dt * k1[0], p0[1] + dt * k1[1], p0[2] + dt * k1[2]];
+            let k2 = self.flow.velocity(pm, t1);
+            let [nx, ny, nz] = self.stream.three_normals(self.normal_base + 3 * i as u64);
+            let p = [
+                p0[0] + 0.5 * dt * (k1[0] + k2[0]) + self.sh * nx,
+                p0[1] + 0.5 * dt * (k1[1] + k2[1]) + self.sh * ny,
+                reflect_ground(
+                    p0[2] + 0.5 * dt * (k1[2] + k2[2]) + self.kv.displacement(p0[2], dt, nz),
+                ),
+            ];
+            x[k] = p[0];
+            y[k] = p[1];
+            z[k] = p[2];
+            let w = self.flow.updraft(p, t1);
+            let in_cloud = p[2] >= self.cloud_base && w >= self.threshold;
+            if w >= self.threshold && !ingested[k] {
+                ingested[k] = true;
+                t_ingest[k] = t1;
+            }
+            if self.has_downdraft && !downdrafted[k] && self.flow.downdraft(p, t1) >= self.threshold
+            {
+                downdrafted[k] = true;
+            }
+            if let Some(te) = t_entry {
+                if in_cloud && te[k].is_nan() {
+                    entering.push(i);
+                }
+            }
+            if let (Some(th), Some(st)) = (self.thermo, v1.as_mut()) {
+                let core = self.flow.core_weight(p, t1);
+                let tc = th.particle_t_c(p[2], core, p[2] <= self.top);
+                st.temp_c[k] = tc;
+                if in_cloud {
+                    st.t_min_cloud[k] = st.t_min_cloud[k].min(tc);
+                    if th.in_window(tc) {
+                        if st.t_window_first[k].is_infinite() {
+                            st.t_window_first[k] = t1 - self.t_emit[i];
+                        }
+                        st.time_in_window[k] += dt;
+                        st.t_min_window[k] = st.t_min_window[k].min(tc);
+                    }
+                }
+            }
+        }
+        entering
+    }
+}
+
 /// One run in progress. Particles are stored as parallel arrays.
 pub struct Sim<F: Flow = KinematicStorm> {
     cfg: Config,
@@ -48,7 +216,10 @@ pub struct Sim<F: Flow = KinematicStorm> {
     kv: VerticalDiffusivity,
     thermo: Option<Thermo>,
     cloud_base: f64,
-    rng: Rng,
+    /// The turbulence draws: the seed's stream after the emission-time draws.
+    stream: Stream,
+    /// Normals drawn so far (three per emitted particle per step).
+    normals_used: u64,
     t: f64,
     steps: u64,
     x: Vec<f64>,
@@ -216,14 +387,14 @@ pub struct Summary {
     /// particles per gram.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ccn_increment: Option<CcnIncrement>,
-    /// Where the agent is now, by the proposal's sinks (§1, §4).
+    /// Where the agent is now, by the plan's sinks (§1, §4).
     pub sinks: Sinks,
     /// Release timing against the cloud's life, when `storm.lifecycle` is set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifecycle: Option<LifecycleSummary>,
 }
 
-/// Where each emitted particle is now, by the proposal's sinks (§1: flanks, outflow,
+/// Where each emitted particle is now, by the plan's sinks (§1: flanks, outflow,
 /// downdraft; §4 adds the anvil). Every emitted particle is in exactly one class, taken
 /// in this order: in the updraft; in the downdraft; outflow; then by ingestion and height.
 /// All are defined on the prescribed fields, so they partition the agent by where the
@@ -276,7 +447,7 @@ pub struct LifecycleSummary {
     pub age_at_ingestion_s: Option<Quantiles>,
 }
 
-/// The hygroscopic CCN increment (proposal §3: "delivery to cloud base and ingestion into
+/// The hygroscopic CCN increment (plan §3: "delivery to cloud base and ingestion into
 /// the updraft, with the CCN increment as the output"). A particle enters the cloud at
 /// its first step at or above cloud base with the updraft at least the ingestion
 /// threshold. At that step the engine counts the flare particles in a cube of edge
@@ -463,6 +634,9 @@ impl<F: Flow> Sim<F> {
         cfg.validate()?;
         let n = cfg.particles;
         let mut rng = Rng::new(cfg.seed);
+        // `rng` draws one uniform per particle for the emission times; the turbulence
+        // draws continue the same stream after them.
+        let stream = Stream::new(cfg.seed, n as u64);
         let thermo = cfg.thermo.as_ref().map(Thermo::new);
         let cloud_base = match (&thermo, cfg.storm.cloud_base) {
             (Some(th), _) => th.lcl_m(),
@@ -518,7 +692,8 @@ impl<F: Flow> Sim<F> {
             flow,
             thermo,
             cloud_base,
-            rng,
+            stream,
+            normals_used: 0,
             t: 0.0,
             steps: 0,
             x,
@@ -569,63 +744,52 @@ impl<F: Flow> Sim<F> {
 
     /// Advance one timestep: Heun's method for advection, then the random-displacement
     /// turbulence step, ground reflection, and the ingestion and V1 bookkeeping.
+    ///
+    /// Particles are independent within a step, and each draws its turbulence from its
+    /// own place in the seed's random stream, so they are processed in fixed chunks that
+    /// run in parallel with the `parallel` feature and give the same result in any order.
     pub fn step(&mut self) {
         let dt = self.cfg.dt;
         let t = self.t;
-        let t1 = t + dt;
-        let sh = libm::sqrt(2.0 * self.cfg.diffusion.k_h * dt);
-        let threshold = self.cfg.storm.ingest_w_threshold;
-        let has_downdraft = self.flow.has_downdraft();
-        let top = self.flow.column_top();
-        let mut entering = Vec::new();
-        for i in 0..self.x.len() {
-            if self.t_emit[i] > t {
-                continue; // not yet emitted; starts at its emission position next step
-            }
-            let p0 = [self.x[i], self.y[i], self.z[i]];
-            let k1 = self.flow.velocity(p0, t);
-            let pm = [p0[0] + dt * k1[0], p0[1] + dt * k1[1], p0[2] + dt * k1[2]];
-            let k2 = self.flow.velocity(pm, t1);
-            let (nx, ny, nz) = (self.rng.normal(), self.rng.normal(), self.rng.normal());
-            let p = [
-                p0[0] + 0.5 * dt * (k1[0] + k2[0]) + sh * nx,
-                p0[1] + 0.5 * dt * (k1[1] + k2[1]) + sh * ny,
-                reflect_ground(
-                    p0[2] + 0.5 * dt * (k1[2] + k2[2]) + self.kv.displacement(p0[2], dt, nz),
-                ),
-            ];
-            self.x[i] = p[0];
-            self.y[i] = p[1];
-            self.z[i] = p[2];
-            let w = self.flow.updraft(p, t1);
-            if w >= threshold && !self.ingested[i] {
-                self.ingested[i] = true;
-                self.t_ingest[i] = t1;
-            }
-            if has_downdraft && !self.downdrafted[i] && self.flow.downdraft(p, t1) >= threshold {
-                self.downdrafted[i] = true;
-            }
-            if let Some(e) = &self.entry {
-                if p[2] >= self.cloud_base && w >= threshold && e.t_entry[i].is_nan() {
-                    entering.push(i);
-                }
-            }
-            if let (Some(th), Some(st)) = (&self.thermo, &mut self.v1) {
-                let core = self.flow.core_weight(p, t1);
-                let tc = th.particle_t_c(p[2], core, p[2] <= top);
-                st.temp_c[i] = tc;
-                if p[2] >= self.cloud_base && w >= threshold {
-                    st.t_min_cloud[i] = st.t_min_cloud[i].min(tc);
-                    if th.in_window(tc) {
-                        if st.t_window_first[i].is_infinite() {
-                            st.t_window_first[i] = t1 - self.t_emit[i];
-                        }
-                        st.time_in_window[i] += dt;
-                        st.t_min_window[i] = st.t_min_window[i].min(tc);
-                    }
-                }
-            }
-        }
+        let ctx = StepCtx {
+            flow: &self.flow,
+            kv: &self.kv,
+            thermo: self.thermo.as_ref(),
+            cloud_base: self.cloud_base,
+            dt,
+            t,
+            t1: t + dt,
+            sh: libm::sqrt(2.0 * self.cfg.diffusion.k_h * dt),
+            threshold: self.cfg.storm.ingest_w_threshold,
+            has_downdraft: self.flow.has_downdraft(),
+            top: self.flow.column_top(),
+            stream: self.stream,
+            normal_base: self.normals_used,
+            t_emit: &self.t_emit,
+        };
+        // Emission times increase with the index, so the emitted particles are a prefix.
+        let active = self.t_emit.partition_point(|&te| te <= t);
+        let chunks = chunks(
+            active,
+            &mut self.x,
+            &mut self.y,
+            &mut self.z,
+            &mut self.ingested,
+            &mut self.t_ingest,
+            &mut self.downdrafted,
+            self.v1.as_mut(),
+            self.entry.as_ref().map(|e| e.t_entry.as_slice()),
+        );
+        #[cfg(feature = "parallel")]
+        let entering: Vec<Vec<usize>> = {
+            use rayon::prelude::*;
+            chunks.into_par_iter().map(|c| ctx.advance(c)).collect()
+        };
+        #[cfg(not(feature = "parallel"))]
+        let entering: Vec<Vec<usize>> = chunks.into_iter().map(|c| ctx.advance(c)).collect();
+        let entering: Vec<usize> = entering.into_iter().flatten().collect();
+        let t1 = ctx.t1;
+        self.normals_used += 3 * active as u64;
         if !entering.is_empty() {
             self.record_entries(&entering, t1);
         }
@@ -639,20 +803,7 @@ impl<F: Flow> Sim<F> {
     /// entering particle, and each particle enters once.
     fn record_entries(&mut self, entering: &[usize], t1: f64) {
         let half = 0.5 * self.cell_edge();
-        let mut counts = vec![0usize; entering.len()];
-        for j in 0..self.x.len() {
-            if self.t_emit[j] > t1 {
-                continue;
-            }
-            for (k, &i) in entering.iter().enumerate() {
-                if (self.x[j] - self.x[i]).abs() <= half
-                    && (self.y[j] - self.y[i]).abs() <= half
-                    && (self.z[j] - self.z[i]).abs() <= half
-                {
-                    counts[k] += 1;
-                }
-            }
-        }
+        let counts = self.count_near(entering, half, t1);
         let volume = 8.0 * half * half * half;
         let w = self.cfg.source.mass_g / self.x.len() as f64;
         let e = self
@@ -663,6 +814,58 @@ impl<F: Flow> Sim<F> {
             e.conc_g_m3[i] = counts[k] as f64 * w / volume;
             e.t_entry[i] = t1 - self.t_emit[i];
         }
+    }
+
+    /// For each particle in `centres`, the emitted particles within `half` of it on every
+    /// axis, itself included. Particles are binned in cubes of edge `2 · half`, so any
+    /// neighbour lies in the same or an adjacent bin; the counts equal a direct pass.
+    fn count_near(&self, centres: &[usize], half: f64, t1: f64) -> Vec<usize> {
+        use std::collections::HashMap;
+        let edge = 2.0 * half;
+        let bin = |v: f64| libm::floor(v / edge) as i64;
+        // Only particles inside the centres' bounding box, widened by `half`, can count.
+        let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+        for &i in centres {
+            for (a, v) in [self.x[i], self.y[i], self.z[i]].into_iter().enumerate() {
+                lo[a] = lo[a].min(v - half);
+                hi[a] = hi[a].max(v + half);
+            }
+        }
+        let mut bins: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
+        let active = self.t_emit.partition_point(|&te| te <= t1);
+        for j in 0..active {
+            let p = [self.x[j], self.y[j], self.z[j]];
+            if (0..3).all(|a| p[a] >= lo[a] && p[a] <= hi[a]) {
+                bins.entry((bin(p[0]), bin(p[1]), bin(p[2])))
+                    .or_default()
+                    .push(j);
+            }
+        }
+        centres
+            .iter()
+            .map(|&i| {
+                let (bx, by, bz) = (bin(self.x[i]), bin(self.y[i]), bin(self.z[i]));
+                let mut n = 0;
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        for dz in -1..=1 {
+                            let Some(js) = bins.get(&(bx + dx, by + dy, bz + dz)) else {
+                                continue;
+                            };
+                            n += js
+                                .iter()
+                                .filter(|&&j| {
+                                    (self.x[j] - self.x[i]).abs() <= half
+                                        && (self.y[j] - self.y[i]).abs() <= half
+                                        && (self.z[j] - self.z[i]).abs() <= half
+                                })
+                                .count();
+                        }
+                    }
+                }
+                n
+            })
+            .collect()
     }
 
     pub fn run(&mut self) {

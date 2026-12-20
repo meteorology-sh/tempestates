@@ -9,7 +9,7 @@
 //!
 //! Formulas: saturation vapour pressure over water and LCL temperature from Bolton (1980),
 //! the pseudo-adiabatic lapse rate in its standard height form. Bolton (1980) is outside
-//! literature, not yet in Oracle (proposal §11).
+//! literature, not yet in Oracle (plan §11).
 
 use crate::config::ThermoParams;
 

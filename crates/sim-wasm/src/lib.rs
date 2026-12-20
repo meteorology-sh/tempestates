@@ -3,6 +3,17 @@
 use sim_core::{Attribute, Config, Sim, SweepSpec};
 use wasm_bindgen::prelude::*;
 
+/// `initThreadPool(n)` in JavaScript: start `n` worker threads for the step. Only in the
+/// threaded build.
+#[cfg(feature = "threads")]
+pub use wasm_bindgen_rayon::init_thread_pool;
+
+/// Whether this build steps particles on a thread pool.
+#[wasm_bindgen]
+pub fn threaded() -> bool {
+    cfg!(feature = "threads")
+}
+
 /// The exact configuration (with its seed) of one run behind a response map: point `i`,
 /// member `m` of the sweep spec embedded in the map. Opening it reproduces that run.
 #[wasm_bindgen]

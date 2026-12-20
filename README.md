@@ -2,50 +2,89 @@
 
 A flare plume visualizer for the meteorology of cloud seeding.
 
-It simulates where the agent from one flare release goes relative to a convective storm cell, and shows it in the browser. The engine is Rust, compiled to WebAssembly for the viewer and natively for batch sweeps. The plan and its reasoning are in the Oracle proposal `proposals/flare-plume-visualizer.md` (in the `oracle` repository).
+It simulates where the agent from one flare release goes relative to a convective storm cell, and shows it in the browser. The engine is Rust, compiled to WebAssembly for the viewer and natively for batch sweeps. The project description lives in the Oracle research library (`proposals/flare-plume-visualizer.md`); the software plan, work packages and status are in [`docs/PLAN.md`](docs/PLAN.md).
 
-**Current state: fidelity layers V0 and V1 (partial).** The storm is prescribed, not simulated; the plume is advected through it as a passive tracer. A configuration with a `thermo` block (a sounding) runs at V1: it adds a surface parcel and cloud base from the sounding, the time each particle takes to reach the seeding temperature window and how long it stays, and silver iodide activation under two published schemes that disagree by one to two orders of magnitude. For silver iodide it also counts ice nuclei, and their concentration, from a cloud-chamber yield measured for another flare formulation. That count is an upper bound with no growth or fallout. A flare type from the catalogue (`source.flare`) checks the release against cited per-flare numbers. For the hygroscopic flare it also gives dry-particle number concentrations, and the CCN increment: the flare-particle concentration where the plume enters cloud base, against a Houston background CCN from `roberts2026ccn`. There is no droplet activation, no ice growth, and no rain. The viewer shows the layer and what it leaves out at all times. Do not read any output as a prediction.
+**Current state: fidelity layers V0 and V1 (partial).** The storm is prescribed, not simulated; the plume is advected through it as a passive tracer. A configuration with a `thermo` block (a sounding) runs at V1: it adds a surface parcel and cloud base from the sounding, the time each particle takes to reach the seeding temperature window and how long it stays, and silver iodide activation under two published schemes that disagree by one to two orders of magnitude. For silver iodide it also counts ice nuclei, and their concentration, from a cloud-chamber yield measured for another flare formulation. That count is an upper bound with no growth or fallout. A flare type from the catalogue (`source.flare`) checks the release against cited per-flare numbers. For the hygroscopic flare it also gives dry-particle number concentrations, and the CCN increment: the flare-particle concentration where the plume enters cloud base, against a Houston background CCN from `roberts2026ccn`. The storm can follow a prescribed life cycle and carry a prescribed downdraft and outflow pool, and every run splits the agent into sinks (updraft, downdraft, outflow, anvil, mid-level, below base, flank). There is no droplet activation, no ice growth, and no rain. The viewer shows the layer and what it leaves out at all times. Do not read any output as a prediction.
 
-## Layout
-
-| Path | What |
-|---|---|
-| `crates/sim-core` | Pure Rust engine: config, flow, RNG, simulation loop. No I/O, deterministic |
-| `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json` (response map on all cores) |
-| `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core` |
-| `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2) and response-map views (plan, slice, spread, side by side) |
-| `examples/` | Run configurations (JSON) |
-| `scripts/` | WASM build, native/WASM golden check, Weisman–Klemp sounding generator |
-| `docs/` | `ARCHITECTURE.md`, `PARAMETERS.md` (source of every default), `VALIDATION.md` (what is checked and what is not) |
-
-## Quick start
+## Open it in the browser
 
 Needs Rust (the toolchain file pins stable and the `wasm32-unknown-unknown` target), Node 20+, and `wasm-bindgen-cli` at the version pinned in `Cargo.toml`:
 
 ```sh
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
+cd viewer
+npm install
+npm run dev          # builds the engine, then serves http://localhost:5173/
+```
 
+Open http://localhost:5173/. On ChromeOS (Linux container) the same address works from the ChromeOS browser. Pick an example in the panel, or open the **Response map** tab. To try it without the dev server, `npm run build && npx vite preview` serves the production build at http://localhost:4173/.
+
+**Threads.** The engine runs in a Web Worker and, when it can, steps particles on a thread pool, which is about 4 to 6 times faster at 10⁵ particles and above. That needs two things, and the panel says which one is missing if the viewer falls back to one thread:
+1. The threaded build, which needs the pinned nightly toolchain: `rustup toolchain install nightly-2026-12-01 --component rust-src --target wasm32-unknown-unknown`. `npm run dev` and `npm run build` build it when that toolchain is present and skip it otherwise.
+2. A cross-origin-isolated page. The dev and preview servers send the COOP/COEP headers. A static host that cannot send them still works, single-threaded.
+
+Threads never change a result: a run is bit-identical on any number of threads.
+
+**URL parameters** open a view directly:
+- `?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to.
+- `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3`: a response map (`z` is a level index; `&age=` picks a cloud age on a map that has them).
+- `?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/BUDGET.md`).
+
+## Command line
+
+```sh
 cargo test                                   # physics checks and the golden files
+cargo test -p sim-core --features parallel   # the same, plus the thread-count identity test
 cargo run --release -p sim-cli -- run examples/v0-baseline.json
-cargo run --release -p sim-cli -- run examples/v1-wk82.json      # V1: sounding, window, AgI activation
+cargo run --release -p sim-cli -- run examples/v1-wk82.json               # V1: sounding, window, AgI activation
 cargo run --release -p sim-cli -- run examples/v1-wk82-hygroscopic.json   # V1: two hygroscopic flares, particle concentrations
 cargo run --release -p sim-cli -- run examples/v0-cloudlab-hover.json     # V0: the CLOUDLAB hover dispersion experiment, no updraft
 cargo run --release -p sim-cli -- run examples/v1-wk82-lifecycle.json     # V1 with a prescribed updraft life cycle
 cargo run --release -p sim-cli -- run examples/v1-wk82-downdraft.json     # V1 with a prescribed downdraft and outflow pool
-cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82.json -o examples/maps/sweep-v1-wk82.map.json   # regenerate the example map (~1.5 min on 8 cores)
-cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-hygroscopic.json -o examples/maps/sweep-v1-wk82-hygroscopic.map.json   # the hygroscopic map
-cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-lifecycle.json -o examples/maps/sweep-v1-wk82-lifecycle.map.json   # three cloud ages (~3 min on 8 cores)
-cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-downdraft.json -o examples/maps/sweep-v1-wk82-downdraft.map.json   # with the downdraft; same grid as sweep-v1-wk82, so the two compare side by side
-
-scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs   # WASM matches native
-
-cd viewer && npm install && npm run dev      # builds the WASM, serves the viewer
+cargo run --release -p sim-cli --features parallel -- run examples/v1-wk82.json   # one run on all cores; same output
 ```
 
-The viewer takes URL parameters to open a view directly, e.g. `?example=v1-wk82&colour=temperature&t=1500`, or `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3` for a response map (`z` is a level index; `&age=` picks a cloud age on a map that has them). `?particles=N` overrides an example's particle count, and `&bench=12` times the frames (docs/BUDGET.md has the particle budget measured on the reference machine).
+Response maps (each runs on all cores; times are for the 8-thread reference laptop, and the example maps are downscaled to fit it):
+
+```sh
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82.json -o examples/maps/sweep-v1-wk82.map.json                           # ~1.5 min
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-hygroscopic.json -o examples/maps/sweep-v1-wk82-hygroscopic.map.json
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-lifecycle.json -o examples/maps/sweep-v1-wk82-lifecycle.map.json       # three cloud ages, ~3 min
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-downdraft.json -o examples/maps/sweep-v1-wk82-downdraft.map.json       # same grid as sweep-v1-wk82, to compare
+```
+
+Checks that WebAssembly matches native:
+
+```sh
+scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs     # Node, single-threaded
+cd viewer && npm run build && npx vite preview --port 4173 &
+node scripts/check-browser.mjs http://localhost:4173/                  # headless Chrome, thread pool and one thread
+```
+
+## Layout
+
+| Path | What |
+|---|---|
+| `crates/sim-core` | Pure Rust engine: config, flow, RNG, simulation loop, sweeps. No I/O, deterministic. Feature `parallel` steps particle chunks on a rayon pool |
+| `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json` |
+| `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core`; feature `threads` for the browser thread pool |
+| `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2) and response-map views (plan, slice, spread, side by side). The engine runs in a Web Worker |
+| `examples/` | Run and sweep configurations (JSON) and the example maps |
+| `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator |
+| `docs/` | See below |
+
+## Documents
+
+| File | What |
+|---|---|
+| [`docs/PLAN.md`](docs/PLAN.md) | Fidelity layers, components, work packages and their status, rules, risks, literature, open decisions |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | What is built and how it fits together |
+| [`docs/PARAMETERS.md`](docs/PARAMETERS.md) | The source of every default, or "input, unsourced" |
+| [`docs/VALIDATION.md`](docs/VALIDATION.md) | Every check and its result |
+| [`docs/BUDGET.md`](docs/BUDGET.md) | The particle budget measured on the reference machine |
 
 ## Rules
 
-- A configuration plus its seed reproduces a run exactly, natively and in WASM. The golden file enforces it.
+- A configuration plus its seed reproduces a run exactly: natively, in WebAssembly, and on any number of threads. Golden files enforce it.
 - Every default is cited in `docs/PARAMETERS.md` or marked as an unsourced input.
 - The tool ends at delivery. It never outputs rainfall or acre-feet.

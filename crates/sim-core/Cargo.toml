@@ -10,6 +10,14 @@ rust-version.workspace = true
 libm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+rayon = { version = "1.10", optional = true }
+
+[dev-dependencies]
+rayon = "1.10"
+
+[features]
+# Step particle chunks on rayon's thread pool. Results are identical with and without it.
+parallel = ["dep:rayon"]
 
 [lints]
 workspace = true

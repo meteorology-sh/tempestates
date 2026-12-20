@@ -1,6 +1,6 @@
-// Response-map views (proposal §7, WP 7): plan view at one release height and a
+// Response-map views (plan §7, WP 7): plan view at one release height and a
 // vertical slice at one northing, with the ensemble spread drawn on every cell.
-// The browser only slices the static map file; it never recomputes it (proposal §4).
+// The browser only slices the static map file; it never recomputes it (plan §4).
 
 import { RAMP } from "./render";
 

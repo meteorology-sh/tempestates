@@ -1,4 +1,4 @@
-//! Flare types (proposal WP 5): per-flare numbers from the literature, used as inputs.
+//! Flare types (plan WP 5): per-flare numbers from the literature, used as inputs.
 //!
 //! A configuration names a flare with `source.flare`. Validation then checks the release
 //! against the catalogue entry: the agent matches, `mass_g` is a whole number of flares,

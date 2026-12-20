@@ -21,6 +21,9 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --release
+      - name: Tests with the parallel step (thread count must not change a run)
+        run: cargo test --release -p sim-core --features parallel
+      - run: cargo clippy -p sim-core --features parallel --all-targets -- -D warnings
 
   wasm-and-viewer:
     runs-on: ubuntu-latest
@@ -29,6 +32,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+      - name: Pinned nightly for the threaded WebAssembly build (see scripts/build-wasm.sh)
+        run: rustup toolchain install nightly-2026-12-01 --profile minimal --component rust-src --target wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
@@ -41,8 +46,14 @@ jobs:
         run: |
           scripts/build-wasm.sh nodejs
           node scripts/check-wasm-golden.mjs
-      - name: Viewer typecheck and build
+      - name: Viewer typecheck and build (both engines)
         working-directory: viewer
         run: |
           npm ci
           npm run build
+          test -f src/wasm-threads/sim_wasm.js
+      - name: Browser runs, threaded and single-threaded, match the golden files
+        run: |
+          (cd viewer && npx vite preview --port 4173 --strictPort &)
+          sleep 3
+          node scripts/check-browser.mjs http://localhost:4173/

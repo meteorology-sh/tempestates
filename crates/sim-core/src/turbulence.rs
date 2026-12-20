@@ -8,7 +8,7 @@
 //! the density the V0 kinematic storm assumes. `tests/physics.rs` checks both cases.
 //!
 //! This is the diffusion limit of a Lagrangian stochastic model (Thomson 1987 is the
-//! criterion the proposal names). It ignores velocity memory, so it overstates spread at
+//! criterion the plan names). It ignores velocity memory, so it overstates spread at
 //! times shorter than the Lagrangian time scale near the source.
 
 use crate::config::DiffusionParams;

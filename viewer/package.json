@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "wasm": "../scripts/build-wasm.sh web",
+    "wasm": "../scripts/build-wasm.sh web && (../scripts/build-wasm.sh threads || echo 'threaded WebAssembly build skipped (needs the nightly in scripts/build-wasm.sh); the viewer runs single-threaded')",
     "dev": "npm run wasm && vite",
     "build": "npm run wasm && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",

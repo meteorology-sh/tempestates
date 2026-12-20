@@ -1,4 +1,5 @@
-import init, { Simulation } from "./wasm/sim_wasm.js";
+import init from "./wasm/sim_wasm.js";
+import type { FromWorker, ToWorker } from "./simprotocol";
 import v0Baseline from "../../examples/v0-baseline.json?raw";
 import v0Cloudlab from "../../examples/v0-cloudlab-hover.json?raw";
 import v1Wk82 from "../../examples/v1-wk82.json?raw";
@@ -124,7 +125,11 @@ function metrics(s: any): string {
   return lines.join("\n");
 }
 
+type Frame = Extract<FromWorker, { type: "frame" }>;
+
 async function main() {
+  // The main thread keeps the single-threaded module for the map view's run rebuilds;
+  // runs themselves step in the simulation worker.
   await init();
 
   const renderer = new Renderer($("view") as HTMLCanvasElement);
@@ -147,12 +152,26 @@ async function main() {
     configBox.value = JSON.stringify(c, null, 2);
   }
 
-  let sim: Simulation | null = null;
+  // The simulation worker. ?threads=N sets the pool size (default: all logical cores);
+  // ?threads=1 forces the single-threaded build.
+  const worker = new Worker(new URL("./simworker.ts", import.meta.url), { type: "module" });
+  const send = (m: ToWorker) => worker.postMessage(m);
+  const wantThreads = Math.max(1, Math.round(Number(params.get("threads")) || navigator.hardwareConcurrency || 1));
+  let engine = { threaded: false, threads: 1, note: "" };
+  let gen = 0;
+  let pending = false; // a step request is out
+  let refresh = false; // the next request should come back even with no steps (colour change)
+  let cur: { fidelity: string; time: number; finished: boolean; summary: string } | null = null;
+  let waiters: ((m: FromWorker) => void)[] = [];
+  const reply = () => new Promise<FromWorker>((resolve) => waiters.push(resolve));
+
   let cfg: any = null;
   let playing = true;
   let mode: "plume" | "map" = "plume";
   let plumeBadge = "";
   const setBadge = (t: string) => ($("badge").textContent = t);
+  const speed = $<HTMLInputElement>("speed");
+  let lastSummary = 0;
 
   const mapMode = new MapMode(
     {
@@ -165,7 +184,7 @@ async function main() {
         exampleSel.value = "(from map)";
         configBox.value = configJson;
         setMode("plume");
-        start();
+        void start();
       },
     },
     params,
@@ -194,104 +213,185 @@ async function main() {
     $("ramp-hi").textContent = `${hi} ${m.unit}`;
   }
 
-  function start() {
+  // ?bench=SECONDS measures the particle budget (docs/BUDGET.md); see benchDone.
+  const benchSeconds = Number(params.get("bench"));
+  type Bench = {
+    until: number;
+    last: number;
+    frame: number[];
+    draw: number[];
+    update: number[];
+    step: number[];
+    upload: number[];
+    summary: number[];
+    lastUpdate: number;
+  };
+  let bench: Bench | null = null;
+  let benchShown = false;
+  const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? NaN;
+
+  function onFrame(f: Frame) {
+    const t0 = performance.now();
+    renderer.setParticles(f.positions, f.values, MODES[colourSel.value].range(cfg));
+    const upload = performance.now() - t0;
+    cur = { fidelity: cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? cur?.summary ?? "" };
+    const lc = cfg.storm.lifecycle;
+    const age = lc ? ` · cloud ${min(lc.age_at_start_s + f.time)} old` : "";
+    $("clock").textContent = `t = ${f.time.toFixed(0)} s${age}${f.finished ? " (finished)" : ""}`;
+    if (f.summary) {
+      if (!bench && !benchShown) $("metrics").textContent = metrics(JSON.parse(f.summary));
+      $("summary").textContent = f.summary;
+    }
+    if (bench && bench.until > 0 && t0 > bench.until - benchSeconds * 1000) {
+      if (bench.lastUpdate > 0) bench.update.push(t0 - bench.lastUpdate);
+      bench.step.push(f.stepMs);
+      bench.upload.push(upload);
+      if (f.summary) bench.summary.push(f.summaryMs);
+    }
+    if (bench) bench.lastUpdate = t0;
+  }
+
+  worker.onmessage = (e: MessageEvent<FromWorker>) => {
+    const m = e.data;
+    if (m.type === "frame") {
+      if (m.gen !== gen) return; // from a run that has since been replaced
+      pending = false;
+      onFrame(m);
+    } else if (m.type === "error" && m.gen === gen) {
+      pending = false;
+      $("error").textContent = m.message;
+    }
+    const w = waiters;
+    waiters = [];
+    for (const r of w) r(m);
+  };
+
+  send({ type: "init", threads: wantThreads });
+  const ready = await reply();
+  if (ready.type === "ready") engine = ready;
+  $("engine").textContent =
+    `engine: WebAssembly, ${engine.threaded ? `${engine.threads} threads` : "1 thread"}` +
+    (engine.note ? ` (${engine.note})` : "") +
+    (self.crossOriginIsolated ? "" : " · page not cross-origin isolated");
+
+  /** Load the config box into the worker. Resolves once the run is set up. */
+  async function start(): Promise<boolean> {
     $("error").textContent = "";
     try {
-      sim?.free();
-      sim = new Simulation(configBox.value);
       cfg = JSON.parse(configBox.value);
-      const fid = sim.fidelity();
-      plumeBadge = badge(fid, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft);
-      if (mode === "plume") setBadge(plumeBadge);
-      for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && fid !== "V1";
-      if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
-      const v1 = JSON.parse(sim.summary_json()).v1;
-      renderer.setStorm({
-        radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
-        cloudBaseKm: sim.cloud_base() / 1000,
-        topKm: cfg.storm.top / 1000,
-        windowKm: v1 ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
-        downdraft: cfg.storm.downdraft
-          ? {
-              offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000],
-              radiusKm: cfg.storm.downdraft.radius / 1000,
-              topKm: cfg.storm.downdraft.top / 1000,
-            }
-          : undefined,
-      });
-      $("window-note").textContent = v1
-        ? `Cyan rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
-        : "";
-      legend();
     } catch (e) {
-      sim = null;
       $("error").textContent = String(e instanceof Error ? e.message : e);
+      return false;
     }
+    const g = ++gen;
+    pending = false;
+    send({ type: "load", gen: g, config: configBox.value });
+    let m: FromWorker;
+    do m = await reply();
+    while (!((m.type === "loaded" || m.type === "error") && m.gen === g));
+    if (m.type === "error" || g !== gen) {
+      cur = null;
+      return false;
+    }
+    const fid = m.fidelity;
+    cur = { fidelity: fid, time: 0, finished: false, summary: m.summary };
+    plumeBadge = badge(fid, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft);
+    if (mode === "plume") setBadge(plumeBadge);
+    for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && fid !== "V1";
+    if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
+    const v1 = JSON.parse(m.summary).v1;
+    renderer.setStorm({
+      radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
+      cloudBaseKm: m.cloudBase / 1000,
+      topKm: cfg.storm.top / 1000,
+      windowKm: v1 ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
+      downdraft: cfg.storm.downdraft
+        ? {
+            offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000],
+            radiusKm: cfg.storm.downdraft.radius / 1000,
+            topKm: cfg.storm.downdraft.top / 1000,
+          }
+        : undefined,
+    });
+    $("window-note").textContent = v1
+      ? `Cyan rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
+      : "";
+    legend();
+    refresh = true;
+    return true;
+  }
+
+  /** Step the current run to model time `until` (untimed), and wait for its frame. */
+  async function skipTo(until: number) {
+    pending = true;
+    send({ type: "step", gen, steps: 0, until, attr: colourSel.value, summary: true });
+    let m: FromWorker;
+    do m = await reply();
+    while (!((m.type === "frame" || m.type === "error") && m.gen === gen));
   }
 
   exampleSel.addEventListener("change", () => {
     if (!EXAMPLES[exampleSel.value]) return;
     configBox.value = EXAMPLES[exampleSel.value];
-    start();
+    void start();
   });
-  colourSel.addEventListener("change", legend);
+  colourSel.addEventListener("change", () => {
+    legend();
+    refresh = true;
+  });
   $("play").addEventListener("click", () => {
     playing = !playing;
     $("play").textContent = playing ? "Pause" : "Play";
   });
-  $("reset").addEventListener("click", start);
-  $("apply").addEventListener("click", start);
+  $("reset").addEventListener("click", () => void start());
+  $("apply").addEventListener("click", () => void start());
   $("export").addEventListener("click", () => {
-    if (!sim) return;
-    // An export is the configuration (with its seed) plus the summary, which carries the layer.
-    const blob = new Blob([JSON.stringify({ config: JSON.parse(configBox.value), summary: JSON.parse(sim.summary_json()) }, null, 2)], { type: "application/json" });
+    if (!cur?.summary) return;
+    // An export is the configuration (with its seed) plus the summary, which carries the
+    // layer and its own model time.
+    const summary = JSON.parse(cur.summary);
+    const blob = new Blob([JSON.stringify({ config: JSON.parse(configBox.value), summary }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `tempestates-${sim.fidelity()}-seed${cfg.seed}-t${sim.time().toFixed(0)}.json`;
+    a.download = `tempestates-${summary.fidelity}-seed${cfg.seed}-t${Number(summary.time_s).toFixed(0)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   });
-  start();
-  const skipTo = Number(params.get("t"));
-  const first = sim as Simulation | null; // assigned inside start(); TS cannot see that
-  if (first && skipTo > 0) {
-    while (!first.finished() && first.time() < skipTo) first.step(1);
+
+  const started = await start();
+  const skip = Number(params.get("t"));
+  if (started && skip > 0) {
+    await skipTo(skip);
     playing = false;
     $("play").textContent = "Play";
   }
-
   if (params.get("view") === "map") setMode("map");
 
-  const speed = $<HTMLInputElement>("speed");
-  let lastSummary = 0;
-
-  // ?bench=SECONDS measures the particle budget (docs/BUDGET.md): skip to the end of the
-  // burn untimed, then play one step per frame (or ?steps=N) and time each part of every
-  // frame for that many seconds after 1.5 s of warm-up. The result goes to
-  // window.__bench and the page.
-  const benchSeconds = Number(params.get("bench"));
-  type Bench = { until: number; last: number; frame: number[]; step: number[]; upload: number[]; draw: number[]; summary: number[] };
-  let bench: Bench | null = null;
-  let benchShown = false;
-  if (benchSeconds > 0 && sim) {
-    const s = sim as Simulation;
-    while (!s.finished() && s.time() < cfg.source.burn_duration + cfg.dt) s.step(1);
+  // Benchmark: skip to the end of the burn untimed, then play `?steps=N` steps per update
+  // (default 1) for SECONDS after 1.5 s of warm-up. Drawing and stepping are separate:
+  // frame_ms is the display interval, update_ms the interval between new particle states.
+  if (benchSeconds > 0 && started) {
+    await skipTo(cfg.source.burn_duration + cfg.dt);
     speed.value = String(Number(params.get("steps")) || 1);
     playing = true;
-    bench = { until: 0, last: 0, frame: [], step: [], upload: [], draw: [], summary: [] };
+    bench = { until: 0, last: 0, frame: [], draw: [], update: [], step: [], upload: [], summary: [], lastUpdate: 0 };
   }
-  const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? NaN;
   function benchDone(b: Bench) {
     const canvas = $("view") as HTMLCanvasElement;
     const result = {
       particles: cfg.particles,
-      fidelity: sim?.fidelity(),
-      steps_per_frame: Number(speed.value),
+      fidelity: cur?.fidelity,
+      threads: engine.threads,
+      threaded: engine.threaded,
+      cross_origin_isolated: self.crossOriginIsolated,
+      steps_per_update: Number(speed.value),
       frames: b.frame.length,
+      updates: b.update.length,
       frame_ms: median(b.frame),
+      draw_ms: median(b.draw),
+      update_ms: median(b.update),
       step_ms: median(b.step),
       upload_ms: median(b.upload),
-      draw_ms: median(b.draw),
       summary_ms: median(b.summary),
       renderer: renderer.glRenderer(),
       user_agent: navigator.userAgent,
@@ -308,39 +408,27 @@ async function main() {
       requestAnimationFrame(frame);
       return;
     }
-    const t0 = performance.now();
-    let t1 = t0, t2 = t0, tSummary = 0;
-    if (sim) {
-      if (playing && !sim.finished()) sim.step(Number(speed.value));
-      t1 = performance.now();
-      const mode = MODES[colourSel.value];
-      renderer.setParticles(sim.positions(), sim.attribute(colourSel.value), mode.range(cfg));
-      t2 = performance.now();
-      const lc = cfg.storm.lifecycle;
-      const age = lc ? ` · cloud ${min(lc.age_at_start_s + sim.time())} old` : "";
-      $("clock").textContent = `t = ${sim.time().toFixed(0)} s${age}${sim.finished() ? " (finished)" : ""}`;
-      if (now - lastSummary > 250 || sim.finished()) {
-        const ts = performance.now();
-        const json = sim.summary_json();
-        if (!bench && !benchShown) $("metrics").textContent = metrics(JSON.parse(json));
-        $("summary").textContent = json;
-        tSummary = performance.now() - ts;
-        lastSummary = now;
+    if (!pending && cur) {
+      const steps = playing && !cur.finished ? Number(speed.value) : 0;
+      if (steps > 0 || refresh) {
+        const summary = now - lastSummary > 250;
+        if (summary) lastSummary = now;
+        send({ type: "step", gen, steps, attr: colourSel.value, summary });
+        pending = true;
+        refresh = false;
       }
     }
+    const t0 = performance.now();
     renderer.draw();
     if (bench) {
       renderer.finish();
-      const t3 = performance.now();
+      const t1 = performance.now();
       // The first 1.5 s are not timed: the untimed skip-ahead leaves garbage and caches cold.
       if (bench.until === 0) bench.until = now + 1500 + benchSeconds * 1000;
       else if (now > bench.until - benchSeconds * 1000) {
         bench.frame.push(now - bench.last);
-        bench.step.push(t1 - t0);
-        bench.upload.push(t2 - t1);
-        bench.draw.push(t3 - t2 - tSummary);
-        if (tSummary > 0) bench.summary.push(tSummary);
-        if (now >= bench.until || sim?.finished()) {
+        bench.draw.push(t1 - t0);
+        if (now >= bench.until || cur?.finished) {
           benchDone(bench);
           bench = null;
         }
