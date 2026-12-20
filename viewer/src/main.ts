@@ -168,6 +168,8 @@ async function main() {
   const params = new URLSearchParams(location.search);
   if (params.get("example") && EXAMPLES[params.get("example")!]) exampleSel.value = params.get("example")!;
   if (params.get("colour") && MODES[params.get("colour")!]) colourSel.value = params.get("colour")!;
+  const frameSel = $<HTMLSelectElement>("frame");
+  if (params.get("frame") === "ground") frameSel.value = "ground";
   configBox.value = EXAMPLES[exampleSel.value];
   let comparing = false;
   if (params.get("b") && EXAMPLES[params.get("b")!]) {
@@ -288,15 +290,32 @@ async function main() {
   let benchShown = false;
   const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? NaN;
 
+  // Ground frame: storm-relative positions plus the storm's displacement since t = 0.
+  function placeFrame(r: Run) {
+    const t = r.cur?.time ?? 0;
+    const m = r.cfg?.storm.motion ?? [0, 0];
+    if (frameSel.value === "ground") r.renderer.setOffset((m[0] * t) / 1000, (m[1] * t) / 1000);
+    else r.renderer.setOffset(0, 0);
+  }
+  frameSel.addEventListener("change", () => {
+    placeFrame(A);
+    placeFrame(B);
+  });
+
   function onFrame(r: Run, f: Frame) {
     const t0 = performance.now();
     r.renderer.setParticles(f.positions, f.values, colourRange());
     const upload = performance.now() - t0;
     r.cur = { fidelity: r.cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? r.cur?.summary ?? "" };
+    placeFrame(r);
     const lc = r.cfg.storm.lifecycle;
     const age = lc ? ` · cloud ${min(lc.age_at_start_s + f.time)} old` : "";
     const who = comparing ? `${r.slot.toUpperCase()}: ` : "";
     $(r.slot === "a" ? "clock" : "clock-b").textContent = `${who}t = ${f.time.toFixed(0)} s${age}${f.finished ? " (finished)" : ""}`;
+    if (r.slot === "a" && !scrubbing) {
+      scrub.value = String(f.time);
+      scrubLabel(f.time);
+    }
     if (f.summary) {
       if (r.slot === "a") {
         if (!bench && !benchShown) $("metrics").textContent = (comparing ? "A\n" : "") + metrics(JSON.parse(f.summary));
@@ -407,6 +426,7 @@ async function main() {
     if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
     legend();
     layout();
+    scrubRange();
     refresh = true;
     return true;
   }
@@ -419,11 +439,36 @@ async function main() {
       need.add(r.slot);
       send({ type: "step", slot: r.slot, gen: r.gen, steps: 0, until, attr: colourSel.value, summary: true });
     }
+    // A step sent before this one may answer first; wait for the frame that got there.
     while (need.size) {
       const m = await reply();
-      if ((m.type === "frame" || m.type === "error") && need.has(m.slot) && m.gen === runs[m.slot].gen) need.delete(m.slot);
+      if (m.type !== "frame" && m.type !== "error") continue;
+      if (!need.has(m.slot) || m.gen !== runs[m.slot].gen) continue;
+      if (m.type === "error" || m.finished || m.time >= until) need.delete(m.slot);
     }
   }
+
+  // The time slider. A run is reproducible from its configuration and seed, so going back
+  // re-runs from t = 0 to the chosen time; going forward steps on.
+  const scrub = $<HTMLInputElement>("scrub");
+  let scrubbing = false;
+  const scrubLabel = (t: number) => ($("scrub-t").textContent = `${t.toFixed(0)} s`);
+  function scrubRange() {
+    scrub.max = String(A.cfg?.duration ?? 1);
+    scrub.step = String(A.cfg?.dt ?? 1);
+  }
+  scrub.addEventListener("input", () => {
+    scrubbing = true;
+    scrubLabel(Number(scrub.value));
+  });
+  scrub.addEventListener("change", async () => {
+    const target = Number(scrub.value);
+    playing = false;
+    $("play").textContent = "Play";
+    const ahead = active().every((r) => r.cur && r.cur.time <= target);
+    if (ahead || (await start())) await skipTo(target);
+    scrubbing = false;
+  });
 
   exampleSel.addEventListener("change", () => {
     if (!EXAMPLES[exampleSel.value]) return;
@@ -498,7 +543,7 @@ async function main() {
       }
     }
     const lines = [
-      `${two ? "A: " : ""}${chosen("example")} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")}`,
+      `${two ? "A: " : ""}${chosen("example")} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")} · ${chosen("frame")} frame`,
       two ? `B: ${chosen("compare-b")} · seed ${B.cfg.seed} · ${text("clock-b").replace(/^B: /, "")}` : "",
       two
         ? "Two single runs, same camera, one colour scale (from A's configuration): no ensemble spread. A response map carries the spread over storm realisations."

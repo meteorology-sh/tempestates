@@ -107,10 +107,12 @@
           <button id="export-image">Export image</button>
         </div>
         <label>speed <input id="speed" type="range" min="1" max="20" value="3" /></label>
+        <label>time <input id="scrub" type="range" min="0" max="1" step="1" value="0" style="flex: 1" /> <span id="scrub-t" class="note"></span></label>
         <div id="clock"></div>
         <div id="clock-b" hidden></div>
         <div class="note" id="engine"></div>
         <label>colour by <select id="colour"></select></label>
+        <label>frame <select id="frame"><option value="storm">storm-relative</option><option value="ground">ground (origin: storm centre at t = 0)</option></select></label>
         <div>
           <div id="ramp"></div>
           <div class="ramp-labels"><span id="ramp-lo"></span><span id="ramp-hi"></span></div>

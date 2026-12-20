@@ -61,6 +61,10 @@ JSON. Header: `format`, `version`, `engine_version`, `fidelity`, `spread`, `note
 
 **Side by side (A and B).** The worker holds two runs, A and B, on the same thread pool. "Compare with (B)" in the plume panel, `&b=<example>`, or "Open as B" on a map point adds B beside A: two canvases with one orbit camera, one colour scale taken from A's configuration, both clocks, both metric blocks, and the badge naming both layers when they differ. Both restart from t = 0 together and step in lockstep (a step goes out only when both have answered), so their model times agree when their timesteps do. Exports carry both configurations and summaries, and the image shows both halves with their labels.
 
+**Time scrubber.** The time slider seeks the shown runs. Forward steps on; back reloads from t = 0 and steps to the chosen time, which gives the same state as playing there because a run is a function of its configuration and seed (checked headless: the summary at 900 s is identical before and after seeking to 1800 s and back).
+
+**Frame.** The scene is storm-relative by default. The ground frame (`&frame=ground`) shifts particles and storm lines by the storm's displacement since t = 0 over a fixed ground grid, with the origin at the storm centre at t = 0. At one instant this is a translation, so the plume's shape is the same in both frames; what changes is where it sits over the ground as the storm moves.
+
 **Rendering.** WebGL2. Particles are coloured by one per-particle attribute (height, age, ingested, and in V1 temperature, in-window time, O24 frozen fraction). Rings mark cloud base, top, and in V1 the window edges on the updraft axis. The badge text depends on the layer. "Export run" saves the configuration (with its seed) and the summary. "Export image" (both tabs) saves a PNG of the view with what the panel says about it: the badge, the colour scale or scales, the spread key on a map (or, for a single run, that it has no ensemble spread), the run or map identity, the map's notes, and the export time (`viewer/src/snapshot.ts`). URL parameters open a view directly: `?example=v1-wk82&colour=temperature&t=1500`.
 
 ### Response-map view (WP 7)
