@@ -7,6 +7,7 @@ import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
 import v1Wk82Downdraft from "../../examples/v1-wk82-downdraft.json?raw";
 import { RAMP, Renderer } from "./render";
+import { compose, downloadPng } from "./snapshot";
 import { MapMode } from "./mapmode";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -356,6 +357,58 @@ async function main() {
     a.download = `tempestates-${summary.fidelity}-seed${cfg.seed}-t${Number(summary.time_s).toFixed(0)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
+  });
+
+  // Image export: the view plus everything the panel says about it (snapshot.ts).
+  const text = (id: string) => ($(id).textContent ?? "").trim();
+  const chosen = (id: string) => {
+    const sel = $<HTMLSelectElement>(id);
+    return sel.selectedOptions[0]?.text ?? sel.value;
+  };
+  const stamp = () => `exported ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC from tempestates`;
+  $("export-image").addEventListener("click", () => {
+    if (!cur?.summary || !cfg) return;
+    const summary = JSON.parse(cur.summary);
+    const lines = [
+      `${chosen("example")} · seed ${cfg.seed} · ${text("clock")}`,
+      "Single run: no ensemble spread. A response map carries the spread over storm realisations.",
+      text("window-note"),
+      "Model output from prescribed fields. Delivery and activation only: no ice growth, no precipitation, not a release recommendation.",
+      stamp(),
+    ].filter(Boolean);
+    const png = compose({
+      canvas: $<HTMLCanvasElement>("view"),
+      badge: text("badge"),
+      ramps: [{ title: `colour: ${chosen("colour")}`, lo: text("ramp-lo"), hi: text("ramp-hi") }],
+      spreadDots: false,
+      lines,
+    });
+    void downloadPng(png, `tempestates-${summary.fidelity}-seed${cfg.seed}-t${Number(summary.time_s).toFixed(0)}.png`);
+  });
+  $("map-export-image").addEventListener("click", () => {
+    let header: any = {};
+    try {
+      header = JSON.parse(text("map-header"));
+    } catch {
+      return; // no map loaded
+    }
+    const ramps = [{ title: text("map-ramp-title"), lo: text("map-ramp-lo"), hi: text("map-ramp-hi") }];
+    if (!$("map-ramp-b-wrap").hidden) ramps.push({ title: text("map-ramp-b-title"), lo: text("map-ramp-b-lo"), hi: text("map-ramp-b-hi") });
+    const where = [`map ${chosen("map-source")}`, `metric ${chosen("map-metric")}`, `plan view at ${chosen("map-z")}`];
+    if (!$("map-age-row").hidden) where.push(`cloud age ${chosen("map-age")}`);
+    where.push(`slice at ${chosen("map-y")}`);
+    if ($<HTMLSelectElement>("map-compare").value) where.push(`compared with ${chosen("map-compare")}`);
+    const notes = Array.from($("map-notes").querySelectorAll("li")).map((li) => `• ${(li.textContent ?? "").trim()}`);
+    const lines = [
+      where.join(" · "),
+      `Spread: ${header.spread ?? "not stated"}. Hatched: undefined for every member; notched corner: undefined for some.`,
+      $("map-severe").hidden ? "" : "Severe screen exceeded: these release positions are not candidates (shown for model inspection only).",
+      ...notes,
+      `${stamp()} ${header.engine_version ?? ""}`.trim(),
+    ].filter(Boolean);
+    const png = compose({ canvas: $<HTMLCanvasElement>("mapview"), badge: text("badge"), ramps, spreadDots: true, lines });
+    const name = (chosen("map-source").replace(/[^A-Za-z0-9.-]+/g, "-") || "map").slice(0, 60);
+    void downloadPng(png, `tempestates-${name}-${$<HTMLSelectElement>("map-metric").value}.png`);
   });
 
   const started = await start();

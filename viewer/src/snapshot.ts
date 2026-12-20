@@ -1,0 +1,140 @@
+// Image export. A picture leaves the page without the panel around it, so the PNG carries
+// what the panel shows next to the view: the fidelity badge, the colour scale, the spread
+// (or the fact that a single run has none), and the caveats (docs/PLAN.md §9: every
+// screenshot carries the layer badge and the ensemble spread).
+
+import { RAMP } from "./render";
+
+export type Ramp = { title: string; lo: string; hi: string };
+
+export type Snapshot = {
+  canvas: HTMLCanvasElement;
+  badge: string;
+  ramps: Ramp[];
+  // Draw the map's spread key: dot diameter is the member sd as a share of the colour range.
+  spreadDots: boolean;
+  lines: string[];
+};
+
+const BG = "#0e1116";
+const TEXT = "#c4ccd8";
+const MUTED = "#9aa4b2";
+
+function wrap(c: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split("\n")) {
+    let line = "";
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && c.measureText(next).width > width) {
+        out.push(line);
+        line = word;
+      } else line = next;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+/** Composes the view and its legend into one canvas. */
+export function compose(s: Snapshot): HTMLCanvasElement {
+  const W = s.canvas.width;
+  const k = W / Math.max(1, s.canvas.clientWidth || W);
+  const pad = 12 * k;
+  const lh = 16 * k;
+  const font = `${12 * k}px system-ui, sans-serif`;
+  const small = `${11 * k}px system-ui, sans-serif`;
+
+  const out = document.createElement("canvas");
+  const c = out.getContext("2d")!;
+  c.font = small;
+  const lines = s.lines.flatMap((l) => wrap(c, l, W - 2 * pad));
+  c.font = font;
+  const badgeWidth = Math.min(W - 2 * pad, 0.7 * W);
+  const badge = wrap(c, s.badge, badgeWidth - 16 * k);
+
+  const rampBlock = 2 * lh + 16 * k;
+  const footer = pad + s.ramps.length * rampBlock + (s.spreadDots ? 2 * lh : 0) + lines.length * lh + pad;
+  out.width = W;
+  out.height = s.canvas.height + Math.ceil(footer);
+
+  c.fillStyle = BG;
+  c.fillRect(0, 0, out.width, out.height);
+  c.drawImage(s.canvas, 0, 0);
+
+  // The badge, drawn where the page draws it.
+  c.font = font;
+  c.textBaseline = "top";
+  const bw = Math.max(...badge.map((l) => c.measureText(l).width)) + 16 * k;
+  const bh = badge.length * lh + 12 * k;
+  c.fillStyle = "#2a2210";
+  c.strokeStyle = "#8a6d1d";
+  c.lineWidth = Math.max(1, k);
+  c.fillRect(pad, pad, bw, bh);
+  c.strokeRect(pad, pad, bw, bh);
+  c.fillStyle = "#f0d68a";
+  badge.forEach((l, i) => c.fillText(l, pad + 8 * k, pad + 6 * k + i * lh));
+
+  let y = s.canvas.height + pad;
+  const rampW = Math.min(W - 2 * pad, 360 * k);
+  for (const r of s.ramps) {
+    c.font = small;
+    c.fillStyle = MUTED;
+    c.fillText(r.title, pad, y);
+    y += lh;
+    const g = c.createLinearGradient(pad, 0, pad + rampW, 0);
+    RAMP.forEach(([R, G, B], i) => g.addColorStop(i / (RAMP.length - 1), `rgb(${R * 255},${G * 255},${B * 255})`));
+    c.fillStyle = g;
+    c.fillRect(pad, y, rampW, 10 * k);
+    y += 10 * k + 2 * k;
+    c.fillStyle = TEXT;
+    c.textAlign = "left";
+    c.fillText(r.lo, pad, y);
+    c.textAlign = "right";
+    c.fillText(r.hi, pad + rampW, y);
+    c.textAlign = "left";
+    y += lh + 4 * k;
+  }
+  if (s.spreadDots) {
+    c.font = small;
+    c.fillStyle = MUTED;
+    let x = pad;
+    c.fillText("ensemble sd:", x, y + 2 * k);
+    x += c.measureText("ensemble sd:").width + 10 * k;
+    for (const [d, label] of [[4, "small"], [10, ""], [18, "half the colour range"]] as [number, string][]) {
+      c.beginPath();
+      c.arc(x + (d / 2) * k, y + 8 * k, (d / 2) * k, 0, 2 * Math.PI);
+      c.fillStyle = "rgba(255,255,255,0.85)";
+      c.fill();
+      x += d * k + 4 * k;
+      if (label) {
+        c.fillStyle = MUTED;
+        c.fillText(label, x, y + 2 * k);
+        x += c.measureText(label).width + 12 * k;
+      } else x += 8 * k;
+    }
+    y += 2 * lh;
+  }
+  c.font = small;
+  c.fillStyle = TEXT;
+  for (const l of lines) {
+    c.fillText(l, pad, y);
+    y += lh;
+  }
+  return out;
+}
+
+export function downloadPng(canvas: HTMLCanvasElement, filename: string): Promise<void> {
+  return new Promise((resolve) =>
+    canvas.toBlob((blob) => {
+      if (blob) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      resolve();
+    }, "image/png"),
+  );
+}
