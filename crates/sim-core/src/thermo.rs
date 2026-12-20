@@ -186,6 +186,19 @@ impl Thermo {
         }
     }
 
+    /// Convective available potential energy of the surface parcel, J/kg: the positive
+    /// buoyancy area `g (T_parcel − T_env) / T_env` above the LCL, integrated to the top of
+    /// the sounding. Uses temperature, not virtual temperature, and the undilute
+    /// pseudo-adiabat, so it is a diagnostic of the input sounding rather than of the
+    /// prescribed storm (whose updraft speed is an input).
+    pub fn cape_j_kg(&self) -> f64 {
+        let start = (self.lcl_m / DZ).ceil() as usize;
+        let b = |i: usize| (G * (self.t_parcel[i] - self.t_env[i]) / self.t_env[i]).max(0.0);
+        (start..self.t_env.len().saturating_sub(1))
+            .map(|i| 0.5 * (b(i) + b(i + 1)) * DZ)
+            .sum()
+    }
+
     /// Seeding window `[cold, warm]`, °C.
     pub fn window_c(&self) -> [f64; 2] {
         self.window_c
@@ -295,6 +308,16 @@ mod tests {
             ],
             window_c: [-15.0, -5.0],
         }
+    }
+
+    #[test]
+    fn cape_is_zero_when_stable_and_positive_when_conditionally_unstable() {
+        let mut stable = sounding(30.0, 20.0);
+        stable.sounding[1].t_c = 30.0; // isothermal: the lifted parcel is always colder
+        stable.sounding[1].td_c = -20.0;
+        assert_eq!(Thermo::new(&stable).cape_j_kg(), 0.0);
+        let cape = Thermo::new(&sounding(30.0, 20.0)).cape_j_kg();
+        assert!(cape > 500.0 && cape < 6000.0, "{cape}");
     }
 
     #[test]

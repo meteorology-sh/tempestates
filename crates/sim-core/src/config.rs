@@ -162,6 +162,29 @@ impl Config {
         Ok(cfg)
     }
 
+    /// Environmental wind `(u, v)` at height `z`, m/s: piecewise linear, clamped outside.
+    pub fn wind_at(&self, z: f64) -> (f64, f64) {
+        let w = &self.wind;
+        if z <= w[0].z {
+            return (w[0].u, w[0].v);
+        }
+        for pair in w.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            if z <= b.z {
+                let f = (z - a.z) / (b.z - a.z);
+                return (a.u + f * (b.u - a.u), a.v + f * (b.v - a.v));
+            }
+        }
+        let last = w[w.len() - 1];
+        (last.u, last.v)
+    }
+
+    /// Magnitude of the vector wind difference between two heights, m/s (bulk shear).
+    pub fn bulk_shear_m_s(&self, z_lo: f64, z_hi: f64) -> f64 {
+        let (a, b) = (self.wind_at(z_lo), self.wind_at(z_hi));
+        libm::hypot(b.0 - a.0, b.1 - a.1)
+    }
+
     /// Fidelity layer this configuration runs at.
     pub fn fidelity(&self) -> &'static str {
         if self.thermo.is_some() {

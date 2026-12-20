@@ -15,6 +15,7 @@ pub mod config;
 pub mod flow;
 pub mod rng;
 pub mod sim;
+pub mod sweep;
 pub mod thermo;
 pub mod turbulence;
 
@@ -24,6 +25,7 @@ pub use config::{
 };
 pub use flow::{Flow, KinematicStorm};
 pub use sim::{AgiSummary, Attribute, Fate, Quantiles, SchemePair, Sim, Summary, V1Summary};
+pub use sweep::{ResponseMap, SweepSpec};
 pub use thermo::Thermo;
 pub use turbulence::VerticalDiffusivity;
 

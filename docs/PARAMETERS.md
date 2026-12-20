@@ -40,6 +40,16 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | M25 activation | `INF = −0.0015 T − 0.0047` (T in °C), clamped to [0, 1] | `miller2025agi` Fig. 4a regression of the median in-cloud INF of 16 CLOUDLAB experiments on temperature (full text); r = −0.40, p = 0.125, so the slope is weakly constrained |
 | Measured range | −8.3 to −5.1 °C | `miller2025agi` (full text). Activation at colder temperatures is reported as extrapolated |
 
+### Example sweep (`sweep-v1-wk82`)
+
+| Parameter | Value | Source |
+|---|---|---|
+| Grid | x and y −8 to 8 km in 2 km steps; z 500 and 900 m (below the ~1 km LCL) | Unsourced input |
+| `members` | 6 | Unsourced input |
+| `base.particles` | 1000 | Numerical choice; a fraction's sampling error is about 0.015 per run |
+| `perturb.w_max`, `perturb.updraft_radius`, `perturb.wind` | ×[0.75, 1.25], ×[0.8, 1.2], ×[0.8, 1.2] | Unsourced placeholder ranges, to exercise the ensemble. The spread they produce is not an uncertainty estimate until the ranges are sourced |
+| `severe_screen` | not set | No sourced thresholds (see Known gaps) |
+
 ### What the two activation schemes say
 
 | T (°C) | O24 (lab) | M25 (field) | O24 / M25 |

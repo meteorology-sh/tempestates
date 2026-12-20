@@ -29,9 +29,22 @@ Each layer adds physics and a claim. A run's layer is set by its configuration (
 - **Activation (AgI only).** Immersion freezing treated as singular and irreversible: each particle's ice-nucleated fraction is the scheme's value at the coldest in-cloud temperature it has felt. Reported for in-window exposure and for all in-cloud exposure, under two schemes (O24 laboratory, M25 field; see `docs/PARAMETERS.md`), with the share of particles whose temperature lies outside the field-measured range.
 - **Not in V1.** Ice growth, latent heating of the plume, droplet activation spectra, a size distribution, particle number concentrations, and the hygroscopic CCN increment.
 
+## Response map (WP 4)
+
+`SweepSpec` (in `sim-core::sweep`) is a base configuration, a storm-relative grid of release points (`x`, `y`, `z` axes, each `start`, `stop`, `count`), a number of ensemble `members`, optional multiplicative `perturb` ranges for `w_max`, `updraft_radius`, `wind` (all levels and the storm motion), and `diffusion`, and an optional `severe_screen`. `tempestates sweep <spec.json> -o map.json [-j threads]` computes it on all cores.
+
+- **Members are storm realisations.** A member's perturbation factors are drawn once from its own seed and shared by every release point, so within a member the map compares release positions under one storm. Without `perturb`, members differ only in seed and the spread is particle sampling alone; the file says which.
+- **Determinism.** Each run's seed is derived from the base seed, the member, and the point, so the map is identical for any thread count (`sim-cli/tests/parallel.rs`) and equal to the single-threaded `SweepSpec::run_all`.
+- **Severe screen.** The map header carries the sounding CAPE (surface parcel, temperature not virtual temperature) and the 0–6 km bulk shear. A spec may set `max_cape_j_kg` and `max_bulk_shear_0_6km_m_s`; the header then says `passed` or `exceeded: ...`. There are no default thresholds (`papaevangelou2026hail` found neither CAPE nor shear alone separates the hail response). The proposal's rule that such cells are not presented as candidates is for the map viewer to enforce.
+- **Not a dimension.** The storm is steady, so the proposal's cloud-age times are not a map axis until the storm has a life cycle.
+
+### File format (`tempestates-response-map`, version 1)
+
+JSON. Header: `format`, `version`, `engine_version`, `fidelity`, `spread`, `notes`, the full `spec` (so the map regenerates from the file), and `environment` (`bulk_shear_0_6km_m_s`, `cape_j_kg`, `lcl_m`, `severe_screen`). Axes `x`, `y`, `z` in metres. Point `i = (iz · ny + iy) · nx + ix`. `below_uav_ignition_limit[i]` flags release heights under the 105 m limit of `miller2024uav`. `metrics` maps a name to `{mean, sd, min, max, n}`, each an array over points; `sd` is the sample standard deviation over members, `n` the number of members for which the metric was defined, and an undefined value is `null`. Metrics: `frac_ingested`; the five `fate.*` classes; and in V1 `frac_reached_window`, `time_to_window_p50_s`, `time_in_window_p50_s`, `agi.activated_in_window.{o24,m25}`, `agi.activated_total.{o24,m25}`, `agi.frac_total_extrapolated`. Metrics undefined at every point are omitted.
+
 ## Crates
 
-`sim-core` is the only place with logic. `sim-cli` and `sim-wasm` are thin. Add new physics to `sim-core` with a native test first. `Sim<F: Flow>` runs any flow; tests use analytic flows (shear, solid-body rotation), the engine uses `KinematicStorm`.
+`sim-core` is the only place with logic and starts no threads. `sim-cli` adds the parallel sweep runner (`std::thread::scope`, no new dependencies) and file I/O; `sim-wasm` is thin. Add new physics to `sim-core` with a native test first. `Sim<F: Flow>` runs any flow; tests use analytic flows (shear, solid-body rotation), the engine uses `KinematicStorm`.
 
 ## Viewer
 
@@ -39,7 +52,7 @@ WebGL2. Particles are coloured by one per-particle attribute (height, age, inges
 
 ## Not yet built (from the proposal)
 
-- The native sweep runner and the release-position response map file format (WP 4), and the response-map views (WP 7).
+- The response-map views (WP 7).
 - `data-prep` (offline sounding and cell extraction) and V3 replay.
 - Burn-time profile, size distribution, and separate `G` and `H` flare types (WP 5).
 - Threads and SIMD for WASM. The Vite dev and preview servers already send the COOP/COEP headers so the constraint is exercised, but the engine is single-threaded.

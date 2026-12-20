@@ -11,7 +11,7 @@ It simulates where the agent from one flare release goes relative to a convectiv
 | Path | What |
 |---|---|
 | `crates/sim-core` | Pure Rust engine: config, flow, RNG, simulation loop. No I/O, deterministic |
-| `crates/sim-cli` | Native runner: `tempestates run <config.json>` |
+| `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json` (response map on all cores) |
 | `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core` |
 | `viewer/` | Vite + TypeScript front end, WebGL2 renderer |
 | `examples/` | Run configurations (JSON) |
@@ -28,6 +28,7 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 cargo test                                   # physics checks and the golden files
 cargo run --release -p sim-cli -- run examples/v0-baseline.json
 cargo run --release -p sim-cli -- run examples/v1-wk82.json      # V1: sounding, window, AgI activation
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82.json -o map.json   # response map (~1 min on 8 cores)
 
 scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs   # WASM matches native
 
