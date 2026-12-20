@@ -2,7 +2,8 @@
 // lines for the storm (ground grid, updraft axis, rings at cloud base, top, and the
 // seeding-window edges). Scene units are km: x east, y north, z up (drawn as the vertical
 // axis). Particles and storm lines are storm-relative; `setOffset` moves them together
-// over the fixed ground grid, which draws the ground frame.
+// over the fixed ground grid, which draws the ground frame. The release marker sits where
+// the release starts, relative to the storm centre at t = 0, and can be dragged.
 import { lookAt, multiply, perspective, type Mat4 } from "./mat4";
 
 // Colour ramp shared by the shader and the legend: violet -> blue -> teal -> yellow.
@@ -98,6 +99,12 @@ export class Orbit {
   dist = 30;
 }
 
+// The release marker: where the release starts. Warm white, apart from the storm lines.
+const RELEASE_COLOR: [number, number, number, number] = [1.0, 0.93, 0.62, 0.95];
+// How close (CSS px) a press must be to the marker to drag it rather than turn the camera.
+const GRAB_PX = 18;
+const FOVY = 0.9;
+
 export class Renderer {
   private gl: WebGL2RenderingContext;
   private pProg: WebGLProgram;
@@ -112,6 +119,14 @@ export class Renderer {
   private zmax = 12;
   private range: [number, number] = [0, 1];
   private offset: [number, number] = [0, 0];
+  private stormVerts: number[] = [];
+  private stormLines: LineSet[] = [];
+  private release: [number, number, number] | null = null;
+  // The camera of the last draw, for picking.
+  private cam: { vp: Mat4; eye: number[]; target: number[]; w: number; h: number } | null = null;
+  /** Called while the release marker is dragged (`done` false) and once on release (`done`
+   * true), with the new release start in km. Unset: the marker cannot be dragged. */
+  onRelease: ((p: [number, number, number], done: boolean) => void) | null = null;
   constructor(
     private canvas: HTMLCanvasElement,
     private orbit: Orbit = new Orbit(),
@@ -150,24 +165,96 @@ export class Renderer {
   }
 
   private bindInput() {
-    let drag = false;
-    this.canvas.addEventListener("pointerdown", (e) => { drag = true; this.canvas.setPointerCapture(e.pointerId); });
-    this.canvas.addEventListener("pointerup", () => { drag = false; });
-    this.canvas.addEventListener("pointermove", (e) => {
-      if (!drag) return;
-      const o = this.orbit;
-      o.yaw -= e.movementX * 0.005;
-      o.pitch = Math.max(-1.4, Math.min(1.4, o.pitch + e.movementY * 0.005));
+    let drag: "orbit" | "release" | null = null;
+    const c = this.canvas;
+    c.addEventListener("pointerdown", (e) => {
+      drag = this.onRelease && this.nearRelease(e) ? "release" : "orbit";
+      if (drag === "release") c.style.cursor = "grabbing";
+      c.setPointerCapture(e.pointerId);
     });
-    this.canvas.addEventListener("wheel", (e) => {
+    const up = () => {
+      if (drag === "release" && this.release && this.onRelease) this.onRelease(this.release, true);
+      drag = null;
+      c.style.cursor = "";
+    };
+    c.addEventListener("pointerup", up);
+    c.addEventListener("pointercancel", up);
+    c.addEventListener("pointermove", (e) => {
+      if (drag === "release" && this.release) {
+        const q = this.pointOnLevel(e, this.release[2]);
+        if (!q) return;
+        this.release = [q[0], q[1], this.release[2]];
+        this.upload();
+        this.onRelease?.(this.release, false);
+      } else if (drag === "orbit") {
+        const o = this.orbit;
+        o.yaw -= e.movementX * 0.005;
+        o.pitch = Math.max(-1.4, Math.min(1.4, o.pitch + e.movementY * 0.005));
+      } else {
+        c.style.cursor = this.onRelease && this.nearRelease(e) ? "grab" : "";
+      }
+    });
+    c.addEventListener("wheel", (e) => {
       e.preventDefault();
       this.orbit.dist = Math.max(5, Math.min(120, this.orbit.dist * Math.exp(e.deltaY * 0.001)));
     }, { passive: false });
   }
 
+  /** Scene point (km, x east, y north, z up) to CSS pixels in the canvas; null behind the camera. */
+  private toScreen(p: [number, number, number]): [number, number] | null {
+    if (!this.cam) return null;
+    const m = this.cam.vp;
+    const v = [p[0], p[2], -p[1], 1];
+    const clip = [0, 1, 2, 3].map((r) => m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3]);
+    if (clip[3] <= 0) return null;
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    return [((clip[0] / clip[3] + 1) / 2) * w, ((1 - clip[1] / clip[3]) / 2) * h];
+  }
+
+  /** The release marker's position on screen, CSS px from the canvas's top left; null if hidden. */
+  releaseScreen(): [number, number] | null {
+    return this.release ? this.toScreen(this.release) : null;
+  }
+
+  private nearRelease(e: PointerEvent): boolean {
+    if (!this.release) return false;
+    const s = this.toScreen(this.release);
+    return !!s && Math.hypot(s[0] - e.offsetX, s[1] - e.offsetY) <= GRAB_PX;
+  }
+
+  /** Where the pointer's ray meets the level z = `zKm`, in scene km (x east, y north). */
+  private pointOnLevel(e: PointerEvent, zKm: number): [number, number] | null {
+    if (!this.cam) return null;
+    const { eye, target } = this.cam;
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const nx = (2 * e.offsetX) / w - 1, ny = 1 - (2 * e.offsetY) / h;
+    const norm = (a: number[]) => {
+      const l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return a.map((x) => x / l);
+    };
+    const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const f = norm([target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]]);
+    const r = norm(cross(f, [0, 1, 0]));
+    const u = cross(r, f);
+    const t = Math.tan(FOVY / 2);
+    const d = [0, 1, 2].map((k) => f[k] + r[k] * nx * t * (w / Math.max(h, 1)) + u[k] * ny * t);
+    // Drawn coordinates are (x, z, -y): the level is drawn y = zKm.
+    if (Math.abs(d[1]) < 1e-6) return null;
+    const s = (zKm - eye[1]) / d[1];
+    if (s <= 0) return null;
+    const x = eye[0] + s * d[0], y = -(eye[2] + s * d[2]);
+    const lim = 40;
+    return [Math.max(-lim, Math.min(lim, x)), Math.max(-lim, Math.min(lim, y))];
+  }
+
+  /** The release start, km (east, north, height), relative to the storm centre at t = 0; null hides it. */
+  setRelease(p: [number, number, number] | null) {
+    this.release = p;
+    this.upload();
+  }
+
   /** Reference geometry: ground grid, updraft axis, rings at cloud base, top, and window edges. */
   setStorm(g: StormGeometry) {
-    const gl = this.gl;
     const v: number[] = [];
     this.lines = [];
     const begin = () => v.length / 3;
@@ -225,8 +312,37 @@ export class Renderer {
     }
 
     this.zmax = g.topKm;
+    this.stormVerts = v;
+    this.stormLines = this.lines;
+    this.upload();
+  }
+
+  /** Storm lines plus the release marker into the line buffer. */
+  private upload() {
+    const v = [...this.stormVerts];
+    this.lines = [...this.stormLines];
+    const p = this.release;
+    if (p) {
+      // A stalk from the ground, a cross and ring at the release height, a cross on the ground.
+      // It does not move with the storm: the release start is fixed at t = 0.
+      const first = v.length / 3;
+      const seg = (a: number[], b: number[]) => v.push(...a, ...b);
+      const [x, y, z] = p;
+      seg([x, y, 0], [x, y, z]);
+      for (const [h, a] of [[z, 0.8], [0.02, 0.4]]) {
+        seg([x - a, y, h], [x + a, y, h]);
+        seg([x, y - a, h], [x, y + a, h]);
+      }
+      const n = 32, rr = 0.5;
+      for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+        seg([x + rr * Math.cos(a0), y + rr * Math.sin(a0), z], [x + rr * Math.cos(a1), y + rr * Math.sin(a1), z]);
+      }
+      this.lines.push({ first, count: v.length / 3 - first, color: RELEASE_COLOR, moves: false });
+    }
+    const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW);
   }
 
   /** The GPU (or software rasterizer) WebGL reports, for stating where a budget was measured. */
@@ -277,7 +393,8 @@ export class Renderer {
       target[1] + dist * Math.sin(pitch),
       target[2] + dist * Math.cos(pitch) * Math.cos(yaw),
     ];
-    const vp: Mat4 = multiply(perspective(0.9, w / Math.max(h, 1), 0.1, 500), lookAt(eye, target, [0, 1, 0]));
+    const vp: Mat4 = multiply(perspective(FOVY, w / Math.max(h, 1), 0.1, 500), lookAt(eye, target, [0, 1, 0]));
+    this.cam = { vp, eye, target, w, h };
 
     gl.useProgram(this.lProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.lProg, "u_vp"), false, vp);

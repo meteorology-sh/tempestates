@@ -147,18 +147,31 @@ function metrics(s: any): string {
   return lines.join("\n");
 }
 
-function renderFate(fate: any, box: HTMLElement) {
-  const rows: [string, string][] = [
-    ["in_updraft", "Still in the updraft"],
-    ["detrained_aloft", "Left the updraft above"],
-    ["missed_below_base", "Below cloud base"],
-    ["missed_aloft", "Above the window"],
+// Where the released particles are now: the sink partition (plan §1, §4). Every emitted
+// particle is in exactly one row, so the rows add up to 100 %. The downdraft rows exist
+// only when the storm has a prescribed downdraft.
+function renderSinks(k: any, box: HTMLElement) {
+  if (!k) {
+    box.innerHTML = "";
+    return;
+  }
+  const anvil = `${(k.anvil_base_m / 1000).toFixed(1)} km`;
+  const rows: [string, string, string][] = [
+    ["in_updraft", "In the updraft", "inside the updraft now"],
+    ["downdraft", "In the downdraft", "inside the prescribed downdraft now"],
+    ["outflow", "Outflow pool", "has been in the downdraft; now below cloud base and in neither draft"],
+    ["anvil", `Anvil level, above ${anvil}`, `taken in earlier; now out of the updraft at or above ${anvil}, half the storm top`],
+    ["detrained_mid_level", "Mid-level", `taken in earlier; now out of the updraft between cloud base and ${anvil}`],
+    ["detrained_below_base", "Below base, after", "taken in earlier; now out of the updraft below cloud base"],
+    ["flank", "Flank", "never taken in; above cloud base, so it passed the updraft on the side"],
+    ["not_ingested_below_base", "Not taken in yet", "never taken in; below cloud base: still on its way in, or passed underneath"],
   ];
   box.innerHTML = rows
-    .map(([key, label]) => {
-      const value = typeof fate?.[key] === "number" ? Math.max(0, Math.min(100, fate[key] * 100)) : 0;
-      const style = key === "in_updraft" ? "progress-accent" : "progress";
-      return `<div class="fate-row">
+    .filter(([key]) => typeof k[key] === "number")
+    .map(([key, label, def]) => {
+      const value = Math.max(0, Math.min(100, k[key] * 100));
+      const style = key === "in_updraft" ? "progress progress-accent" : "progress";
+      return `<div class="fate-row" title="${label}: ${def}">
         <span class="fate-label">${label}</span>
         <progress class="fate-progress ${style}" value="${value.toFixed(1)}" max="100" aria-label="${label}"></progress>
         <span class="fate-value">${value.toFixed(1)}%</span>
@@ -167,22 +180,31 @@ function renderFate(fate: any, box: HTMLElement) {
     .join("");
 }
 
+const minus = (x: number | string) => String(x).replace("-", "−");
+/** The release start of a configuration, for labels and exports. */
+const releaseText = (cfg: any) => {
+  const p = cfg?.source?.position;
+  return p ? `release ${minus((p[0] / 1000).toFixed(1))}, ${minus((p[1] / 1000).toFixed(1))} km, ${Math.round(p[2])} m` : "";
+};
+
 function renderSummary(s: any) {
   $<HTMLElement>("ingested-big").textContent = pct(s.frac_ingested);
   $<HTMLElement>("cloud-base-big").textContent = `${Math.round(s.cloud_base_m).toLocaleString("en-US")} m`;
   const q = s.v1?.time_to_window_s?.p50;
   if (q) {
+    const [cold, warm] = s.v1.window_c;
     $<HTMLElement>("window-time-big").textContent = min(q);
-    $<HTMLElement>("window-time-desc").textContent = "median time to reach −5 to −15 °C";
+    $<HTMLElement>("window-time-desc").textContent = `median time to reach ${minus(warm)} to ${minus(cold)} °C`;
   } else {
     $<HTMLElement>("window-time-big").textContent = "—";
-    $<HTMLElement>("window-time-desc").textContent = "V1 only";
+    $<HTMLElement>("window-time-desc").textContent = s.v1 ? "no particle has reached it" : "V1 only";
   }
-  renderFate(s.fate, $("fate-bars"));
+  renderSinks(s.sinks, $("fate-bars"));
 }
 
-function renderB(s: any) {
+function renderB(s: any, cfg: any) {
   const bits = [
+    releaseText(cfg),
     `taken in ${pct(s.frac_ingested)}`,
     `cloud base ${Math.round(s.cloud_base_m).toLocaleString("en-US")} m`,
   ];
@@ -254,6 +276,9 @@ async function main() {
     configBoxB.value = EXAMPLES[compareSel.value];
     comparing = true;
   }
+  // The configuration each slot was opened with (an example or a map point), so a moved
+  // release can go back to it.
+  const origin: Record<Slot, string> = { a: configBox.value, b: configBoxB.value };
   // ?particles=N overrides the examples' particle count (used to measure the budget).
   const nParam = Number(params.get("particles"));
   if (nParam > 0) {
@@ -304,6 +329,7 @@ async function main() {
         opt.disabled = true;
         sel.value = "(from map)";
         (slot === "a" ? configBox : configBoxB).value = configJson;
+        origin[slot] = configJson;
         if (slot === "b") comparing = true;
         setMode("plume");
         void start();
@@ -319,8 +345,8 @@ async function main() {
     $("view-b").hidden = !split;
     $("label-a").hidden = !split || !inPlume;
     $("label-b").hidden = !split || !inPlume;
-    $("label-a").textContent = `A · ${chosen("example")}`;
-    $("label-b").textContent = `B · ${chosen("compare-b")}`;
+    $("label-a").textContent = `A · ${chosen("example")} · ${releaseText(A.cfg)}`;
+    $("label-b").textContent = `B · ${chosen("compare-b")} · ${releaseText(B.cfg)}`;
     $("clock-b").hidden = !comparing;
     $("compare-strip").hidden = !comparing;
     $("b-advanced").hidden = !comparing;
@@ -409,7 +435,7 @@ async function main() {
       } else {
         $("metrics-b").textContent = "B\n" + metrics(s);
         $("summary-b").textContent = f.summary;
-        renderB(s);
+        renderB(s, B.cfg);
       }
     }
     if (r.slot !== "a") return;
@@ -482,12 +508,72 @@ async function main() {
           }
         : undefined,
     });
+    r.renderer.setRelease(cfg.source.position.map((m: number) => m / 1000) as [number, number, number]);
+    if (r.slot === "a") showRelease(cfg.source.position);
     if (r.slot === "a")
       $("window-note").textContent = v1
         ? `Cyan rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
         : "";
     return true;
   }
+
+  // The release start: the inputs show A's; dragging a marker in either view moves that
+  // run's release at its height. A move restarts the shown runs and re-runs them to the
+  // time on the clock, so the picture is the run from the new release at the same time.
+  const relInputs = ["rel-x", "rel-y", "rel-z"].map((id) => $<HTMLInputElement>(id));
+  const samePosition = (a: string, b: any) => {
+    try {
+      return JSON.stringify(JSON.parse(a).source.position) === JSON.stringify(b);
+    } catch {
+      return true;
+    }
+  };
+  function showRelease(m: number[]) {
+    relInputs[0].value = (m[0] / 1000).toFixed(1);
+    relInputs[1].value = (m[1] / 1000).toFixed(1);
+    relInputs[2].value = String(Math.round(m[2]));
+    $("rel-restore").hidden = !A.cfg || samePosition(origin.a, A.cfg.source.position);
+  }
+  let moves = Promise.resolve();
+  function moveRelease(slot: Slot, m: number[]) {
+    const box = slot === "a" ? configBox : configBoxB;
+    let c: any;
+    try {
+      c = JSON.parse(box.value);
+    } catch {
+      return;
+    }
+    // Metres, to 10 m in the horizontal: finer than a drag can place it.
+    c.source.position = [Math.round(m[0] / 10) * 10, Math.round(m[1] / 10) * 10, Math.max(0, Math.round(m[2]))];
+    box.value = JSON.stringify(c, null, 2);
+    const t = A.cur?.time ?? 0;
+    moves = moves.then(async () => {
+      if ((await start()) && t > 0) {
+        await skipTo(t);
+        scrub.value = String(t);
+        scrubLabel(t);
+      }
+    });
+  }
+  // For the browser check: where each run's release marker is on the page.
+  (window as any).__releaseScreen = (slot: Slot) => {
+    const q = runs[slot].renderer.releaseScreen();
+    const box = $(slot === "a" ? "view" : "view-b").getBoundingClientRect();
+    return q ? [box.left + q[0], box.top + q[1]] : null;
+  };
+  for (const r of [A, B])
+    r.renderer.onRelease = (p, done) => {
+      const m = p.map((k) => k * 1000);
+      if (r.slot === "a") showRelease(m);
+      if (done) moveRelease(r.slot, m);
+    };
+  for (const input of relInputs)
+    input.addEventListener("change", () => {
+      const v = relInputs.map((i) => Number(i.value));
+      if (!v.every(Number.isFinite) || v[2] < 0) return showRelease(A.cfg.source.position);
+      moveRelease("a", [v[0] * 1000, v[1] * 1000, v[2]]);
+    });
+  $("rel-restore").addEventListener("click", () => moveRelease("a", JSON.parse(origin.a).source.position));
 
   function stopB() {
     comparing = false;
@@ -525,6 +611,9 @@ async function main() {
   async function skipTo(until: number) {
     const need = new Set<Slot>();
     for (const r of active()) {
+      // Until its frame arrives, the clock says the run is on its way rather than showing
+      // the time of the run it replaced.
+      $(r.slot === "a" ? "clock" : "clock-b").textContent = `${comparing ? `${r.slot.toUpperCase()}: ` : ""}running to t = ${Math.min(until, r.cfg.duration).toFixed(0)} s …`;
       r.pending = true;
       need.add(r.slot);
       send({ type: "step", slot: r.slot, gen: r.gen, steps: 0, until, attr: colourSel.value, summary: true });
@@ -563,12 +652,12 @@ async function main() {
   exampleSel.addEventListener("change", () => {
     if (!EXAMPLES[exampleSel.value]) return;
     updateExampleNote();
-    configBox.value = EXAMPLES[exampleSel.value];
+    configBox.value = origin.a = EXAMPLES[exampleSel.value];
     void start();
   });
   compareSel.addEventListener("change", () => {
     if (!compareSel.value) return stopB();
-    if (EXAMPLES[compareSel.value]) configBoxB.value = EXAMPLES[compareSel.value];
+    if (EXAMPLES[compareSel.value]) configBoxB.value = origin.b = EXAMPLES[compareSel.value];
     comparing = true;
     void start();
   });
@@ -634,8 +723,8 @@ async function main() {
       }
     }
     const lines = [
-      `${two ? "A: " : ""}${chosen("example")} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")} · ${chosen("frame")} frame`,
-      two ? `B: ${chosen("compare-b")} · seed ${B.cfg.seed} · ${text("clock-b").replace(/^B: /, "")}` : "",
+      `${two ? "A: " : ""}${chosen("example")} · ${releaseText(A.cfg)} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")} · ${chosen("frame")} frame`,
+      two ? `B: ${chosen("compare-b")} · ${releaseText(B.cfg)} · seed ${B.cfg.seed} · ${text("clock-b").replace(/^B: /, "")}` : "",
       two
         ? "Two single runs, same camera, one colour scale (from A's configuration): no ensemble spread. A response map carries the spread over storm realisations."
         : "Single run: no ensemble spread. A response map carries the spread over storm realisations.",

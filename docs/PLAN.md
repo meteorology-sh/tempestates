@@ -94,11 +94,11 @@ The attribution epic's WP 8 exit criterion (footprint and timing scored against 
 - Fidelity badge, parameters panel, and ensemble spread always visible; export of configuration, seed, and image.
 - No rain, and no radar-reflectivity look-alike field drawn from the model: a model field drawn like radar invites a reading as a prediction.
 
-Built: the 3D scene (storm-relative), colouring by height, age, ingestion, temperature, window time, or activated fraction, the window rings, the map views with spread, comparison of two metrics or two maps, "open in 3D", the badge, configuration export, and image export carrying the badge, scales, spread, and notes. side by side of two runs in 3D (two releases from a map, or two parameter sets). and a time scrubber (going back re-runs from t = 0, so the state at a time is the same however it was reached). and the ground-frame toggle. Not built: a draggable release marker.
+All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring by height, age, ingestion, temperature, window time, or activated fraction; the window rings; the map views with spread; comparison of two metrics or two maps; "open in 3D"; side by side of two runs in 3D (two releases from a map, two parameter sets, or two dragged releases); a time scrubber (going back re-runs from t = 0, so the state at a time is the same however it was reached); a draggable release marker (a move re-runs to the time shown); the badge; the sink partition as a readout; configuration export; and image export carrying the badge, scales, spread, release, and notes.
 
 ## 8. Work packages and status
 
-Status as of 2026-12-19 (PRs #1–#15).
+Status as of 2026-12-20 (PRs #1–#17).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -200,3 +200,5 @@ Status as of 2026-12-19 (PRs #1–#15).
 | #13 | Image export from both views, carrying the badge, scales, spread, and notes |
 | #14 | Side by side of two runs in 3D (A and B), from examples or from two map points |
 | #15 | Time scrubber; ground-frame toggle |
+| #16 | Viewer redesign (another agent): layout, type, the question panel, the headline readout |
+| #17 | Draggable release marker and release inputs; the readout shows the full sink partition |
