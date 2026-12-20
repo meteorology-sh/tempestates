@@ -44,7 +44,7 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 
 | Parameter | Value | Source |
 |---|---|---|
-| Grid | x and y −8 to 8 km in 2 km steps; z 500 and 900 m (below the ~1 km LCL) | Unsourced input |
+| Grid | x and y −8 to 8 km in 2 km steps; z 200 to 1000 m in 200 m steps (up to the ~1 km LCL) | Unsourced input |
 | `members` | 6 | Unsourced input |
 | `base.particles` | 1000 | Numerical choice; a fraction's sampling error is about 0.015 per run |
 | `perturb.w_max`, `perturb.updraft_radius`, `perturb.wind` | ×[0.75, 1.25], ×[0.8, 1.2], ×[0.8, 1.2] | Unsourced placeholder ranges, to exercise the ensemble. The spread they produce is not an uncertainty estimate until the ranges are sourced |

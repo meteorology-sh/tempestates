@@ -2,6 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Largest seed a config accepts: 2^53 − 1, the largest integer a JSON number carries
+/// exactly in JavaScript, so a config exported from the viewer reproduces its run.
+pub const MAX_SEED: u64 = (1 << 53) - 1;
+
 /// Which agent the release carries. Only silver iodide has an activation step (V1);
 /// hygroscopic releases are tracked for delivery only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,6 +166,11 @@ impl Config {
         Ok(cfg)
     }
 
+    /// Pretty-printed JSON that [`Config::from_json`] reads back to an equal config.
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("a config always serialises")
+    }
+
     /// Environmental wind `(u, v)` at height `z`, m/s: piecewise linear, clamped outside.
     pub fn wind_at(&self, z: f64) -> (f64, f64) {
         let w = &self.wind;
@@ -195,6 +204,9 @@ impl Config {
     }
 
     pub fn validate(&self) -> Result<(), ConfigError> {
+        if self.seed > MAX_SEED {
+            return bad("seed must be at most 2^53 - 1, so JavaScript reads it exactly");
+        }
         if !(self.dt.is_finite() && self.dt > 0.0) {
             return bad("dt must be positive");
         }

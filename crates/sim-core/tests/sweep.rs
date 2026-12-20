@@ -39,7 +39,7 @@ fn tiny(base: &str) -> SweepSpec {
 #[test]
 fn example_spec_parses() {
     let spec = SweepSpec::from_json(EXAMPLE).unwrap();
-    assert_eq!(spec.n_points(), 9 * 9 * 2);
+    assert_eq!(spec.n_points(), 9 * 9 * 5);
     assert_eq!(spec.base.fidelity(), "V1");
 }
 
@@ -53,6 +53,32 @@ fn points_follow_the_documented_order() {
         let (ix, iy, iz) = (i % nx, (i / nx) % ny, i / (nx * ny));
         assert_eq!(spec.point(i), [xs[ix], ys[iy], zs[iz]]);
     }
+}
+
+#[test]
+fn release_points_are_relative_to_the_storm_centre() {
+    let mut spec = tiny(V0);
+    spec.base.storm.center = [5000.0, -2000.0];
+    let cfg = spec.run_config(1, 0);
+    let p = spec.point(1);
+    assert_eq!(cfg.source.position, [p[0] + 5000.0, p[1] - 2000.0, p[2]]);
+    // The exported config reads back to the same run.
+    assert_eq!(Config::from_json(&cfg.to_json()).unwrap(), cfg);
+}
+
+#[test]
+fn run_seeds_survive_javascript() {
+    // Seeds above 2^53 - 1 would be rounded by JSON.parse in the viewer, so an exported
+    // config would not reproduce its run. Derived seeds stay below; larger inputs are refused.
+    let spec = SweepSpec::from_json(EXAMPLE).unwrap();
+    for i in 0..spec.n_points() {
+        for m in 0..spec.members {
+            assert!(spec.run_config(i, m).seed <= sim_core::config::MAX_SEED);
+        }
+    }
+    let mut cfg = spec.base.clone();
+    cfg.seed = sim_core::config::MAX_SEED + 1;
+    assert!(cfg.validate().is_err());
 }
 
 #[test]
@@ -165,4 +191,49 @@ fn invalid_specs_are_rejected() {
     let mut spec = tiny(V0);
     spec.z.start = -10.0;
     assert!(spec.validate().is_err());
+}
+
+/// The committed example map must come from the committed spec and the current engine:
+/// recompute a few points and compare. Regenerate with
+/// `tempestates sweep examples/sweep-v1-wk82.json -o examples/maps/sweep-v1-wk82.map.json`.
+#[test]
+fn committed_example_map_is_current() {
+    use sim_core::{sweep::MAP_FORMAT, ResponseMap};
+    let map: ResponseMap = serde_json::from_str(include_str!(
+        "../../../examples/maps/sweep-v1-wk82.map.json"
+    ))
+    .unwrap();
+    let spec = SweepSpec::from_json(EXAMPLE).unwrap();
+    assert_eq!(map.format, MAP_FORMAT);
+    assert_eq!(
+        map.spec, spec,
+        "map was built from a different spec: regenerate it"
+    );
+    assert_eq!(map.environment, spec.environment().unwrap());
+    let nm = spec.members;
+    let rel = |a: f64, b: f64| (a - b).abs() <= 1e-12 * a.abs().max(1.0);
+    // A point near the updraft, one far upstream, and one at another height.
+    for i in [4 * 9 + 6, 0, 3 * 81 + 4 * 9 + 5] {
+        let runs: Vec<_> = (0..nm).map(|m| spec.run(i, m).unwrap()).collect();
+        let fresh = spec.assemble(&{
+            let mut all = vec![vec![None; METRICS.len()]; spec.n_points() * nm];
+            for (m, r) in runs.into_iter().enumerate() {
+                all[i * nm + m] = r;
+            }
+            all
+        });
+        let fresh = fresh.unwrap();
+        for (name, f) in &fresh.metrics {
+            let stored = &map.metrics[name];
+            assert_eq!(stored.n[i], f.n[i], "{name} at {i}");
+            for (a, b) in [(stored.mean[i], f.mean[i]), (stored.sd[i], f.sd[i])] {
+                match (a, b) {
+                    (Some(a), Some(b)) => {
+                        assert!(rel(a, b), "{name} at {i}: {a} vs {b}; regenerate the map")
+                    }
+                    (a, b) => assert_eq!(a, b, "{name} at {i}"),
+                }
+            }
+        }
+    }
 }

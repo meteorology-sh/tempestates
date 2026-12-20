@@ -30,7 +30,13 @@ The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.635
 | Near and far releases separate | `sweep::v0_sweep_has_no_v1_metrics_and_separates_near_from_far` | A release 2 km from the axis is mostly ingested; one 40 km away never is |
 | CAPE of the WK82 sounding | `sweep::v1_sweep_reports_activation_and_the_environment` | 2042 J/kg with q_v0 = 14 g/kg (temperature-based); the commonly quoted value for this sounding is about 2200 J/kg with virtual temperature, from memory |
 
-The example sweep (162 points × 6 members × 1000 particles) takes 50 s on 8 threads. In it, releases on the east side of the storm are ingested and releases on the west side are not, because the prescribed storm moves faster than the low-level wind, so storm-relative inflow comes from the east. That is a property of the prescribed fields, not a finding.
+| Committed example map is current | `sweep::committed_example_map_is_current` | Spec and environment equal; three points recomputed match the stored mean and sd |
+| Release points are storm-relative; exported configs read back equal | `sweep::release_points_are_relative_to_the_storm_centre` | Pass |
+| Run seeds survive JavaScript | `sweep::run_seeds_survive_javascript` | Every derived seed ≤ 2^53 − 1; larger input seeds refused |
+| Map runs rebuild in WASM from the embedded spec | `scripts/check-wasm-golden.mjs` | Mean ingestion over the six members at point 42 equals the native map value |
+| Map view in a browser | headless Chrome, driven over the DevTools protocol | Plan and slice render with spread dots; a click selects a point; "Open this release in 3D" runs the exact config (position and seed checked); a map with an exceeded severe screen is withheld until the inspection switch, then stamped |
+
+The example sweep (405 points × 6 members × 1000 particles) takes 95 s on 8 threads and gives a 277 kB map. In it, releases on the east side of the storm are ingested and releases on the west side are not, because the prescribed storm moves faster than the low-level wind, so storm-relative inflow comes from the east. That is a property of the prescribed fields, not a finding.
 
 ## V0/V1: storm-structure checks
 

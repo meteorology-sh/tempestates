@@ -35,7 +35,7 @@ Each layer adds physics and a claim. A run's layer is set by its configuration (
 
 - **Members are storm realisations.** A member's perturbation factors are drawn once from its own seed and shared by every release point, so within a member the map compares release positions under one storm. Without `perturb`, members differ only in seed and the spread is particle sampling alone; the file says which.
 - **Determinism.** Each run's seed is derived from the base seed, the member, and the point, so the map is identical for any thread count (`sim-cli/tests/parallel.rs`) and equal to the single-threaded `SweepSpec::run_all`.
-- **Severe screen.** The map header carries the sounding CAPE (surface parcel, temperature not virtual temperature) and the 0–6 km bulk shear. A spec may set `max_cape_j_kg` and `max_bulk_shear_0_6km_m_s`; the header then says `passed` or `exceeded: ...`. There are no default thresholds (`papaevangelou2026hail` found neither CAPE nor shear alone separates the hail response). The proposal's rule that such cells are not presented as candidates is for the map viewer to enforce.
+- **Severe screen.** The map header carries the sounding CAPE (surface parcel, temperature not virtual temperature) and the 0–6 km bulk shear. A spec may set `max_cape_j_kg` and `max_bulk_shear_0_6km_m_s`; the header then says `passed` or `exceeded: ...`. There are no default thresholds (`papaevangelou2026hail` found neither CAPE nor shear alone separates the hail response). The viewer enforces the proposal's rule that such cells are not presented as candidates: it withholds the fields behind a banner, and an explicit "model inspection" switch shows them stamped "not candidates".
 - **Not a dimension.** The storm is steady, so the proposal's cloud-age times are not a map axis until the storm has a life cycle.
 
 ### File format (`tempestates-response-map`, version 1)
@@ -50,9 +50,24 @@ JSON. Header: `format`, `version`, `engine_version`, `fidelity`, `spread`, `note
 
 WebGL2. Particles are coloured by one per-particle attribute (height, age, ingested, and in V1 temperature, in-window time, O24 frozen fraction). Rings mark cloud base, top, and in V1 the window edges on the updraft axis. The badge text depends on the layer. "Export run" saves the configuration (with its seed) and the summary. URL parameters open a view directly: `?example=v1-wk82&colour=temperature&t=1500`.
 
+### Response-map view (WP 7)
+
+The viewer's "Response map" tab slices a static map file; it never recomputes one (proposal §4). The example map `examples/maps/sweep-v1-wk82.map.json` is committed and loaded on demand; any other map loads from a file.
+
+- **Panels.** A plan view at one release height (square cells, x and y on one scale) and a vertical slice at one northing, for any metric in the file. Overlays: the prescribed updraft radius and storm motion at release start, and cloud base on the slice.
+- **Spread on every cell.** The fill is the member mean; a white dot's diameter is the member standard deviation as a share of the colour range (a full cell is half the range). Hatched cells are undefined for every member; a notched corner means undefined for some. The readout gives mean, sd, min–max, and n for the key metrics at the pointer or selection.
+- **Side by side.** "Compare with" puts a second metric of the same map (for example M25 beside O24), or the same metric of a second map with the same grid, next to the first. Same-unit pairs share one colour scale by default, so a scheme difference reads as a colour difference.
+- **Open in 3D.** For the selected point and a chosen member, `sweep_run_config` (WASM) rebuilds the exact configuration and seed of that run from the spec in the map, and the plume tab runs it. `scripts/check-wasm-golden.mjs` checks that runs rebuilt this way in WASM reproduce the native map mean.
+- The badge stays visible and adds "response map · spread shown as dots". URL parameters: `?view=map&metric=frac_ingested&z=0&y=4&point=42&compare=A:agi.activated_total.m25`.
+
+### JSON numbers
+
+Seeds are capped at 2^53 − 1 (`config::MAX_SEED`), and derived run seeds are shifted into that range, because `JSON.parse` rounds larger integers and an exported config would no longer reproduce its run. `serde_json` is built with `float_roundtrip`, so a float written by the viewer or the engine parses back to the same bits.
+
 ## Not yet built (from the proposal)
 
-- The response-map views (WP 7).
+- Side-by-side comparison of two releases in the 3D plume view (the map view compares metrics and maps).
+- Image export from the views (configuration export exists).
 - `data-prep` (offline sounding and cell extraction) and V3 replay.
 - Burn-time profile, size distribution, and separate `G` and `H` flare types (WP 5).
 - Threads and SIMD for WASM. The Vite dev and preview servers already send the COOP/COEP headers so the constraint is exercised, but the engine is single-threaded.

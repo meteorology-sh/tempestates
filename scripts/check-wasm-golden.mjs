@@ -7,7 +7,7 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
-const { Simulation } = require(path.join(root, "target/wasm-node/sim_wasm.js"));
+const { Simulation, sweep_run_config } = require(path.join(root, "target/wasm-node/sim_wasm.js"));
 
 const cases = [
   ["examples/v0-baseline.json", "crates/sim-core/tests/golden/v0_baseline.json"],
@@ -51,6 +51,26 @@ for (const [configPath, goldenPath] of cases) {
   }
   sim.free();
 }
+// The viewer's "open in 3D" path: rebuild a map's runs in WebAssembly from the spec
+// embedded in the committed map, and check they reproduce the native per-point mean.
+{
+  const map = JSON.parse(readFileSync(path.join(root, "examples/maps/sweep-v1-wk82.map.json"), "utf8"));
+  const spec = JSON.stringify(map.spec);
+  const point = 4 * 9 + 6; // z = 200 m, y = 0, x = +4 km
+  const vals = [];
+  for (let m = 0; m < map.spec.members; m++) {
+    const sim = new Simulation(sweep_run_config(spec, point, m));
+    while (!sim.finished()) sim.step(100);
+    vals.push(JSON.parse(sim.summary_json()).frac_ingested);
+    sim.free();
+  }
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const ok = close(mean, map.metrics.frac_ingested.mean[point]);
+  console.log("examples/maps/sweep-v1-wk82.map.json (runs rebuilt from the embedded spec)");
+  console.log(`  ${ok ? "ok  " : "FAIL"} frac_ingested mean at point ${point}`);
+  if (!ok) failures++;
+}
+
 if (failures) {
   console.error("WASM output does not match the native golden files");
   process.exit(1);

@@ -18,18 +18,74 @@
       details pre { max-height: 240px; overflow: auto; }
       #error { color: #ff8a80; }
       label { display: flex; gap: 8px; align-items: center; }
-      #ramp { height: 10px; border-radius: 2px; }
+      #ramp, .ramp { height: 10px; border-radius: 2px; }
       .ramp-labels { display: flex; justify-content: space-between; font-size: 11px; color: #9aa4b2; }
       .note { font-size: 11px; color: #9aa4b2; }
+      #mapview { position: absolute; inset: 0; }
+      [hidden] { display: none !important; }
+      .tabs { display: flex; gap: 4px; }
+      .tabs button.on { background: #2b3a55; border-color: #4a6290; }
+      section { display: flex; flex-direction: column; gap: 10px; }
+      .file input { display: none; }
+      .file { cursor: pointer; text-decoration: underline; color: #9ec1ff; font-size: 12px; }
+      #map-severe { color: #ff8a80; border: 1px solid #7a3a36; background: #2a1414; padding: 6px 8px; border-radius: 4px; }
+      #map-notes { margin: 0; padding-left: 16px; }
+      aside { overflow-x: hidden; }
+      aside label { flex-wrap: wrap; }
+      aside select { max-width: 100%; min-width: 0; }
+      #map-readout table { border-collapse: collapse; width: 100%; font: 11px/1.35 ui-monospace, monospace; }
+      #map-readout td { padding: 1px 4px 1px 0; vertical-align: top; }
+      #map-readout td:nth-child(n+2) { text-align: right; white-space: nowrap; }
+      #map-readout .where { font: 12px system-ui, sans-serif; margin-bottom: 4px; }
+      .legend-title { font-size: 11px; color: #9aa4b2; }
+      .dots { display: flex; gap: 14px; align-items: center; font-size: 11px; color: #9aa4b2; }
+      .dot { display: inline-block; border-radius: 50%; background: rgba(255,255,255,0.85); border: 1px solid rgba(0,0,0,0.6); vertical-align: middle; margin-right: 4px; }
     </style>
   </head>
   <body>
     <div id="app">
       <div id="stage">
         <canvas id="view"></canvas>
+        <canvas id="mapview" hidden></canvas>
         <div id="overlay"><div id="badge"></div></div>
       </div>
       <aside>
+        <div class="tabs"><button id="tab-plume" class="on">Plume (3D)</button><button id="tab-map">Response map</button></div>
+        <section id="map-panel" hidden>
+          <label>map <select id="map-source"></select> <label class="file">load a map file<input type="file" id="map-file" accept=".json,application/json" /></label></label>
+          <label>metric <select id="map-metric"></select></label>
+          <label>plan view at release height <select id="map-z"></select></label>
+          <label>vertical slice at <select id="map-y"></select></label>
+          <label>compare with <select id="map-compare"></select> <label class="file">load map B<input type="file" id="map-file-b" accept=".json,application/json" /></label></label>
+          <label><input type="checkbox" id="map-shared" checked /> one colour scale for both (same units)</label>
+          <div id="map-ramp-wrap">
+            <div class="legend-title" id="map-ramp-title"></div>
+            <div id="map-ramp" class="ramp"></div>
+            <div class="ramp-labels"><span id="map-ramp-lo"></span><span id="map-ramp-hi"></span></div>
+          </div>
+          <div id="map-ramp-b-wrap" hidden>
+            <div class="legend-title" id="map-ramp-b-title"></div>
+            <div id="map-ramp-b" class="ramp"></div>
+            <div class="ramp-labels"><span id="map-ramp-b-lo"></span><span id="map-ramp-b-hi"></span></div>
+          </div>
+          <div class="dots">
+            <span>ensemble sd:</span>
+            <span><span class="dot" style="width:4px;height:4px"></span>small</span>
+            <span><span class="dot" style="width:10px;height:10px"></span></span>
+            <span><span class="dot" style="width:18px;height:18px"></span>half the colour range</span>
+          </div>
+          <div class="note">Dot diameter is the standard deviation over members as a share of the colour range. Hatched: undefined for every member (for example, nothing reached the window). Notched corner: undefined for some members. Dashed circle: prescribed updraft radius at release start.</div>
+          <div id="map-severe" hidden>Severe screen exceeded. The tool does not present release positions in such a cell as candidates (proposal §9).
+            <label><input type="checkbox" id="map-inspect" /> show the fields for model inspection</label></div>
+          <pre id="map-env"></pre>
+          <div id="map-readout"></div>
+          <div><label>member <select id="map-member"></select> <button id="map-open" disabled>Open this release in 3D</button></label></div>
+          <div class="note">Opens the exact run behind the map (same configuration and seed) in the plume view.</div>
+          <div id="map-error" style="color:#ff8a80"></div>
+          <ul id="map-notes" class="note"></ul>
+          <details><summary>map header</summary><pre id="map-header"></pre></details>
+        </section>
+        <section id="plume-panel">
         <label>example <select id="example"></select></label>
         <div>
           <button id="play">Pause</button>
@@ -50,6 +106,7 @@
         <details><summary>summary JSON</summary><pre id="summary"></pre></details>
         <textarea id="config" spellcheck="false"></textarea>
         <button id="apply">Run this configuration</button>
+        </section>
       </aside>
     </div>
     <script type="module" src="/src/main.ts"></script>
