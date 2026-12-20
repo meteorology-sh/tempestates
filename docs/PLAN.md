@@ -94,11 +94,11 @@ The attribution epic's WP 8 exit criterion (footprint and timing scored against 
 - Fidelity badge, parameters panel, and ensemble spread always visible; export of configuration, seed, and image.
 - No rain, and no radar-reflectivity look-alike field drawn from the model: a model field drawn like radar invites a reading as a prediction.
 
-Built: the 3D scene (storm-relative), colouring by height, age, ingestion, temperature, window time, or activated fraction, the window rings, the map views with spread, comparison of two metrics or two maps, "open in 3D", the badge, configuration export, and image export carrying the badge, scales, spread, and notes. side by side of two runs in 3D (two releases from a map, or two parameter sets). Not built: the ground-frame toggle, a draggable release marker, and a scrubber (runs play forward; `?t=` jumps).
+Built: the 3D scene (storm-relative), colouring by height, age, ingestion, temperature, window time, or activated fraction, the window rings, the map views with spread, comparison of two metrics or two maps, "open in 3D", the badge, configuration export, and image export carrying the badge, scales, spread, and notes. side by side of two runs in 3D (two releases from a map, or two parameter sets). and a time scrubber (going back re-runs from t = 0, so the state at a time is the same however it was reached). Not built: the ground-frame toggle and a draggable release marker.
 
 ## 8. Work packages and status
 
-Status as of 2026-12-19 (PRs #1–#14).
+Status as of 2026-12-19 (PRs #1–#15).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -199,3 +199,4 @@ Status as of 2026-12-19 (PRs #1–#14).
 | #12 | Threaded WebAssembly, the simulation worker, the browser golden check; this plan moved here from Oracle |
 | #13 | Image export from both views, carrying the badge, scales, spread, and notes |
 | #14 | Side by side of two runs in 3D (A and B), from examples or from two map points |
+| #15 | Time scrubber |
