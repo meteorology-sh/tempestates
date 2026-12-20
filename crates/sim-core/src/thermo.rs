@@ -283,6 +283,42 @@ pub mod agi {
     pub fn measured(t_c: f64) -> bool {
         (MEASURED_RANGE_C[0]..=MEASURED_RANGE_C[1]).contains(&t_c)
     }
+
+    /// Ice-nucleus yield of the ICE glaciogenic pyrotechnic (Ice Crystal Engineering),
+    /// nuclei per gram of pyrotechnic, from Colorado State University isothermal
+    /// cloud-chamber tests at LWC 1.5 g m⁻³: DeMott (1999), as tabulated in
+    /// `gilbert2016alberta` Table 2. `(°C, nuclei per gram)`, coldest first.
+    pub const ICE_YIELD_TABLE: [(f64, f64); 3] =
+        [(-10.5, 3.07e13), (-6.3, 6.00e12), (-4.0, 1.04e11)];
+
+    /// Time to activate 90 % of the nuclei in the same tests, `(°C, min)`.
+    pub const ICE_T90_MIN: [(f64, f64); 3] = [(-10.5, 0.73), (-6.3, 1.12), (-4.0, 4.32)];
+
+    /// Temperatures the yield was measured at, °C.
+    pub const ICE_YIELD_RANGE_C: [f64; 2] = [ICE_YIELD_TABLE[0].0, ICE_YIELD_TABLE[2].0];
+
+    /// ICE yield at `t_c`, nuclei per gram of pyrotechnic: log-linear between the measured
+    /// temperatures, held at the −10.5 °C value when colder (not extrapolated upward), and
+    /// zero when warmer than −4.0 °C (not measured; AgI is ice-active below about −5 °C).
+    /// The yield is for one formulation; applying it to another flare is a transfer.
+    pub fn ice_yield_per_g(t_c: f64) -> f64 {
+        let tab = ICE_YIELD_TABLE;
+        if t_c > tab[2].0 {
+            return 0.0;
+        }
+        if t_c <= tab[0].0 {
+            return tab[0].1;
+        }
+        let w = if t_c <= tab[1].0 {
+            (tab[0], tab[1])
+        } else {
+            (tab[1], tab[2])
+        };
+        let ((t0, y0), (t1, y1)) = w;
+        let f = (t_c - t0) / (t1 - t0);
+        let (l0, l1) = (libm::log10(y0), libm::log10(y1));
+        libm::pow(10.0, l0 + f * (l1 - l0))
+    }
 }
 
 #[cfg(test)]
@@ -318,6 +354,27 @@ mod tests {
         assert_eq!(Thermo::new(&stable).cape_j_kg(), 0.0);
         let cape = Thermo::new(&sounding(30.0, 20.0)).cape_j_kg();
         assert!(cape > 500.0 && cape < 6000.0, "{cape}");
+    }
+
+    #[test]
+    fn ice_yield_follows_the_table_and_its_limits() {
+        for (t, y) in agi::ICE_YIELD_TABLE {
+            let got = agi::ice_yield_per_g(t);
+            assert!((got / y - 1.0).abs() < 1e-12, "{t}: {got} vs {y}");
+        }
+        assert_eq!(agi::ice_yield_per_g(-3.9), 0.0);
+        assert_eq!(agi::ice_yield_per_g(5.0), 0.0);
+        assert_eq!(agi::ice_yield_per_g(-30.0), 3.07e13);
+        // Monotone: colder never yields fewer nuclei.
+        let mut last = 0.0;
+        for k in 0..=200 {
+            let y = agi::ice_yield_per_g(-4.0 - k as f64 * 0.05);
+            assert!(y >= last, "{k}");
+            last = y;
+        }
+        // Log-linear midpoint between -6.3 and -4.0 °C is the geometric mean.
+        let mid = agi::ice_yield_per_g(-5.15);
+        assert!((mid / (6.00e12f64 * 1.04e11).sqrt() - 1.0).abs() < 1e-12);
     }
 
     #[test]

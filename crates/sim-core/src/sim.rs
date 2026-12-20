@@ -2,10 +2,12 @@
 //! prescribed flow, apply turbulent displacements, track V1 thermodynamics along each
 //! trajectory, and summarise.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    config::{Agent, Config, ConfigError},
+    config::{Agent, Config, ConfigError, DEFAULT_CONCENTRATION_CELL_M},
     flow::{Flow, KinematicStorm},
     rng::Rng,
     thermo::{agi, Thermo},
@@ -94,6 +96,43 @@ pub struct AgiSummary {
     pub frac_total_extrapolated: f64,
     /// The field-measured temperature range, °C (Miller et al. 2025).
     pub measured_range_c: [f64; 2],
+    /// Ice-nucleus numbers from a measured per-gram yield.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ice_nuclei: Option<IceNuclei>,
+}
+
+/// Ice nuclei from the ICE pyrotechnic cloud-chamber yield (`agi::ice_yield_per_g`):
+/// each particle carries `mass_g / particles` grams of pyrotechnic and contributes that
+/// mass times the yield at its coldest in-cloud temperature. The nuclei then stay with
+/// their particle: no growth, fallout, or activation time, so a concentration here is
+/// an upper bound on seeded ice number at that place and time.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct IceNuclei {
+    /// Where the yield comes from, and the formulation it was measured for.
+    pub yield_source: String,
+    /// Temperatures the yield was measured at, °C.
+    pub yield_range_c: [f64; 2],
+    /// Nuclei activated by the emitted mass, count.
+    pub total: f64,
+    /// `total` per gram of emitted pyrotechnic.
+    pub per_gram_emitted: f64,
+    /// Share of `total` from particles colder than −10.5 °C, whose yield is held at
+    /// the −10.5 °C value.
+    pub frac_held_at_cold_limit: f64,
+    /// Share of emitted mass that was in cloud below 0 °C but never colder than −4.0 °C,
+    /// counted as zero nuclei (no measurement there).
+    pub frac_mass_warmer_than_measured: f64,
+    /// Edge of the cubic storm-relative cells concentrations are counted in, m.
+    pub cell_m: f64,
+    /// Highest cell concentration at `time_s`, nuclei per litre.
+    pub peak_per_litre: f64,
+    /// Particles in that cell: below about 10 the peak is mostly sampling noise.
+    pub particles_in_peak_cell: usize,
+    /// Centre of that cell relative to the storm centre, m. Absent when no nuclei.
+    pub peak_cell_center_m: Option<Vec3>,
+    /// Nucleus-weighted mean of the cell concentrations: the concentration a typical
+    /// nucleus sits in, nuclei per litre.
+    pub mean_per_litre: f64,
 }
 
 /// V1 outputs: sounding diagnostics, seeding-window timing, activation.
@@ -469,6 +508,75 @@ impl<F: Flow> Sim<F> {
         }
     }
 
+    fn ice_nuclei(&self, st: &V1State) -> IceNuclei {
+        let n = self.x.len();
+        let w = self.cfg.source.mass_g / n as f64;
+        let h = self
+            .cfg
+            .concentration_cell_m
+            .unwrap_or(DEFAULT_CONCENTRATION_CELL_M);
+        let c = self.flow.center(self.t);
+        let cold_limit = agi::ICE_YIELD_RANGE_C[0];
+        let warm_limit = agi::ICE_YIELD_RANGE_C[1];
+        let (mut total, mut held, mut mass, mut mass_warm) = (0.0, 0.0, 0.0, 0.0);
+        // BTreeMap, not HashMap: the sums must not depend on iteration order.
+        let mut cells: BTreeMap<(i64, i64, i64), (f64, usize)> = BTreeMap::new();
+        for i in 0..n {
+            if !self.emitted(i) {
+                continue;
+            }
+            mass += w;
+            let tc = st.t_min_cloud[i];
+            if !tc.is_finite() {
+                continue;
+            }
+            if tc < 0.0 && tc > warm_limit {
+                mass_warm += w;
+            }
+            let nuclei = w * agi::ice_yield_per_g(tc);
+            if nuclei <= 0.0 {
+                continue;
+            }
+            total += nuclei;
+            if tc < cold_limit {
+                held += nuclei;
+            }
+            let key = (
+                libm::floor((self.x[i] - c[0]) / h) as i64,
+                libm::floor((self.y[i] - c[1]) / h) as i64,
+                libm::floor(self.z[i] / h) as i64,
+            );
+            let e = cells.entry(key).or_insert((0.0, 0));
+            e.0 += nuclei;
+            e.1 += 1;
+        }
+        let litres = h * h * h * 1000.0;
+        let mut peak: Option<((i64, i64, i64), f64, usize)> = None;
+        let mut sum_sq = 0.0;
+        for (&k, &(v, count)) in &cells {
+            sum_sq += v * v;
+            if peak.map_or(true, |p| v > p.1) {
+                peak = Some((k, v, count));
+            }
+        }
+        let centre = |k: i64| (k as f64 + 0.5) * h;
+        IceNuclei {
+            yield_source: "ICE glaciogenic pyrotechnic, CSU isothermal cloud chamber at LWC 1.5 g/m3 \
+                (DeMott 1999, via gilbert2016alberta Table 2); another formulation than most flares, applied here as a transfer"
+                .to_string(),
+            yield_range_c: agi::ICE_YIELD_RANGE_C,
+            total,
+            per_gram_emitted: if mass > 0.0 { total / mass } else { 0.0 },
+            frac_held_at_cold_limit: if total > 0.0 { held / total } else { 0.0 },
+            frac_mass_warmer_than_measured: if mass > 0.0 { mass_warm / mass } else { 0.0 },
+            cell_m: h,
+            peak_per_litre: peak.map_or(0.0, |p| p.1 / litres),
+            particles_in_peak_cell: peak.map_or(0, |p| p.2),
+            peak_cell_center_m: peak.map(|((a, b, z), _, _)| [centre(a), centre(b), centre(z)]),
+            mean_per_litre: if total > 0.0 { sum_sq / total / litres } else { 0.0 },
+        }
+    }
+
     fn v1_summary(&self, emitted: usize) -> Option<V1Summary> {
         let (th, st) = (self.thermo.as_ref()?, self.v1.as_ref()?);
         let m = emitted.max(1) as f64;
@@ -513,6 +621,7 @@ impl<F: Flow> Sim<F> {
             frac_in_window_extrapolated: n_win_extrap as f64 / reached.max(1) as f64,
             frac_total_extrapolated: n_cold_extrap as f64 / n_cold.max(1) as f64,
             measured_range_c: agi::MEASURED_RANGE_C,
+            ice_nuclei: Some(self.ice_nuclei(st)),
         });
         let (we, wc) = (th.window_env(), th.window_core());
         Some(V1Summary {

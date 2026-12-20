@@ -58,6 +58,13 @@ function metrics(s: any): string {
       lines.push(`AgI activated (all in-cloud exposure):`);
       lines.push(`  O24 lab ${pct2(a.activated_total.o24)}  vs  M25 field ${pct2(a.activated_total.m25)}`);
       lines.push(`  ${pct(a.frac_total_extrapolated)} of it outside the measured ${a.measured_range_c[0]}…${a.measured_range_c[1]} °C`);
+      const n = a.ice_nuclei;
+      if (n) {
+        lines.push(`ice nuclei (ICE chamber yield, another formulation):`);
+        lines.push(`  ${n.per_gram_emitted.toExponential(2)} per gram emitted, ${pct(n.frac_held_at_cold_limit)} held at the −10.5 °C value`);
+        lines.push(`  peak ${n.peak_per_litre.toFixed(0)} /L in a ${n.cell_m} m cell (${n.particles_in_peak_cell} particles), mean ${n.mean_per_litre.toFixed(0)} /L`);
+        lines.push(`  no growth, fallout, or activation time: an upper bound`);
+      }
     }
   }
   return lines.join("\n");

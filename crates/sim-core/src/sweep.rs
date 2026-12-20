@@ -182,12 +182,16 @@ pub const METRICS: &[&str] = &[
     "agi.activated_total.o24",
     "agi.activated_total.m25",
     "agi.frac_total_extrapolated",
+    "agi.ice_nuclei.per_gram_emitted",
+    "agi.ice_nuclei.peak_per_litre",
+    "agi.ice_nuclei.mean_per_litre",
 ];
 
 /// The metrics of one run, in the order of [`METRICS`].
 pub fn metrics_of(s: &Summary) -> RunMetrics {
     let v1 = s.v1.as_ref();
     let agi = v1.and_then(|v| v.agi.as_ref());
+    let ice = agi.and_then(|a| a.ice_nuclei.as_ref());
     vec![
         Some(s.frac_ingested),
         Some(s.fate.in_updraft),
@@ -203,6 +207,9 @@ pub fn metrics_of(s: &Summary) -> RunMetrics {
         agi.map(|a| a.activated_total.o24),
         agi.map(|a| a.activated_total.m25),
         agi.map(|a| a.frac_total_extrapolated),
+        ice.map(|n| n.per_gram_emitted),
+        ice.map(|n| n.peak_per_litre),
+        ice.map(|n| n.mean_per_litre),
     ]
 }
 
@@ -435,6 +442,7 @@ impl SweepSpec {
                 "The storm is steady, so release time and cloud age are not dimensions of this map.".into(),
                 "Positions are relative to the storm centre at release start (t = 0).".into(),
                 "Activation is reported under two schemes (O24 laboratory, M25 field) that differ by one to two orders of magnitude.".into(),
+                "Ice-nucleus numbers use a cloud-chamber yield measured for one pyrotechnic formulation (ICE), transferred to the configured flare; concentrations ignore growth, fallout, and activation time, and depend on the cell size.".into(),
             ],
             spec: self.clone(),
             environment: self.environment()?,

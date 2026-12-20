@@ -19,6 +19,29 @@ Status of the checks in the proposal's validation table (§6). None of them uses
 
 The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.635, 0.642, 0.646, 0.646, 0.646 and reached-window fraction 0.373, 0.382, 0.386, 0.389, 0.388. Across three seeds the reached-window fraction spreads by 0.008 at 5000 particles, 0.003 at 20 000, and 0.001 at 80 000.
 
+## Ice nuclei (V1, AgI)
+
+| Check | Test | Result |
+|---|---|---|
+| Yield function reproduces the table, is monotone, holds below −10.5 °C, and is zero above −4.0 °C | `thermo::tests::ice_yield_follows_the_table_and_its_limits` | Exact at the table points (1e-12); the log-linear midpoint is the geometric mean |
+| Point release by hand | `v1::ice_nuclei_from_a_point_release_match_the_yield_by_hand` | 400 identical particles after one step give mass × yield(T) to 1e-4, all in one cell; a 250 m cell gives 8 times the 500 m peak with the same total |
+| No cloud, no nuclei | `v1::ice_nuclei_need_cloud_colder_than_minus_four` | Zero total, zero peak, no peak cell |
+| Bounds on the example | `v1::ice_nuclei_in_the_example_are_bounded` | Per gram ≤ 3.07 × 10¹³; peak ≥ mean > 0; shares in [0, 1] |
+| Native and WASM agree | `scripts/check-wasm-golden.mjs` | `ice_nuclei.total` and `peak_per_litre` match the golden file |
+
+Particle-count convergence for a release at 4 km east, 600 m (`v1-wk82` otherwise):
+
+| Particles | Peak, /L (particles in cell) | Nucleus-weighted mean, /L |
+|---|---|---|
+| 1 000 | 3291 (67) | 1286 |
+| 4 000 | 2861 (233) | 1233 |
+| 20 000 | 2891 (1177) | 1193 |
+| 80 000 | 2845 (4633) | 1195 |
+
+At the 1 000 particles of the example sweep the peak is about 15 % high and the mean about 8 % high. Every particle at this point went colder than −10.5 °C, so its yield is the held value.
+
+In `v1-wk82` (20 000 particles, release at 4 km west and 1 km south, 700 m), the count is 1.13 × 10¹³ nuclei per gram emitted. 97 % of that comes from particles held at the −10.5 °C value. At 30 min the peak is 388 /L in a 500 m cell (158 particles) and the nucleus-weighted mean is 146 /L. For scale, the Texas conceptual model aims for about 100 /L; that is not a check.
+
 ## Response map (WP 4)
 
 | Check | Test | Result |
