@@ -59,6 +59,8 @@ JSON. Header: `format`, `version`, `engine_version`, `fidelity`, `spread`, `note
 
 **Threads.** `scripts/build-wasm.sh threads` builds `sim-wasm --features threads` with the pinned nightly (`-Z build-std`, atomics, shared imported memory) into `viewer/src/wasm-threads/`. The worker loads it when the page is cross-origin isolated and more than one thread is asked for (`?threads=N`, default `navigator.hardwareConcurrency`), and calls `initThreadPool`; otherwise it loads the single-threaded build. The panel shows the engine and the pool size, and why it fell back. The threaded build is optional: the viewer compiles without it. `scripts/check-browser.mjs` runs every example in headless Chrome on the pool and on one thread and compares both with the native golden files.
 
+**Side by side (A and B).** The worker holds two runs, A and B, on the same thread pool. "Compare with (B)" in the plume panel, `&b=<example>`, or "Open as B" on a map point adds B beside A: two canvases with one orbit camera, one colour scale taken from A's configuration, both clocks, both metric blocks, and the badge naming both layers when they differ. Both restart from t = 0 together and step in lockstep (a step goes out only when both have answered), so their model times agree when their timesteps do. Exports carry both configurations and summaries, and the image shows both halves with their labels.
+
 **Rendering.** WebGL2. Particles are coloured by one per-particle attribute (height, age, ingested, and in V1 temperature, in-window time, O24 frozen fraction). Rings mark cloud base, top, and in V1 the window edges on the updraft axis. The badge text depends on the layer. "Export run" saves the configuration (with its seed) and the summary. "Export image" (both tabs) saves a PNG of the view with what the panel says about it: the badge, the colour scale or scales, the spread key on a map (or, for a single run, that it has no ensemble spread), the run or map identity, the map's notes, and the export time (`viewer/src/snapshot.ts`). URL parameters open a view directly: `?example=v1-wk82&colour=temperature&t=1500`.
 
 ### Response-map view (WP 7)
@@ -77,7 +79,6 @@ Seeds are capped at 2^53 − 1 (`config::MAX_SEED`), and derived run seeds are s
 
 ## Not yet built (from `docs/PLAN.md`)
 
-- Side-by-side comparison of two releases in the 3D plume view (the map view compares metrics and maps).
 - `data-prep` (offline sounding and cell extraction) and V3 replay.
 - Burn-time profile and flare size distributions (no source gives them), and the `G` and `H` flare types of the WTWMA tables (not yet catalogued).
 - SIMD for WASM, and a parallel summary (88 ms at 10⁶ particles, in the worker). Threads are built: 10⁶ particles step in 95 ms on the reference machine's 8 threads, but the display there is limited by software rendering (docs/BUDGET.md).

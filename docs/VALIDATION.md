@@ -18,7 +18,7 @@ Status of the checks in the plan's validation table (`docs/PLAN.md` §6). None o
 | Native and WASM agree | `golden::examples_match_golden_files`, `scripts/check-wasm-golden.mjs` | Byte-identical summaries for every example |
 | Random access reproduces the sequential stream | `rng::tests::stream_reproduces_the_sequential_generator` | Uniforms and normal triples at every offset (even and odd) equal the sequential generator's |
 | Thread count does not change a run | `tests/parallel_step.rs` (`--features parallel`) | `v1-wk82`, the hygroscopic and the downdraft examples at 20 000 particles, 900 s, on 1, 2, 3 and 8 threads: identical summaries and positions. The refactor to the chunked step also left every example's full summary byte-identical to the previous engine |
-| Browser runs on a thread pool agree with native | `scripts/check-browser.mjs` (CI) | Every example run to the end in headless Chrome, on 4 threads and on 1: both summaries equal the native golden file |
+| Browser runs on a thread pool agree with native | `scripts/check-browser.mjs` (CI) | Every example run to the end in headless Chrome, on 4 threads and on 1: both summaries equal the native golden file. A and B shown side by side in one worker (`v1-wk82` beside `v1-wk82-downdraft`): each equals its own golden file |
 
 The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.635, 0.642, 0.646, 0.646, 0.646 and reached-window fraction 0.373, 0.382, 0.386, 0.389, 0.388. Across three seeds the reached-window fraction spreads by 0.008 at 5000 particles, 0.003 at 20 000, and 0.001 at 80 000.
 

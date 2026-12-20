@@ -1,12 +1,12 @@
 import init from "./wasm/sim_wasm.js";
-import type { FromWorker, ToWorker } from "./simprotocol";
+import type { FromWorker, Slot, ToWorker } from "./simprotocol";
 import v0Baseline from "../../examples/v0-baseline.json?raw";
 import v0Cloudlab from "../../examples/v0-cloudlab-hover.json?raw";
 import v1Wk82 from "../../examples/v1-wk82.json?raw";
 import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
 import v1Wk82Downdraft from "../../examples/v1-wk82-downdraft.json?raw";
-import { RAMP, Renderer } from "./render";
+import { Orbit, RAMP, Renderer } from "./render";
 import { compose, downloadPng } from "./snapshot";
 import { MapMode } from "./mapmode";
 
@@ -128,29 +128,62 @@ function metrics(s: any): string {
 
 type Frame = Extract<FromWorker, { type: "frame" }>;
 
+// One run in the plume view. A is always there; B is the optional comparison run, drawn
+// beside A with the same camera and A's colour scale.
+type Run = {
+  slot: Slot;
+  gen: number;
+  cfg: any;
+  cur: { fidelity: string; time: number; finished: boolean; summary: string } | null;
+  renderer: Renderer;
+  badge: string;
+  pending: boolean; // a step request is out
+};
+
 async function main() {
   // The main thread keeps the single-threaded module for the map view's run rebuilds;
   // runs themselves step in the simulation worker.
   await init();
 
-  const renderer = new Renderer($("view") as HTMLCanvasElement);
+  const orbit = new Orbit();
+  const runs: Record<Slot, Run> = {
+    a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), badge: "", pending: false },
+    b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), badge: "", pending: false },
+  };
+  const A = runs.a, B = runs.b;
+  const renderer = A.renderer;
   const configBox = $<HTMLTextAreaElement>("config");
+  const configBoxB = $<HTMLTextAreaElement>("config-b");
   const exampleSel = $<HTMLSelectElement>("example");
+  const compareSel = $<HTMLSelectElement>("compare-b");
   const colourSel = $<HTMLSelectElement>("colour");
-  for (const name of Object.keys(EXAMPLES)) exampleSel.add(new Option(name, name));
+  for (const name of Object.keys(EXAMPLES)) {
+    exampleSel.add(new Option(name, name));
+    compareSel.add(new Option(name, name));
+  }
   for (const [key, m] of Object.entries(MODES)) colourSel.add(new Option(m.label, key));
-  // URL parameters open a view directly: ?example=v1-wk82&colour=temperature&t=900, or
+  // URL parameters open a view directly: ?example=v1-wk82&colour=temperature&t=900, with
+  // &b=v1-wk82-downdraft for a side-by-side run, or
   // ?view=map&metric=frac_ingested&z=0&y=4&point=42&compare=A:agi.activated_total.m25
   const params = new URLSearchParams(location.search);
   if (params.get("example") && EXAMPLES[params.get("example")!]) exampleSel.value = params.get("example")!;
   if (params.get("colour") && MODES[params.get("colour")!]) colourSel.value = params.get("colour")!;
   configBox.value = EXAMPLES[exampleSel.value];
-  // ?particles=N overrides the example's particle count (used to measure the budget).
+  let comparing = false;
+  if (params.get("b") && EXAMPLES[params.get("b")!]) {
+    compareSel.value = params.get("b")!;
+    configBoxB.value = EXAMPLES[compareSel.value];
+    comparing = true;
+  }
+  // ?particles=N overrides the examples' particle count (used to measure the budget).
   const nParam = Number(params.get("particles"));
   if (nParam > 0) {
-    const c = JSON.parse(configBox.value);
-    c.particles = Math.round(nParam);
-    configBox.value = JSON.stringify(c, null, 2);
+    for (const box of [configBox, configBoxB]) {
+      if (!box.value) continue;
+      const c = JSON.parse(box.value);
+      c.particles = Math.round(nParam);
+      box.value = JSON.stringify(c, null, 2);
+    }
   }
 
   // The simulation worker. ?threads=N sets the pool size (default: all logical cores);
@@ -159,37 +192,59 @@ async function main() {
   const send = (m: ToWorker) => worker.postMessage(m);
   const wantThreads = Math.max(1, Math.round(Number(params.get("threads")) || navigator.hardwareConcurrency || 1));
   let engine = { threaded: false, threads: 1, note: "" };
-  let gen = 0;
-  let pending = false; // a step request is out
   let refresh = false; // the next request should come back even with no steps (colour change)
-  let cur: { fidelity: string; time: number; finished: boolean; summary: string } | null = null;
   let waiters: ((m: FromWorker) => void)[] = [];
   const reply = () => new Promise<FromWorker>((resolve) => waiters.push(resolve));
 
-  let cfg: any = null;
   let playing = true;
   let mode: "plume" | "map" = "plume";
-  let plumeBadge = "";
   const setBadge = (t: string) => ($("badge").textContent = t);
   const speed = $<HTMLInputElement>("speed");
   let lastSummary = 0;
+  const active = (): Run[] => (comparing && B.cur ? [A, B] : [A]);
+  const chosen = (id: string) => {
+    const sel = $<HTMLSelectElement>(id);
+    return sel.selectedOptions[0]?.text ?? sel.value;
+  };
+
+  // With B shown, the badge names both layers when they differ.
+  function plumeBadge(): string {
+    if (!comparing || !B.cur || B.badge === A.badge) return A.badge;
+    return `A: ${A.badge}   |   B: ${B.badge}`;
+  }
 
   const mapMode = new MapMode(
     {
       badgeFor: (fid, agent, lifecycle, downdraft) => badge(fid, agent, lifecycle, downdraft),
       setBadge,
-      openInPlume: (configJson, label) => {
-        let opt = Array.from(exampleSel.options).find((o) => o.value === "(from map)");
-        if (!opt) exampleSel.add((opt = new Option("(from map)", "(from map)")));
+      openInPlume: (configJson, label, slot) => {
+        const sel = slot === "a" ? exampleSel : compareSel;
+        let opt = Array.from(sel.options).find((o) => o.value === "(from map)");
+        if (!opt) sel.add((opt = new Option("(from map)", "(from map)")));
         opt.text = `(from map: ${label})`;
-        exampleSel.value = "(from map)";
-        configBox.value = configJson;
+        sel.value = "(from map)";
+        (slot === "a" ? configBox : configBoxB).value = configJson;
+        if (slot === "b") comparing = true;
         setMode("plume");
         void start();
       },
     },
     params,
   );
+
+  function layout() {
+    const split = comparing && mode === "plume";
+    $("stage").classList.toggle("split", split);
+    $("view-b").hidden = !split;
+    $("label-a").hidden = !split;
+    $("label-b").hidden = !split;
+    $("label-a").textContent = `A · ${chosen("example")}`;
+    $("label-b").textContent = `B · ${chosen("compare-b")}`;
+    $("clock-b").hidden = !comparing;
+    $("metrics-b").hidden = !comparing;
+    $("b-details").hidden = !comparing;
+    if (mode === "plume") setBadge(plumeBadge());
+  }
 
   function setMode(m: "plume" | "map") {
     mode = m;
@@ -200,18 +255,20 @@ async function main() {
     $("view").hidden = m !== "plume";
     $("mapview").hidden = m !== "map";
     mapMode.show(m === "map");
-    if (m === "plume") setBadge(plumeBadge);
+    layout();
   }
   $("tab-plume").addEventListener("click", () => setMode("plume"));
   $("tab-map").addEventListener("click", () => setMode("map"));
 
+  // One colour scale for A and B, from A's configuration.
+  const colourRange = (): [number, number] => (A.cfg ? MODES[colourSel.value].range(A.cfg) : [0, 1]);
   function legend() {
     const m = MODES[colourSel.value];
-    const [lo, hi] = cfg ? m.range(cfg) : [0, 1];
+    const [lo, hi] = colourRange();
     const stops = RAMP.map(([r, g, b], i) => `rgb(${r * 255},${g * 255},${b * 255}) ${(i / (RAMP.length - 1)) * 100}%`);
     $("ramp").style.background = `linear-gradient(to right, ${stops.join(",")})`;
     $("ramp-lo").textContent = `${lo} ${m.unit}`;
-    $("ramp-hi").textContent = `${hi} ${m.unit}`;
+    $("ramp-hi").textContent = `${hi} ${m.unit}${comparing ? " (A and B on one scale)" : ""}`;
   }
 
   // ?bench=SECONDS measures the particle budget (docs/BUDGET.md); see benchDone.
@@ -231,18 +288,25 @@ async function main() {
   let benchShown = false;
   const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? NaN;
 
-  function onFrame(f: Frame) {
+  function onFrame(r: Run, f: Frame) {
     const t0 = performance.now();
-    renderer.setParticles(f.positions, f.values, MODES[colourSel.value].range(cfg));
+    r.renderer.setParticles(f.positions, f.values, colourRange());
     const upload = performance.now() - t0;
-    cur = { fidelity: cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? cur?.summary ?? "" };
-    const lc = cfg.storm.lifecycle;
+    r.cur = { fidelity: r.cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? r.cur?.summary ?? "" };
+    const lc = r.cfg.storm.lifecycle;
     const age = lc ? ` · cloud ${min(lc.age_at_start_s + f.time)} old` : "";
-    $("clock").textContent = `t = ${f.time.toFixed(0)} s${age}${f.finished ? " (finished)" : ""}`;
+    const who = comparing ? `${r.slot.toUpperCase()}: ` : "";
+    $(r.slot === "a" ? "clock" : "clock-b").textContent = `${who}t = ${f.time.toFixed(0)} s${age}${f.finished ? " (finished)" : ""}`;
     if (f.summary) {
-      if (!bench && !benchShown) $("metrics").textContent = metrics(JSON.parse(f.summary));
-      $("summary").textContent = f.summary;
+      if (r.slot === "a") {
+        if (!bench && !benchShown) $("metrics").textContent = (comparing ? "A\n" : "") + metrics(JSON.parse(f.summary));
+        $("summary").textContent = f.summary;
+      } else {
+        $("metrics-b").textContent = "B\n" + metrics(JSON.parse(f.summary));
+        $("summary-b").textContent = f.summary;
+      }
     }
+    if (r.slot !== "a") return;
     if (bench && bench.until > 0 && t0 > bench.until - benchSeconds * 1000) {
       if (bench.lastUpdate > 0) bench.update.push(t0 - bench.lastUpdate);
       bench.step.push(f.stepMs);
@@ -254,13 +318,14 @@ async function main() {
 
   worker.onmessage = (e: MessageEvent<FromWorker>) => {
     const m = e.data;
-    if (m.type === "frame") {
-      if (m.gen !== gen) return; // from a run that has since been replaced
-      pending = false;
-      onFrame(m);
-    } else if (m.type === "error" && m.gen === gen) {
-      pending = false;
-      $("error").textContent = m.message;
+    if (m.type === "frame" || m.type === "error") {
+      const r = runs[m.slot];
+      // A reply from a run that has since been replaced is dropped.
+      if (m.gen === r.gen) {
+        r.pending = false;
+        if (m.type === "frame") onFrame(r, m);
+        else $("error").textContent = `${comparing ? `${m.slot.toUpperCase()}: ` : ""}${m.message}`;
+      }
     }
     const w = waiters;
     waiters = [];
@@ -275,33 +340,30 @@ async function main() {
     (engine.note ? ` (${engine.note})` : "") +
     (self.crossOriginIsolated ? "" : " · page not cross-origin isolated");
 
-  /** Load the config box into the worker. Resolves once the run is set up. */
-  async function start(): Promise<boolean> {
-    $("error").textContent = "";
+  /** Load one configuration into a slot of the worker. Resolves once it is set up. */
+  async function load(r: Run, text: string): Promise<boolean> {
     try {
-      cfg = JSON.parse(configBox.value);
+      r.cfg = JSON.parse(text);
     } catch (e) {
-      $("error").textContent = String(e instanceof Error ? e.message : e);
+      $("error").textContent = `${r.slot === "b" ? "B: " : ""}${e instanceof Error ? e.message : e}`;
+      r.cur = null;
       return false;
     }
-    const g = ++gen;
-    pending = false;
-    send({ type: "load", gen: g, config: configBox.value });
+    const g = ++r.gen;
+    r.pending = false;
+    send({ type: "load", slot: r.slot, gen: g, config: text });
     let m: FromWorker;
     do m = await reply();
-    while (!((m.type === "loaded" || m.type === "error") && m.gen === g));
-    if (m.type === "error" || g !== gen) {
-      cur = null;
+    while (!((m.type === "loaded" || m.type === "error") && m.slot === r.slot && m.gen === g));
+    if (m.type === "error" || g !== r.gen) {
+      r.cur = null;
       return false;
     }
-    const fid = m.fidelity;
-    cur = { fidelity: fid, time: 0, finished: false, summary: m.summary };
-    plumeBadge = badge(fid, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft);
-    if (mode === "plume") setBadge(plumeBadge);
-    for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && fid !== "V1";
-    if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
+    const cfg = r.cfg;
+    r.cur = { fidelity: m.fidelity, time: 0, finished: false, summary: m.summary };
+    r.badge = badge(m.fidelity, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft);
     const v1 = JSON.parse(m.summary).v1;
-    renderer.setStorm({
+    r.renderer.setStorm({
       radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
       cloudBaseKm: m.cloudBase / 1000,
       topKm: cfg.storm.top / 1000,
@@ -314,26 +376,64 @@ async function main() {
           }
         : undefined,
     });
-    $("window-note").textContent = v1
-      ? `Cyan rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
-      : "";
+    if (r.slot === "a")
+      $("window-note").textContent = v1
+        ? `Cyan rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
+        : "";
+    return true;
+  }
+
+  function stopB() {
+    comparing = false;
+    B.gen++;
+    B.cur = null;
+    B.pending = false;
+    send({ type: "unload", slot: "b" });
+    $("metrics-b").textContent = "";
+    $("summary-b").textContent = "";
+    $("clock").textContent = $("clock").textContent!.replace(/^A: /, "");
     legend();
+    layout();
+  }
+
+  /** (Re)start A, and B when comparing, both from t = 0 so their clocks agree. */
+  async function start(): Promise<boolean> {
+    $("error").textContent = "";
+    if (!(await load(A, configBox.value))) return false;
+    if (comparing && !(await load(B, configBoxB.value))) B.cur = null;
+    // V1-only colourings need every run shown to be V1.
+    const allV1 = active().every((r) => r.cur?.fidelity === "V1");
+    for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && !allV1;
+    if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
+    legend();
+    layout();
     refresh = true;
     return true;
   }
 
-  /** Step the current run to model time `until` (untimed), and wait for its frame. */
+  /** Step the shown runs to model time `until` (untimed), and wait for their frames. */
   async function skipTo(until: number) {
-    pending = true;
-    send({ type: "step", gen, steps: 0, until, attr: colourSel.value, summary: true });
-    let m: FromWorker;
-    do m = await reply();
-    while (!((m.type === "frame" || m.type === "error") && m.gen === gen));
+    const need = new Set<Slot>();
+    for (const r of active()) {
+      r.pending = true;
+      need.add(r.slot);
+      send({ type: "step", slot: r.slot, gen: r.gen, steps: 0, until, attr: colourSel.value, summary: true });
+    }
+    while (need.size) {
+      const m = await reply();
+      if ((m.type === "frame" || m.type === "error") && need.has(m.slot) && m.gen === runs[m.slot].gen) need.delete(m.slot);
+    }
   }
 
   exampleSel.addEventListener("change", () => {
     if (!EXAMPLES[exampleSel.value]) return;
     configBox.value = EXAMPLES[exampleSel.value];
+    void start();
+  });
+  compareSel.addEventListener("change", () => {
+    if (!compareSel.value) return stopB();
+    if (EXAMPLES[compareSel.value]) configBoxB.value = EXAMPLES[compareSel.value];
+    comparing = true;
     void start();
   });
   colourSel.addEventListener("change", () => {
@@ -347,43 +447,75 @@ async function main() {
   $("reset").addEventListener("click", () => void start());
   $("apply").addEventListener("click", () => void start());
   $("export").addEventListener("click", () => {
-    if (!cur?.summary) return;
+    if (!A.cur?.summary) return;
     // An export is the configuration (with its seed) plus the summary, which carries the
-    // layer and its own model time.
-    const summary = JSON.parse(cur.summary);
-    const blob = new Blob([JSON.stringify({ config: JSON.parse(configBox.value), summary }, null, 2)], { type: "application/json" });
+    // layer and its own model time; with B shown, B's too.
+    const summary = JSON.parse(A.cur.summary);
+    const out: any = { config: JSON.parse(configBox.value), summary };
+    if (comparing && B.cur?.summary) out.b = { config: JSON.parse(configBoxB.value), summary: JSON.parse(B.cur.summary) };
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `tempestates-${summary.fidelity}-seed${cfg.seed}-t${Number(summary.time_s).toFixed(0)}.json`;
+    a.download = `tempestates-${summary.fidelity}-seed${A.cfg.seed}${out.b ? `-vs-seed${B.cfg.seed}` : ""}-t${Number(summary.time_s).toFixed(0)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   });
 
   // Image export: the view plus everything the panel says about it (snapshot.ts).
   const text = (id: string) => ($(id).textContent ?? "").trim();
-  const chosen = (id: string) => {
-    const sel = $<HTMLSelectElement>(id);
-    return sel.selectedOptions[0]?.text ?? sel.value;
-  };
   const stamp = () => `exported ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC from tempestates`;
   $("export-image").addEventListener("click", () => {
-    if (!cur?.summary || !cfg) return;
-    const summary = JSON.parse(cur.summary);
+    if (!A.cur?.summary || !A.cfg) return;
+    const summary = JSON.parse(A.cur.summary);
+    const viewA = $<HTMLCanvasElement>("view");
+    let canvas = viewA;
+    let scale: number | undefined;
+    const two = comparing && !!B.cur;
+    if (two) {
+      // Both halves on one canvas, each with its label as on the page.
+      const viewB = $<HTMLCanvasElement>("view-b");
+      scale = viewA.width / Math.max(1, viewA.clientWidth);
+      canvas = document.createElement("canvas");
+      canvas.width = viewA.width + viewB.width;
+      canvas.height = Math.max(viewA.height, viewB.height);
+      const c = canvas.getContext("2d")!;
+      c.drawImage(viewA, 0, 0);
+      c.drawImage(viewB, viewA.width, 0);
+      c.strokeStyle = "#323b4b";
+      c.lineWidth = scale;
+      c.beginPath();
+      c.moveTo(viewA.width, 0);
+      c.lineTo(viewA.width, canvas.height);
+      c.stroke();
+      c.font = `${12 * scale}px system-ui, sans-serif`;
+      c.textBaseline = "bottom";
+      for (const [x, label] of [[0, text("label-a")], [viewA.width, text("label-b")]] as [number, string][]) {
+        const w = c.measureText(label).width + 14 * scale;
+        c.fillStyle = "rgba(14,17,22,0.8)";
+        c.fillRect(x + 10 * scale, canvas.height - 34 * scale, w, 22 * scale);
+        c.fillStyle = "#d7dde5";
+        c.fillText(label, x + 17 * scale, canvas.height - 16 * scale);
+      }
+    }
     const lines = [
-      `${chosen("example")} · seed ${cfg.seed} · ${text("clock")}`,
-      "Single run: no ensemble spread. A response map carries the spread over storm realisations.",
-      text("window-note"),
+      `${two ? "A: " : ""}${chosen("example")} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")}`,
+      two ? `B: ${chosen("compare-b")} · seed ${B.cfg.seed} · ${text("clock-b").replace(/^B: /, "")}` : "",
+      two
+        ? "Two single runs, same camera, one colour scale (from A's configuration): no ensemble spread. A response map carries the spread over storm realisations."
+        : "Single run: no ensemble spread. A response map carries the spread over storm realisations.",
+      text("window-note") ? `${two ? "A: " : ""}${text("window-note")}` : "",
       "Model output from prescribed fields. Delivery and activation only: no ice growth, no precipitation, not a release recommendation.",
       stamp(),
     ].filter(Boolean);
     const png = compose({
-      canvas: $<HTMLCanvasElement>("view"),
+      canvas,
+      scale,
       badge: text("badge"),
       ramps: [{ title: `colour: ${chosen("colour")}`, lo: text("ramp-lo"), hi: text("ramp-hi") }],
       spreadDots: false,
       lines,
     });
-    void downloadPng(png, `tempestates-${summary.fidelity}-seed${cfg.seed}-t${Number(summary.time_s).toFixed(0)}.png`);
+    void downloadPng(png, `tempestates-${summary.fidelity}-seed${A.cfg.seed}${two ? `-vs-seed${B.cfg.seed}` : ""}-t${Number(summary.time_s).toFixed(0)}.png`);
   });
   $("map-export-image").addEventListener("click", () => {
     let header: any = {};
@@ -424,7 +556,7 @@ async function main() {
   // (default 1) for SECONDS after 1.5 s of warm-up. Drawing and stepping are separate:
   // frame_ms is the display interval, update_ms the interval between new particle states.
   if (benchSeconds > 0 && started) {
-    await skipTo(cfg.source.burn_duration + cfg.dt);
+    await skipTo(A.cfg.source.burn_duration + A.cfg.dt);
     speed.value = String(Number(params.get("steps")) || 1);
     playing = true;
     bench = { until: 0, last: 0, frame: [], draw: [], update: [], step: [], upload: [], summary: [], lastUpdate: 0 };
@@ -432,8 +564,8 @@ async function main() {
   function benchDone(b: Bench) {
     const canvas = $("view") as HTMLCanvasElement;
     const result = {
-      particles: cfg.particles,
-      fidelity: cur?.fidelity,
+      particles: A.cfg.particles,
+      fidelity: A.cur?.fidelity,
       threads: engine.threads,
       threaded: engine.threaded,
       cross_origin_isolated: self.crossOriginIsolated,
@@ -461,18 +593,24 @@ async function main() {
       requestAnimationFrame(frame);
       return;
     }
-    if (!pending && cur) {
-      const steps = playing && !cur.finished ? Number(speed.value) : 0;
+    // A and B step in lockstep: a new request goes out only when both have answered.
+    const shown = active();
+    if (shown.every((r) => r.cur && !r.pending)) {
+      const running = shown.some((r) => !r.cur!.finished);
+      const steps = playing && running ? Number(speed.value) : 0;
       if (steps > 0 || refresh) {
         const summary = now - lastSummary > 250;
         if (summary) lastSummary = now;
-        send({ type: "step", gen, steps, attr: colourSel.value, summary });
-        pending = true;
+        for (const r of shown) {
+          send({ type: "step", slot: r.slot, gen: r.gen, steps: r.cur!.finished ? 0 : steps, attr: colourSel.value, summary });
+          r.pending = true;
+        }
         refresh = false;
       }
     }
     const t0 = performance.now();
     renderer.draw();
+    if (comparing && B.cur) B.renderer.draw();
     if (bench) {
       renderer.finish();
       const t1 = performance.now();
@@ -481,7 +619,7 @@ async function main() {
       else if (now > bench.until - benchSeconds * 1000) {
         bench.frame.push(now - bench.last);
         bench.draw.push(t1 - t0);
-        if (now >= bench.until || cur?.finished) {
+        if (now >= bench.until || A.cur?.finished) {
           benchDone(bench);
           bench = null;
         }

@@ -9,6 +9,8 @@ export type Ramp = { title: string; lo: string; hi: string };
 
 export type Snapshot = {
   canvas: HTMLCanvasElement;
+  // Device pixels per CSS pixel of the canvas; read from the canvas when it is on the page.
+  scale?: number;
   badge: string;
   ramps: Ramp[];
   // Draw the map's spread key: dot diameter is the member sd as a share of the colour range.
@@ -39,7 +41,7 @@ function wrap(c: CanvasRenderingContext2D, text: string, width: number): string[
 /** Composes the view and its legend into one canvas. */
 export function compose(s: Snapshot): HTMLCanvasElement {
   const W = s.canvas.width;
-  const k = W / Math.max(1, s.canvas.clientWidth || W);
+  const k = s.scale ?? W / Math.max(1, s.canvas.clientWidth || W);
   const pad = 12 * k;
   const lh = 16 * k;
   const font = `${12 * k}px system-ui, sans-serif`;

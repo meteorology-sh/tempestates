@@ -22,6 +22,12 @@
       .ramp-labels { display: flex; justify-content: space-between; font-size: 11px; color: #9aa4b2; }
       .note { font-size: 11px; color: #9aa4b2; }
       #mapview { position: absolute; inset: 0; }
+      #view-b { position: absolute; top: 0; left: 50%; width: 50%; }
+      #stage.split #view { width: 50%; }
+      #stage.split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid #323b4b; pointer-events: none; }
+      .runlabel { position: absolute; bottom: 10px; padding: 3px 7px; border-radius: 3px; background: rgba(14,17,22,0.8); border: 1px solid #323b4b; font-size: 12px; pointer-events: none; max-width: 46%; }
+      #label-a { left: 10px; }
+      #label-b { left: calc(50% + 10px); }
       [hidden] { display: none !important; }
       .tabs { display: flex; gap: 4px; }
       .tabs button.on { background: #2b3a55; border-color: #4a6290; }
@@ -46,6 +52,9 @@
     <div id="app">
       <div id="stage">
         <canvas id="view"></canvas>
+        <canvas id="view-b" hidden></canvas>
+        <div class="runlabel" id="label-a" hidden></div>
+        <div class="runlabel" id="label-b" hidden></div>
         <canvas id="mapview" hidden></canvas>
         <div id="overlay"><div id="badge"></div></div>
       </div>
@@ -81,7 +90,8 @@
           <pre id="map-env"></pre>
           <div id="map-readout"></div>
           <div><label>member <select id="map-member"></select> <button id="map-open" disabled>Open this release in 3D</button></label></div>
-          <div class="note">Opens the exact run behind the map (same configuration and seed) in the plume view.</div>
+          <div><button id="map-open-b" disabled>Open as B, beside the current run</button></div>
+          <div class="note">Opens the exact run behind the map (same configuration and seed) in the plume view. "Open as B" keeps the run already open as A and shows this one beside it with the same camera and colour scale: select one release, open it, come back, select another, open it as B.</div>
           <div><button id="map-export-image">Export image</button> <span class="note">PNG of both panels with the badge, colour scales, spread key, and the map's notes.</span></div>
           <div id="map-error" style="color:#ff8a80"></div>
           <ul id="map-notes" class="note"></ul>
@@ -89,6 +99,7 @@
         </section>
         <section id="plume-panel">
         <label>example <select id="example"></select></label>
+        <label>compare with (B) <select id="compare-b"><option value="">none</option></select></label>
         <div>
           <button id="play">Pause</button>
           <button id="reset">Reset</button>
@@ -97,6 +108,7 @@
         </div>
         <label>speed <input id="speed" type="range" min="1" max="20" value="3" /></label>
         <div id="clock"></div>
+        <div id="clock-b" hidden></div>
         <div class="note" id="engine"></div>
         <label>colour by <select id="colour"></select></label>
         <div>
@@ -105,9 +117,14 @@
         </div>
         <div class="note" id="window-note"></div>
         <pre id="metrics"></pre>
+        <pre id="metrics-b" hidden></pre>
         <div class="note">Model output from prescribed fields. Delivery and activation only: no ice growth, no precipitation, not a release recommendation.</div>
         <div id="error"></div>
         <details><summary>summary JSON</summary><pre id="summary"></pre></details>
+        <details id="b-details" hidden><summary>B: configuration and summary</summary>
+          <textarea id="config-b" spellcheck="false"></textarea>
+          <pre id="summary-b"></pre>
+        </details>
         <textarea id="config" spellcheck="false"></textarea>
         <button id="apply">Run this configuration</button>
         </section>

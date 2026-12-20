@@ -91,6 +91,34 @@ for (const [example, golden] of cases) {
     }
   }
 }
+// A and B side by side in one worker: each must still equal its own golden file.
+{
+  const [a, b] = [cases[1], cases[4]];
+  const wantA = JSON.parse(readFileSync(path.join(root, "crates/sim-core/tests/golden", a[1]), "utf8"));
+  const wantB = JSON.parse(readFileSync(path.join(root, "crates/sim-core/tests/golden", b[1]), "utf8"));
+  thrown = "";
+  consoleLines = [];
+  await send("Page.navigate", { url: `${base}?example=${a[0]}&b=${b[0]}&threads=${threads}&t=1e9` });
+  let got = null, error = "";
+  const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
+  while (!got && !error && Date.now() < deadline) {
+    await sleep(250);
+    const clocks = await evalJs(`(document.getElementById('clock')?.textContent ?? '') + '|' + (document.getElementById('clock-b')?.textContent ?? '')`);
+    error = (await evalJs(`document.getElementById('error')?.textContent ?? ''`)) || thrown;
+    if (clocks.split("|").every((c) => c.includes("finished")))
+      got = [
+        JSON.parse(await evalJs(`document.getElementById('summary').textContent`)),
+        JSON.parse(await evalJs(`document.getElementById('summary-b').textContent`)),
+      ];
+  }
+  const ok = got !== null && JSON.stringify(got[0]) === JSON.stringify(wantA) && JSON.stringify(got[1]) === JSON.stringify(wantB);
+  console.log(`${ok ? "ok  " : "FAIL"} ${a[0]} beside ${b[0]} (A and B) on ${threads} thread(s)${got === null ? (error ? `: page error: ${error}` : ": timed out") : ""}`);
+  if (!ok) {
+    failures++;
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
 ws.close();
 chrome.kill();
 if (failures) {
