@@ -1,0 +1,393 @@
+/* tempestates shell. Brand values come from theme.css (Petrichor operations).
+   The page is a two-column instrument: the 3D or map view, then a narrow sidebar. */
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-ink);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-ground);
+  color: var(--color-ink);
+}
+
+.app-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The scene. The canvases are absolute so the renderer can size them to the box. */
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #0e1116;
+}
+
+.view-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stage.split #view {
+  width: 50%;
+}
+
+.stage.split #view-b {
+  left: 50%;
+  width: 50%;
+}
+
+/* Playback dock, anchored to the bottom centre of the scene. */
+.transport {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  border: 1px solid var(--color-hairline);
+  backdrop-filter: blur(6px);
+  transform: translateX(-50%);
+}
+
+#scrub {
+  min-width: 8rem;
+  flex: 1 1 10rem;
+  width: auto;
+}
+
+#speed {
+  width: 6rem;
+}
+
+.runlabel {
+  position: absolute;
+  top: 12px;
+  z-index: 4;
+  max-width: 46%;
+  overflow: hidden;
+  padding: 3px 7px;
+  color: var(--color-ink);
+  font: 11px/1.3 var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgba(14, 17, 22, 0.85);
+  border: 1px solid var(--color-border);
+  pointer-events: none;
+}
+
+#label-a {
+  left: 12px;
+}
+
+#label-b {
+  right: 12px;
+  left: auto;
+}
+
+/* The always-visible fidelity and limits note. */
+.badge-bar {
+  color: var(--color-ink-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* Sidebar. */
+.sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-base-200);
+  border-left: 1px solid var(--color-hairline);
+  scrollbar-color: var(--color-border) var(--color-surface);
+}
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+}
+
+/* Brand type. Two families, one scale. */
+.t-display-l {
+  font-family: var(--font-sans);
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+.t-heading {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.t-subheading {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.t-body-sm {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.t-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.t-data-l {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  line-height: 26px;
+}
+
+.t-data {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+
+.t-coord {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+}
+
+/* The result readout. */
+.stats {
+  display: grid;
+  gap: 12px;
+}
+
+.stats .stat {
+  padding: 0;
+  border: 0;
+}
+
+.stats .stat-title {
+  color: var(--color-ink-muted);
+  font-size: 12px;
+}
+
+.stats .stat-value {
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  line-height: 26px;
+}
+
+.stats .stat-desc {
+  color: var(--color-ink-faint);
+  font-size: 11px;
+}
+
+.fate-row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) 3.5rem;
+  gap: 8px;
+  align-items: center;
+}
+
+.fate-label {
+  color: var(--color-ink-muted);
+  font-size: 12px;
+}
+
+.fate-progress {
+  height: 6px;
+}
+
+.fate-value {
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ramp {
+  height: 10px;
+  border: 1px solid var(--color-hairline);
+}
+
+.ramp-labels {
+  color: var(--color-ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.dots {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  color: var(--color-ink-muted);
+  font-size: 11px;
+}
+
+.dot {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: middle;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  border-radius: 999px;
+}
+
+/* Collapse blocks are the advanced layer. */
+details.collapse {
+  border-top: 1px solid var(--color-hairline);
+}
+
+details.collapse > summary.collapse-title {
+  color: var(--color-ink-muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+details.collapse[open] > summary.collapse-title {
+  color: var(--color-ink);
+}
+
+pre {
+  font-family: var(--font-mono);
+}
+
+/* Map readout. */
+#map-readout .where {
+  margin-bottom: 6px;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+#map-readout table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+#map-readout th,
+#map-readout td {
+  padding: 3px 4px 3px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+#map-readout th {
+  color: var(--color-ink-faint);
+  font-weight: 400;
+}
+
+#map-readout td:not(:first-child),
+#map-readout th:not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+#map-ramp,
+#map-ramp-b {
+  height: 10px;
+  border: 1px solid var(--color-hairline);
+}
+
+/* Empty alerts collapse to nothing. */
+#error:empty,
+#map-error:empty {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .app {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .app-main {
+    grid-template-columns: 1fr;
+  }
+
+  .stage {
+    height: 62dvh;
+    min-height: 420px;
+  }
+
+  .sidebar {
+    border-top: 1px solid var(--color-hairline);
+    border-left: 0;
+  }
+
+  .transport {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    flex-wrap: wrap;
+    transform: none;
+  }
+
+  .transport > div {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  #scrub {
+    width: 100%;
+  }
+}

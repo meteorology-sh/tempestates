@@ -1,137 +1,383 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="operations">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>tempestates</title>
-    <style>
-      html, body { margin: 0; height: 100%; background: #0e1116; color: #d7dde5; font: 13px/1.4 system-ui, sans-serif; }
-      #app { display: grid; grid-template-columns: 1fr 380px; height: 100%; }
-      #stage { position: relative; }
-      canvas { width: 100%; height: 100%; display: block; }
-      #overlay { position: absolute; left: 12px; top: 12px; right: 12px; pointer-events: none; }
-      aside { padding: 12px; overflow: auto; border-left: 1px solid #252b35; display: flex; flex-direction: column; gap: 10px; }
-      #badge { padding: 6px 8px; border: 1px solid #8a6d1d; background: #2a2210; color: #f0d68a; border-radius: 4px; display: inline-block; max-width: 70%; }
-      button, select { background: #1b2230; color: inherit; border: 1px solid #323b4b; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
-      textarea { width: 100%; height: 220px; box-sizing: border-box; background: #0a0d12; color: #c4ccd8; border: 1px solid #252b35; font: 11px/1.3 ui-monospace, monospace; }
-      pre { margin: 0; font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; }
-      details pre { max-height: 240px; overflow: auto; }
-      #error { color: #ff8a80; }
-      label { display: flex; gap: 8px; align-items: center; }
-      #ramp, .ramp { height: 10px; border-radius: 2px; }
-      .ramp-labels { display: flex; justify-content: space-between; font-size: 11px; color: #9aa4b2; }
-      .note { font-size: 11px; color: #9aa4b2; }
-      #mapview { position: absolute; inset: 0; }
-      #view-b { position: absolute; top: 0; left: 50%; width: 50%; }
-      #stage.split #view { width: 50%; }
-      #stage.split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid #323b4b; pointer-events: none; }
-      .runlabel { position: absolute; bottom: 10px; padding: 3px 7px; border-radius: 3px; background: rgba(14,17,22,0.8); border: 1px solid #323b4b; font-size: 12px; pointer-events: none; max-width: 46%; }
-      #label-a { left: 10px; }
-      #label-b { left: calc(50% + 10px); }
-      [hidden] { display: none !important; }
-      .tabs { display: flex; gap: 4px; }
-      .tabs button.on { background: #2b3a55; border-color: #4a6290; }
-      section { display: flex; flex-direction: column; gap: 10px; }
-      .file input { display: none; }
-      .file { cursor: pointer; text-decoration: underline; color: #9ec1ff; font-size: 12px; }
-      #map-severe { color: #ff8a80; border: 1px solid #7a3a36; background: #2a1414; padding: 6px 8px; border-radius: 4px; }
-      #map-notes { margin: 0; padding-left: 16px; }
-      aside { overflow-x: hidden; }
-      aside label { flex-wrap: wrap; }
-      aside select { max-width: 100%; min-width: 0; }
-      #map-readout table { border-collapse: collapse; width: 100%; font: 11px/1.35 ui-monospace, monospace; }
-      #map-readout td { padding: 1px 4px 1px 0; vertical-align: top; }
-      #map-readout td:nth-child(n+2) { text-align: right; white-space: nowrap; }
-      #map-readout .where { font: 12px system-ui, sans-serif; margin-bottom: 4px; }
-      .legend-title { font-size: 11px; color: #9aa4b2; }
-      .dots { display: flex; gap: 14px; align-items: center; font-size: 11px; color: #9aa4b2; }
-      .dot { display: inline-block; border-radius: 50%; background: rgba(255,255,255,0.85); border: 1px solid rgba(0,0,0,0.6); vertical-align: middle; margin-right: 4px; }
-    </style>
+    <meta name="description" content="See where a flare release goes inside a storm, and how much of it the updraft takes in." />
+    <meta name="theme-color" content="#000000" />
+    <title>tempestates — flare plume visualizer</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/theme.css" />
+    <link rel="stylesheet" href="/src/app.css" />
   </head>
   <body>
-    <div id="app">
-      <div id="stage">
-        <canvas id="view"></canvas>
-        <canvas id="view-b" hidden></canvas>
-        <div class="runlabel" id="label-a" hidden></div>
-        <div class="runlabel" id="label-b" hidden></div>
-        <canvas id="mapview" hidden></canvas>
-        <div id="overlay"><div id="badge"></div></div>
+    <noscript>
+      <div class="alert alert-warning m-3">
+        This viewer needs JavaScript enabled to run the plume model and draw the map.
       </div>
-      <aside>
-        <div class="tabs"><button id="tab-plume" class="on">Plume (3D)</button><button id="tab-map">Response map</button></div>
-        <section id="map-panel" hidden>
-          <label>map <select id="map-source"></select> <label class="file">load a map file<input type="file" id="map-file" accept=".json,application/json" /></label></label>
-          <label>metric <select id="map-metric"></select></label>
-          <label>plan view at release height <select id="map-z"></select></label>
-          <label id="map-age-row" hidden>cloud age at release <select id="map-age"></select></label>
-          <label>vertical slice at <select id="map-y"></select></label>
-          <label>compare with <select id="map-compare"></select> <label class="file">load map B<input type="file" id="map-file-b" accept=".json,application/json" /></label></label>
-          <label><input type="checkbox" id="map-shared" checked /> one colour scale for both (same units)</label>
-          <div id="map-ramp-wrap">
-            <div class="legend-title" id="map-ramp-title"></div>
-            <div id="map-ramp" class="ramp"></div>
-            <div class="ramp-labels"><span id="map-ramp-lo"></span><span id="map-ramp-hi"></span></div>
-          </div>
-          <div id="map-ramp-b-wrap" hidden>
-            <div class="legend-title" id="map-ramp-b-title"></div>
-            <div id="map-ramp-b" class="ramp"></div>
-            <div class="ramp-labels"><span id="map-ramp-b-lo"></span><span id="map-ramp-b-hi"></span></div>
-          </div>
-          <div class="dots">
-            <span>ensemble sd:</span>
-            <span><span class="dot" style="width:4px;height:4px"></span>small</span>
-            <span><span class="dot" style="width:10px;height:10px"></span></span>
-            <span><span class="dot" style="width:18px;height:18px"></span>half the colour range</span>
-          </div>
-          <div class="note">Dot diameter is the standard deviation over members as a share of the colour range. Hatched: undefined for every member (for example, nothing reached the window). Notched corner: undefined for some members. Dashed circle: prescribed updraft radius at release start; orange, the prescribed downdraft's, when the map has one.</div>
-          <div id="map-severe" hidden>Severe screen exceeded. The tool does not present release positions in such a cell as candidates (docs/PLAN.md §9).
-            <label><input type="checkbox" id="map-inspect" /> show the fields for model inspection</label></div>
-          <pre id="map-env"></pre>
-          <div id="map-readout"></div>
-          <div><label>member <select id="map-member"></select> <button id="map-open" disabled>Open this release in 3D</button></label></div>
-          <div><button id="map-open-b" disabled>Open as B, beside the current run</button></div>
-          <div class="note">Opens the exact run behind the map (same configuration and seed) in the plume view. "Open as B" keeps the run already open as A and shows this one beside it with the same camera and colour scale: select one release, open it, come back, select another, open it as B.</div>
-          <div><button id="map-export-image">Export image</button> <span class="note">PNG of both panels with the badge, colour scales, spread key, and the map's notes.</span></div>
-          <div id="map-error" style="color:#ff8a80"></div>
-          <ul id="map-notes" class="note"></ul>
-          <details><summary>map header</summary><pre id="map-header"></pre></details>
-        </section>
-        <section id="plume-panel">
-        <label>example <select id="example"></select></label>
-        <label>compare with (B) <select id="compare-b"><option value="">none</option></select></label>
-        <div>
-          <button id="play">Pause</button>
-          <button id="reset">Reset</button>
-          <button id="export">Export run</button>
-          <button id="export-image">Export image</button>
+    </noscript>
+    <div id="app" class="app">
+      <header class="navbar min-h-14 border-b border-hairline bg-base-100 px-3 gap-3 sm:px-6">
+        <div class="navbar-start gap-3">
+          <span class="t-label text-secondary">TEMPESTATES</span>
+          <span class="hidden text-sm text-ink-muted md:inline">Flare plume visualizer</span>
         </div>
-        <label>speed <input id="speed" type="range" min="1" max="20" value="3" /></label>
-        <label>time <input id="scrub" type="range" min="0" max="1" step="1" value="0" style="flex: 1" /> <span id="scrub-t" class="note"></span></label>
-        <div id="clock"></div>
-        <div id="clock-b" hidden></div>
-        <div class="note" id="engine"></div>
-        <label>colour by <select id="colour"></select></label>
-        <label>frame <select id="frame"><option value="storm">storm-relative</option><option value="ground">ground (origin: storm centre at t = 0)</option></select></label>
-        <div>
-          <div id="ramp"></div>
-          <div class="ramp-labels"><span id="ramp-lo"></span><span id="ramp-hi"></span></div>
+        <div class="navbar-center hidden lg:block">
+          <p class="text-sm text-ink-muted">
+            Where a flare release goes, and how much of it the storm takes in.
+          </p>
         </div>
-        <div class="note" id="window-note"></div>
-        <pre id="metrics"></pre>
-        <pre id="metrics-b" hidden></pre>
-        <div class="note">Model output from prescribed fields. Delivery and activation only: no ice growth, no precipitation, not a release recommendation.</div>
-        <div id="error"></div>
-        <details><summary>summary JSON</summary><pre id="summary"></pre></details>
-        <details id="b-details" hidden><summary>B: configuration and summary</summary>
-          <textarea id="config-b" spellcheck="false"></textarea>
-          <pre id="summary-b"></pre>
-        </details>
-        <textarea id="config" spellcheck="false"></textarea>
-        <button id="apply">Run this configuration</button>
+        <div class="navbar-end">
+          <div role="tablist" class="tabs tabs-border tabs-sm">
+            <button id="tab-plume" role="tab" aria-selected="true" class="tab tab-active">Plume 3D</button>
+            <button id="tab-map" role="tab" aria-selected="false" class="tab">Response map</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="badge" class="badge-bar border-b border-hairline bg-surface px-3 py-2 sm:px-6" role="status"></div>
+
+      <main class="app-main">
+        <section id="stage" class="stage">
+          <canvas id="view" class="view-canvas" aria-label="3D plume view"></canvas>
+          <canvas id="view-b" class="view-canvas" hidden aria-label="Comparison plume view"></canvas>
+          <canvas id="mapview" class="view-canvas" hidden aria-label="Response map"></canvas>
+
+          <div id="label-a" class="runlabel" hidden></div>
+          <div id="label-b" class="runlabel" hidden></div>
+
+          <div id="transport" class="transport">
+            <button id="play" class="btn btn-primary btn-sm">Play</button>
+            <div class="flex min-w-0 flex-1 items-center gap-3">
+              <span id="clock" class="t-data whitespace-nowrap">t = 0 s</span>
+              <input
+                id="scrub"
+                type="range"
+                min="0"
+                max="1"
+                step="1"
+                value="0"
+                class="range range-accent"
+                aria-label="Model time"
+              />
+              <span id="scrub-t" class="t-coord w-12 text-right text-ink-faint">0 s</span>
+            </div>
+            <div class="hidden items-center gap-2 md:flex">
+              <span class="t-label text-ink-faint">Speed</span>
+              <input id="speed" type="range" min="1" max="20" value="3" class="range range-primary" aria-label="Playback speed" />
+            </div>
+          </div>
         </section>
-      </aside>
+
+        <aside class="sidebar p-3">
+          <section id="plume-panel" class="space-y-3">
+            <section class="panel p-4">
+              <p class="t-subheading text-secondary">The question</p>
+              <h1 class="t-heading mt-2">Where does the flare go?</h1>
+              <p class="t-body-sm mt-2 text-ink-muted">
+                A flare releases particles. This view follows one release through a storm. The coloured
+                dots show where the particles are. The main number shows how many the storm's updraft
+                takes in.
+              </p>
+              <div id="error" role="alert" class="alert alert-error mt-3"></div>
+              <div class="alert alert-outline mt-3 text-xs">
+                <span>
+                  Model output from prescribed storm fields. It is not a release recommendation. It does
+                  not include rain, ice growth, or precipitation.
+                </span>
+              </div>
+            </section>
+
+            <section class="panel p-4">
+              <p class="t-subheading text-secondary">This release</p>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-24 text-ink-faint">Storm</span>
+                <select id="example" class="select select-sm flex-1"></select>
+              </label>
+              <p id="example-note" class="mt-1 text-xs text-ink-faint"></p>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-24 text-ink-faint">Compare with</span>
+                <select id="compare-b" class="select select-sm flex-1">
+                  <option value="">none</option>
+                </select>
+              </label>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button id="reset" class="btn btn-outline btn-sm flex-1">Reset</button>
+                <button id="export" class="btn btn-ghost btn-sm flex-1">Export run</button>
+              </div>
+            </section>
+
+            <section class="panel p-4">
+              <p class="t-subheading text-secondary">This release, at this time</p>
+              <div class="stats stats-vertical mt-2">
+                <div class="stat">
+                  <div class="stat-title text-ink-muted">Ever taken in by the updraft</div>
+                  <div class="stat-value text-accent"><span id="ingested-big">—</span></div>
+                  <div class="stat-desc text-ink-faint">of the released particles, at any time</div>
+                </div>
+                <div class="stat">
+                  <div class="stat-title text-ink-muted">Cloud base</div>
+                  <div class="stat-value"><span id="cloud-base-big">—</span></div>
+                  <div class="stat-desc text-ink-faint">height where cloud forms</div>
+                </div>
+                <div class="stat">
+                  <div class="stat-title text-ink-muted">Time to the window</div>
+                  <div class="stat-value"><span id="window-time-big">—</span></div>
+                  <div id="window-time-desc" class="stat-desc text-ink-faint">V1 only</div>
+                </div>
+              </div>
+
+              <div id="compare-strip" class="mt-3 rounded border border-hairline bg-base-100 p-2" hidden>
+                <div id="clock-b" class="t-coord text-ink-faint"></div>
+                <div id="compare-stats" class="t-coord text-ink-muted"></div>
+              </div>
+
+              <p class="t-label text-ink-faint mt-4">Where they are now</p>
+              <div id="fate-bars" class="mt-2 space-y-2"></div>
+              <p class="mt-2 text-xs text-ink-faint">
+                The main number counts every particle the updraft took in at any time. The bars show
+                where they are now.
+              </p>
+              <p class="mt-3 text-xs text-ink-faint">
+                One run, one seed. There is no ensemble spread here. A response map carries the spread
+                over storm realisations.
+              </p>
+            </section>
+
+            <section class="panel p-4">
+              <div class="flex items-center justify-between gap-3">
+                <p class="t-subheading text-secondary">Colour</p>
+                <select id="colour" class="select select-sm w-40"></select>
+              </div>
+              <div id="ramp" class="ramp mt-3"></div>
+              <div class="ramp-labels mt-1 flex justify-between">
+                <span id="ramp-lo"></span>
+                <span id="ramp-hi"></span>
+              </div>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-16 text-ink-faint">Frame</span>
+                <select id="frame" class="select select-sm flex-1">
+                  <option value="storm">storm-relative</option>
+                  <option value="ground">ground (origin: storm centre at t = 0)</option>
+                </select>
+              </label>
+            </section>
+
+            <details class="collapse collapse-arrow" id="advanced">
+              <summary class="collapse-title t-label">Advanced: diagnostics, configuration, and export</summary>
+              <div class="collapse-content space-y-4 p-1 pt-2">
+                <div>
+                  <p class="t-label text-ink-faint">Engine</p>
+                  <p id="engine" class="t-coord text-ink-faint"></p>
+                </div>
+
+                <div>
+                  <p class="t-label text-ink-faint">Model metrics</p>
+                  <pre id="metrics" class="t-coord text-ink-muted whitespace-pre-wrap"></pre>
+                </div>
+
+                <div>
+                  <p class="t-label text-ink-faint">Summary JSON</p>
+                  <pre id="summary" class="t-coord text-ink-faint max-h-64 overflow-auto whitespace-pre-wrap"></pre>
+                </div>
+
+                <div id="b-advanced" class="space-y-3" hidden>
+                  <p class="t-label text-ink-faint">B: configuration and summary</p>
+                  <textarea id="config-b" class="textarea textarea-sm w-full font-mono text-xs" spellcheck="false"></textarea>
+                  <pre id="metrics-b" class="t-coord text-ink-muted whitespace-pre-wrap"></pre>
+                  <pre id="summary-b" class="t-coord text-ink-faint max-h-64 overflow-auto whitespace-pre-wrap"></pre>
+                </div>
+
+                <div>
+                  <label class="t-label text-ink-faint" for="config">Configuration</label>
+                  <textarea id="config" class="textarea textarea-sm mt-1 w-full font-mono text-xs" spellcheck="false"></textarea>
+                  <button id="apply" class="btn btn-outline btn-sm mt-2">Run this configuration</button>
+                </div>
+
+                <div>
+                  <button id="export-image" class="btn btn-outline btn-sm">Export image</button>
+                  <p class="mt-1 text-xs text-ink-faint">
+                    PNG of the view with the badge, colour scales, and the notes on this page.
+                  </p>
+                </div>
+
+                <div>
+                  <p class="t-label text-ink-faint">Reading the picture</p>
+                  <p id="window-note" class="text-xs text-ink-muted"></p>
+                </div>
+              </div>
+            </details>
+
+            <details class="collapse collapse-arrow">
+              <summary class="collapse-title t-label">How to use this view</summary>
+              <div class="collapse-content">
+                <ol class="space-y-2 pl-4 text-xs text-ink-muted list-decimal">
+                  <li>Choose a storm. The default is a V1 run with a prescribed storm and a sounding.</li>
+                  <li>
+                    Press Play. Drag the time slider to move between times. Going back re-runs from the
+                    start, so the picture at a time is the same however you got there.
+                  </li>
+                  <li>
+                    Read the main number. “Taken in by the updraft” is the fraction of released particles
+                    the updraft carries. The bars show where the rest goes.
+                  </li>
+                  <li>
+                    For a map, open the Response map tab. Click a cell to read it, then “Open this release
+                    in 3D”.
+                  </li>
+                </ol>
+              </div>
+            </details>
+          </section>
+
+          <section id="map-panel" class="hidden space-y-3">
+            <div class="panel p-4">
+              <p class="t-subheading text-secondary">Response map</p>
+              <h2 class="t-heading mt-2">Where to release next</h2>
+              <p class="t-body-sm mt-2 text-ink-muted">
+                Each dot is a candidate release point. The colour is the metric you chose. Dot size
+                shows how much the storm realisations disagree. Hatched cells have no value for every
+                member.
+              </p>
+              <div id="map-severe" class="alert alert-warning mt-3" hidden>
+                <span>Severe screen exceeded. These release positions are not candidates.</span>
+                <label class="label gap-2 py-0">
+                  <input type="checkbox" id="map-inspect" class="checkbox checkbox-sm" />
+                  <span>show the fields for model inspection</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="panel p-4">
+              <p class="t-subheading text-secondary">Map</p>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-20 text-ink-faint">Map</span>
+                <select id="map-source" class="select select-sm flex-1"></select>
+              </label>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-20 text-ink-faint">Metric</span>
+                <select id="map-metric" class="select select-sm flex-1"></select>
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="label gap-1 py-2">
+                  <span class="t-label text-ink-faint">Plan height</span>
+                  <select id="map-z" class="select select-sm w-full"></select>
+                </label>
+                <label class="label gap-1 py-2">
+                  <span class="t-label text-ink-faint">Slice at</span>
+                  <select id="map-y" class="select select-sm w-full"></select>
+                </label>
+              </div>
+              <label id="map-age-row" class="label gap-2 py-2" hidden>
+                <span class="t-label w-20 text-ink-faint">Cloud age</span>
+                <select id="map-age" class="select select-sm flex-1"></select>
+              </label>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-24 text-ink-faint">Compare metric</span>
+                <select id="map-compare" class="select select-sm flex-1"></select>
+              </label>
+              <p class="-mt-1 text-xs text-ink-faint">
+                A second metric on this map, or the same metric for map B.
+              </p>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-24 text-ink-faint">Member to open</span>
+                <select id="map-member" class="select select-sm flex-1"></select>
+              </label>
+              <p class="-mt-1 text-xs text-ink-faint">
+                Used when opening this point in 3D. The map itself is the ensemble.
+              </p>
+              <label class="label gap-2 py-2">
+                <input type="checkbox" id="map-shared" class="checkbox checkbox-sm" checked />
+                <span>One colour scale for both (same units)</span>
+              </label>
+
+              <div id="map-ramp-wrap" class="mt-3">
+                <div class="t-label text-ink-faint" id="map-ramp-title"></div>
+                <div id="map-ramp" class="ramp mt-1"></div>
+                <div class="ramp-labels mt-1 flex justify-between">
+                  <span id="map-ramp-lo"></span>
+                  <span id="map-ramp-hi"></span>
+                </div>
+              </div>
+              <div id="map-ramp-b-wrap" class="mt-3" hidden>
+                <div class="t-label text-ink-faint" id="map-ramp-b-title"></div>
+                <div id="map-ramp-b" class="ramp mt-1"></div>
+                <div class="ramp-labels mt-1 flex justify-between">
+                  <span id="map-ramp-b-lo"></span>
+                  <span id="map-ramp-b-hi"></span>
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button id="map-open" class="btn btn-primary btn-sm flex-1" disabled>
+                  Open this release in 3D
+                </button>
+                <button id="map-open-b" class="btn btn-outline btn-sm flex-1" disabled>Open as B</button>
+              </div>
+              <p class="mt-2 text-xs text-ink-faint">
+                Dot size is the ensemble standard deviation as a share of the colour range.
+              </p>
+              <p class="mt-1 text-xs text-ink-faint">
+                Opens the exact run behind the map (same configuration and seed) in the plume view.
+                “Open as B” keeps the run already open as A and shows this one beside it with the same
+                camera and colour scale.
+              </p>
+            </div>
+
+            <div class="panel p-4">
+              <p class="t-subheading text-secondary">Selected release</p>
+              <div id="map-readout" class="mt-2 text-sm text-ink-muted"></div>
+            </div>
+
+            <details class="collapse collapse-arrow">
+              <summary class="collapse-title t-label">Advanced: map details, files, and export</summary>
+              <div class="collapse-content space-y-4 p-1 pt-2">
+                <p class="t-label text-ink-faint">Spread key</p>
+                <div class="flex flex-wrap items-center gap-3 t-coord text-ink-faint">
+                  <span>ensemble sd:</span>
+                  <span><span class="dot" style="width: 4px; height: 4px"></span>small</span>
+                  <span><span class="dot" style="width: 10px; height: 10px"></span></span>
+                  <span><span class="dot" style="width: 18px; height: 18px"></span>half the colour range</span>
+                </div>
+                <p class="text-xs text-ink-muted">
+                  Dot diameter is the standard deviation over members as a share of the colour range.
+                  Hatched: undefined for every member (for example, nothing reached the window). Notched
+                  corner: undefined for some members. Dashed circle: prescribed updraft radius at
+                  release start; orange, the prescribed downdraft's, when the map has one.
+                </p>
+
+                <p class="t-label text-ink-faint">Environment</p>
+                <pre id="map-env" class="t-coord text-ink-muted whitespace-pre-wrap"></pre>
+
+                <p class="t-label text-ink-faint">Notes</p>
+                <ul id="map-notes" class="pl-4 text-xs text-ink-muted list-disc"></ul>
+
+                <p class="t-label text-ink-faint">Map header</p>
+                <pre id="map-header" class="t-coord text-ink-faint max-h-64 overflow-auto whitespace-pre-wrap"></pre>
+
+                <div class="flex flex-wrap items-start gap-2">
+                  <button id="map-export-image" class="btn btn-outline btn-sm">Export image</button>
+                  <span class="text-xs text-ink-faint">
+                    PNG of both panels with the badge, colour scales, spread key, and the map's notes.
+                  </span>
+                </div>
+
+                <label class="label gap-2 py-2">
+                  <span class="t-label text-ink-faint">Load a map</span>
+                  <input type="file" id="map-file" accept=".json,application/json" class="w-full text-xs" />
+                </label>
+                <label class="label gap-2 py-2">
+                  <span class="t-label text-ink-faint">Load map B</span>
+                  <input type="file" id="map-file-b" accept=".json,application/json" class="w-full text-xs" />
+                </label>
+                <div id="map-error" role="alert" class="alert alert-error"></div>
+              </div>
+            </details>
+          </section>
+        </aside>
+      </main>
     </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

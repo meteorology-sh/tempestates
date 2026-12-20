@@ -21,6 +21,27 @@ const EXAMPLES: Record<string, string> = {
   "v0-cloudlab-hover": v0Cloudlab,
 };
 
+const EXAMPLE_LABELS: Record<string, string> = {
+  "v1-wk82": "V1 · standard storm",
+  "v1-wk82-hygroscopic": "V1 · hygroscopic flare",
+  "v1-wk82-lifecycle": "V1 · storm life cycle",
+  "v1-wk82-downdraft": "V1 · downdraft and outflow",
+  "v0-baseline": "V0 · plume transport only",
+  "v0-cloudlab-hover": "V0 · hovering platform",
+};
+
+const EXAMPLE_NOTES: Record<string, string> = {
+  "v1-wk82": "V1 · prescribed storm and sounding · AgI activation from two schemes.",
+  "v1-wk82-hygroscopic":
+    "V1 · prescribed storm and sounding · hygroscopic flare particles as a passive tracer.",
+  "v1-wk82-lifecycle":
+    "V1 · prescribed storm with an assumed life cycle · AgI activation.",
+  "v1-wk82-downdraft":
+    "V1 · prescribed storm with a downdraft and outflow pool · AgI activation.",
+  "v0-baseline": "V0 · plume transport only · no nucleation.",
+  "v0-cloudlab-hover": "V0 · plume transport only · hovering platform.",
+};
+
 // The badge is always visible: every picture carries its fidelity layer and what it leaves out.
 // What the layer claims depends on the agent: a hygroscopic run has no AgI activation.
 function badge(fid: string, agent: string, lifecycle = false, downdraft = false): string {
@@ -126,6 +147,58 @@ function metrics(s: any): string {
   return lines.join("\n");
 }
 
+function renderFate(fate: any, box: HTMLElement) {
+  const rows: [string, string][] = [
+    ["in_updraft", "Still in the updraft"],
+    ["detrained_aloft", "Left the updraft above"],
+    ["missed_below_base", "Below cloud base"],
+    ["missed_aloft", "Above the window"],
+  ];
+  box.innerHTML = rows
+    .map(([key, label]) => {
+      const value = typeof fate?.[key] === "number" ? Math.max(0, Math.min(100, fate[key] * 100)) : 0;
+      const style = key === "in_updraft" ? "progress-accent" : "progress";
+      return `<div class="fate-row">
+        <span class="fate-label">${label}</span>
+        <progress class="fate-progress ${style}" value="${value.toFixed(1)}" max="100" aria-label="${label}"></progress>
+        <span class="fate-value">${value.toFixed(1)}%</span>
+      </div>`;
+    })
+    .join("");
+}
+
+function renderSummary(s: any) {
+  $<HTMLElement>("ingested-big").textContent = pct(s.frac_ingested);
+  $<HTMLElement>("cloud-base-big").textContent = `${Math.round(s.cloud_base_m).toLocaleString("en-US")} m`;
+  const q = s.v1?.time_to_window_s?.p50;
+  if (q) {
+    $<HTMLElement>("window-time-big").textContent = min(q);
+    $<HTMLElement>("window-time-desc").textContent = "median time to reach −5 to −15 °C";
+  } else {
+    $<HTMLElement>("window-time-big").textContent = "—";
+    $<HTMLElement>("window-time-desc").textContent = "V1 only";
+  }
+  renderFate(s.fate, $("fate-bars"));
+}
+
+function renderB(s: any) {
+  const bits = [
+    `taken in ${pct(s.frac_ingested)}`,
+    `cloud base ${Math.round(s.cloud_base_m).toLocaleString("en-US")} m`,
+  ];
+  const q = s.v1?.time_to_window_s?.p50;
+  if (q) bits.push(`time to window ${min(q)}`);
+  $("compare-stats").textContent = bits.join(" · ");
+}
+
+function resetReadout() {
+  $<HTMLElement>("ingested-big").textContent = "—";
+  $<HTMLElement>("cloud-base-big").textContent = "—";
+  $<HTMLElement>("window-time-big").textContent = "—";
+  $<HTMLElement>("window-time-desc").textContent = "V1 only";
+  $("fate-bars").innerHTML = "";
+}
+
 type Frame = Extract<FromWorker, { type: "frame" }>;
 
 // One run in the plume view. A is always there; B is the optional comparison run, drawn
@@ -158,9 +231,13 @@ async function main() {
   const compareSel = $<HTMLSelectElement>("compare-b");
   const colourSel = $<HTMLSelectElement>("colour");
   for (const name of Object.keys(EXAMPLES)) {
-    exampleSel.add(new Option(name, name));
-    compareSel.add(new Option(name, name));
+    exampleSel.add(new Option(EXAMPLE_LABELS[name] ?? name, name));
+    compareSel.add(new Option(EXAMPLE_LABELS[name] ?? name, name));
   }
+  const updateExampleNote = () => {
+    $("example-note").textContent = EXAMPLE_NOTES[exampleSel.value] ?? "";
+  };
+  updateExampleNote();
   for (const [key, m] of Object.entries(MODES)) colourSel.add(new Option(m.label, key));
   // URL parameters open a view directly: ?example=v1-wk82&colour=temperature&t=900, with
   // &b=v1-wk82-downdraft for a side-by-side run, or
@@ -224,6 +301,7 @@ async function main() {
         let opt = Array.from(sel.options).find((o) => o.value === "(from map)");
         if (!opt) sel.add((opt = new Option("(from map)", "(from map)")));
         opt.text = `(from map: ${label})`;
+        opt.disabled = true;
         sel.value = "(from map)";
         (slot === "a" ? configBox : configBoxB).value = configJson;
         if (slot === "b") comparing = true;
@@ -236,22 +314,28 @@ async function main() {
 
   function layout() {
     const split = comparing && mode === "plume";
+    const inPlume = mode === "plume";
     $("stage").classList.toggle("split", split);
     $("view-b").hidden = !split;
-    $("label-a").hidden = !split;
-    $("label-b").hidden = !split;
+    $("label-a").hidden = !split || !inPlume;
+    $("label-b").hidden = !split || !inPlume;
     $("label-a").textContent = `A · ${chosen("example")}`;
     $("label-b").textContent = `B · ${chosen("compare-b")}`;
     $("clock-b").hidden = !comparing;
-    $("metrics-b").hidden = !comparing;
-    $("b-details").hidden = !comparing;
-    if (mode === "plume") setBadge(plumeBadge());
+    $("compare-strip").hidden = !comparing;
+    $("b-advanced").hidden = !comparing;
+    if (inPlume) setBadge(plumeBadge());
   }
 
   function setMode(m: "plume" | "map") {
     mode = m;
-    $("tab-plume").classList.toggle("on", m === "plume");
-    $("tab-map").classList.toggle("on", m === "map");
+    $("tab-plume").classList.toggle("tab-active", m === "plume");
+    $("tab-map").classList.toggle("tab-active", m === "map");
+    $("tab-plume").setAttribute("aria-selected", String(m === "plume"));
+    $("tab-map").setAttribute("aria-selected", String(m === "map"));
+    $("transport").hidden = m === "map";
+    $("plume-panel").classList.toggle("hidden", m !== "plume");
+    $("map-panel").classList.toggle("hidden", m !== "map");
     $("plume-panel").hidden = m !== "plume";
     $("map-panel").hidden = m !== "map";
     $("view").hidden = m !== "plume";
@@ -317,12 +401,15 @@ async function main() {
       scrubLabel(f.time);
     }
     if (f.summary) {
+      const s = JSON.parse(f.summary);
       if (r.slot === "a") {
-        if (!bench && !benchShown) $("metrics").textContent = (comparing ? "A\n" : "") + metrics(JSON.parse(f.summary));
+        if (!bench && !benchShown) $("metrics").textContent = (comparing ? "A\n" : "") + metrics(s);
         $("summary").textContent = f.summary;
+        renderSummary(s);
       } else {
-        $("metrics-b").textContent = "B\n" + metrics(JSON.parse(f.summary));
+        $("metrics-b").textContent = "B\n" + metrics(s);
         $("summary-b").textContent = f.summary;
+        renderB(s);
       }
     }
     if (r.slot !== "a") return;
@@ -410,6 +497,7 @@ async function main() {
     send({ type: "unload", slot: "b" });
     $("metrics-b").textContent = "";
     $("summary-b").textContent = "";
+    $("compare-stats").textContent = "";
     $("clock").textContent = $("clock").textContent!.replace(/^A: /, "");
     legend();
     layout();
@@ -418,6 +506,8 @@ async function main() {
   /** (Re)start A, and B when comparing, both from t = 0 so their clocks agree. */
   async function start(): Promise<boolean> {
     $("error").textContent = "";
+    resetReadout();
+    $("compare-stats").textContent = "";
     if (!(await load(A, configBox.value))) return false;
     if (comparing && !(await load(B, configBoxB.value))) B.cur = null;
     // V1-only colourings need every run shown to be V1.
@@ -472,6 +562,7 @@ async function main() {
 
   exampleSel.addEventListener("change", () => {
     if (!EXAMPLES[exampleSel.value]) return;
+    updateExampleNote();
     configBox.value = EXAMPLES[exampleSel.value];
     void start();
   });
@@ -584,14 +675,20 @@ async function main() {
       `${stamp()} ${header.engine_version ?? ""}`.trim(),
     ].filter(Boolean);
     const png = compose({ canvas: $<HTMLCanvasElement>("mapview"), badge: text("badge"), ramps, spreadDots: true, lines });
-    const name = (chosen("map-source").replace(/[^A-Za-z0-9.-]+/g, "-") || "map").slice(0, 60);
+    const name = ($<HTMLSelectElement>("map-source").value.replace(/[^A-Za-z0-9.-]+/g, "-") || "map").slice(0, 60);
     void downloadPng(png, `tempestates-${name}-${$<HTMLSelectElement>("map-metric").value}.png`);
   });
 
   const started = await start();
-  const skip = Number(params.get("t"));
-  if (started && skip > 0) {
-    await skipTo(skip);
+  const requested = params.has("t") ? Number(params.get("t")) : -1;
+  if (started && A.cfg) {
+    // Open on a developed plume, not on the first second of the burn. ?t= still jumps
+    // exactly where asked and leaves the view paused.
+    const target = requested >= 0 ? requested : Math.round(A.cfg.duration * 0.6);
+    await skipTo(target);
+    scrub.value = String(target);
+    scrubLabel(target);
+    // Open paused on a developed plume. Play is the one action that starts the run.
     playing = false;
     $("play").textContent = "Play";
   }
