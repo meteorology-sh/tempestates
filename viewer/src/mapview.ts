@@ -461,3 +461,11 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
 export function rampCss(): string {
   return `linear-gradient(to right, ${RAMP.map(([r, g, b], i) => `rgb(${r * 255},${g * 255},${b * 255}) ${(i / (RAMP.length - 1)) * 100}%`).join(",")})`;
 }
+
+/** Where a configuration's sounding came from, by its provenance note (`thermo.source`). */
+export function soundingKind(source: string | undefined): string | null {
+  if (!source) return null;
+  if (source.startsWith("observed:")) return "observed";
+  if (source.startsWith("model: HRRR")) return "HRRR model";
+  return "external";
+}

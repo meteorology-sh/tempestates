@@ -6,7 +6,8 @@ import hygroMapUrl from "../../examples/maps/sweep-v1-wk82-hygroscopic.map.json?
 import lifecycleMapUrl from "../../examples/maps/sweep-v1-wk82-lifecycle.map.json?url";
 import downdraftMapUrl from "../../examples/maps/sweep-v1-wk82-downdraft.map.json?url";
 import mafMapUrl from "../../examples/maps/sweep-v1-maf-20250804.map.json?url";
-import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, rampCss, ResponseMap, severeExceeded } from "./mapview";
+import mafHrrrMapUrl from "../../examples/maps/sweep-v1-maf-20250804-hrrr.map.json?url";
+import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, rampCss, ResponseMap, severeExceeded, soundingKind } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -16,6 +17,7 @@ export const MAP_EXAMPLES: Record<string, string> = {
   "sweep-v1-wk82-lifecycle": lifecycleMapUrl,
   "sweep-v1-wk82-downdraft": downdraftMapUrl,
   "sweep-v1-maf-20250804": mafMapUrl,
+  "sweep-v1-maf-20250804-hrrr": mafHrrrMapUrl,
 };
 
 const MAP_LABELS: Record<string, string> = {
@@ -24,6 +26,7 @@ const MAP_LABELS: Record<string, string> = {
   "sweep-v1-wk82-lifecycle": "V1 · storm life cycle",
   "sweep-v1-wk82-downdraft": "V1 · downdraft and outflow",
   "sweep-v1-maf-20250804": "V1 · observed sounding, Midland 2025-08-04 00 UTC",
+  "sweep-v1-maf-20250804-hrrr": "V1 · HRRR model sounding, Midland 2025-08-04 00 UTC (same grid)",
 };
 
 /** Metrics shown in the readout for every point, when the map has them. */
@@ -52,7 +55,7 @@ const READOUT = [
 ];
 
 export interface MapModeHost {
-  badgeFor: (fidelity: string, agent: string, lifecycle: boolean, downdraft: boolean, observed: boolean) => string;
+  badgeFor: (fidelity: string, agent: string, lifecycle: boolean, downdraft: boolean, sounding: string | null) => string;
   setBadge: (text: string) => void;
   openInPlume: (configJson: string, label: string, slot: "a" | "b") => void;
 }
@@ -310,7 +313,7 @@ export class MapMode {
     this.legend("map-ramp", rows[0][0].range, this.metricSel.value, true);
     if (rows[0].length === 1) this.legend("map-ramp-b", [0, 1], this.metricSel.value, false);
     this.view.draw(rows);
-    this.host.setBadge(`${this.host.badgeFor(a.fidelity, a.spec.base.source.agent, !!a.spec.base.storm.lifecycle, !!a.spec.base.storm.downdraft, !!a.spec.base.thermo?.source)} · response map · spread shown as dots`);
+    this.host.setBadge(`${this.host.badgeFor(a.fidelity, a.spec.base.source.agent, !!a.spec.base.storm.lifecycle, !!a.spec.base.storm.downdraft, soundingKind(a.spec.base.thermo?.source))} · response map · spread shown as dots`);
     this.readout();
   }
 

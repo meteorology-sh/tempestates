@@ -69,6 +69,24 @@ data-prep igra2-config <data.txt> --at 2025-08-04T00 --template examples/v1-wk82
   [--top-m 13800] [--motion mean-0-6km|U,V] [--release texas-cloud-base] [--set path=JSON ...] [-o out.json]
 ```
 
+## Model soundings (HRRR, `data-prep`, WP 10)
+
+A burn rarely has a radiosonde beside it; the attribution epic's B1 tier takes its winds from HRRR (NOAA's 3 km High-Resolution Rapid Refresh). Two steps, both offline:
+
+1. `scripts/hrrr-column.mjs` reads the `.idx` of one HRRR pressure-level file (`wrfprs`) in NOAA's archive on AWS (`noaa-hrrr-bdp-pds`), downloads only the records it needs by byte range (height, temperature, dew point and wind on the 40 pressure levels; surface pressure and height; 2 m temperature and dew point; 10 m wind; HRRR's CAPE, LCL and equilibrium-level heights; 209 records, about 15 s), and decodes them with ECMWF eccodes at the grid point nearest the requested one. It writes a small tab-separated column file with the source URL, cycle, forecast hour, requested and nearest point, and the grid keys. Pressure comes from the GRIB2 fixed-surface value, because the `level` key rounds HRRR's 1013.2 hPa level to 1013.
+2. `data-prep hrrr-config <column.tsv>` takes the same options as `igra2-config` and writes a configuration; `hrrr-show` prints what the column gives.
+
+- **Levels.** Pressure levels below the model surface (HRRR extrapolates them) are left out and counted. The 2 m temperature and dew point are the surface level, as a radiosonde's surface record is; the 10 m wind is put at 10 m.
+- **Winds.** HRRR stores them relative to its Lambert conformal grid. They are turned to east and north by n(λ − λ0), with λ0 the grid's orientation longitude and n its cone constant (sin 38.5° for HRRR's tangent cone), both read from the file. At Midland the turn is 2.9°; the direction is checked against the radiosonde (VALIDATION.md).
+- **Provenance.** `thermo.source` starts with `model: HRRR`, and names the analysis or forecast hour, valid time, cycle, grid point and its distance from the requested point. The badge then says "parcel from an HRRR model sounding".
+- **HRRR's own CAPE, LCL and equilibrium level** are printed beside the engine's but not compared: their parcel definition is not in the sources at hand, and the heights are stored above sea level.
+
+```sh
+node scripts/hrrr-column.mjs --cycle 2025-08-04T00 --fhour 0 --lat 31.9425 --lon -102.1891 -o column.tsv
+data-prep hrrr-show column.tsv
+data-prep hrrr-config column.tsv --template examples/v1-wk82.json [igra2-config options] -o my-run.json
+```
+
 ## Viewer
 
 **Engine in a worker.** The simulation runs in a module Web Worker (`viewer/src/simworker.ts`; messages in `simprotocol.ts`). The main thread draws every animation frame and keeps at most one step request outstanding; each reply carries the particle positions and colour attribute as transferred buffers, and the summary when asked. A generation counter drops replies from a run that has since been replaced. Map mode keeps a single-threaded engine on the main thread for `sweep_run_config`.
@@ -103,7 +121,7 @@ Seeds are capped at 2^53 − 1 (`config::MAX_SEED`), and derived run seeds are s
 
 ## Not yet built (from `docs/PLAN.md`)
 
-- Cell extraction in `data-prep` (needs the attribution epic's tracker, WP 1), model soundings (HRRR) for a burn's place and hour, and V3 replay.
+- Cell extraction in `data-prep` (needs the attribution epic's tracker, WP 1), and V3 replay.
 - Burn-time profile and flare size distributions (no source gives them).
 - SIMD for WASM, and a parallel summary (88 ms at 10⁶ particles, in the worker). Threads are built: 10⁶ particles step in 95 ms on the reference machine's 8 threads, but the display there is limited by software rendering (docs/BUDGET.md).
 - WebGPU. The viewer renders with WebGL2; whether it moves to WebGPU (or to `wgpu` in Rust) is open.

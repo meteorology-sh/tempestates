@@ -35,6 +35,11 @@ const CASES: &[(&str, &str, &str)] = &[
         include_str!("../../../examples/v1-maf-20250804.json"),
         "v1_maf_20250804.json",
     ),
+    (
+        "v1-maf-20250804-hrrr",
+        include_str!("../../../examples/v1-maf-20250804-hrrr.json"),
+        "v1_maf_20250804_hrrr.json",
+    ),
 ];
 
 fn close(a: f64, b: f64) -> bool {

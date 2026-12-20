@@ -111,8 +111,10 @@ fn conversion_keeps_pressure_levels_and_is_hydrostatic() {
 }
 
 /// The engine's surface-parcel cloud base against NCEI's lifting condensation level for the
-/// same sounding, and its CAPE against NCEI's. The engine's CAPE uses temperature rather
-/// than virtual temperature, so it is expected lower; that gap is reported, not tuned.
+/// same sounding, and its CAPE against NCEI's. Both use a surface parcel, Bolton's LCL, and
+/// temperature rather than virtual temperature (IGRA v2.2 product description supplement);
+/// the engine's CAPE is lower for a reason not identified (the supplement does not name its
+/// pseudo-adiabat). The gap is reported, not tuned.
 #[test]
 fn engine_diagnostics_against_ncei() {
     let env = environment(&parse(DATA).unwrap()[0], 16000.0).unwrap();

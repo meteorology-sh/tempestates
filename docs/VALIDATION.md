@@ -161,13 +161,34 @@ On the archived Midland, Texas sounding of 2025-08-04 00 UTC (`crates/data-prep/
 | Hypsometric height fill | `hypsometric_heights_match_the_reported_ones` | Filling every height from the surface up and comparing with the reported ones: worst 1.8 m over 135 levels to 16 km |
 | Engine pressure against reported pressure | `conversion_keeps_pressure_levels_and_is_hydrostatic`; `data-prep igra2-list` | 0.18 hPa at worst on the test sounding; 0.14 hPa median, 0.44 hPa worst over the 89 soundings |
 | Engine cloud base against NCEI's LCL | `engine_diagnostics_against_ncei`; `igra2-list` | 2773 m against 2761 m; over the 89 soundings a median of +3 m (−46 to +27 m) |
-| Engine CAPE against NCEI's CAPE | same | **Lower, as expected, not tuned.** 2194 against 2386 J/kg (0.92). Over the 89 soundings the ratio has a median of 0.91 (0.81 to 1.00 where NCEI's CAPE is at least 1000 J/kg; lower ratios only where CAPE is a few hundred J/kg or less). The engine's CAPE uses temperature, not virtual temperature (thermo.rs); NCEI's parcel definition is in Durre and Yin (2008), not in Oracle |
+| Engine CAPE against NCEI's CAPE | same | **Lower; cause not identified; not tuned.** 2194 against 2386 J/kg (0.92). Over the 89 soundings the ratio has a median of 0.91 (0.81 to 1.00 where NCEI's CAPE is at least 1000 J/kg; lower ratios only where CAPE is a few hundred J/kg or less). NCEI's method (IGRA v2.2 product description supplement; Oracle note `igra2-product-description-supplement`) is close to the engine's: a surface parcel, LCL temperature from Bolton (1980), and layer CAPE g·H·(T_parcel − T_env)/T_env with temperature, not virtual temperature, from the LFC to the equilibrium level. So virtual temperature does not explain the gap. The supplement does not say which pseudo-adiabat it uses, and that choice alone can move CAPE by several percent |
 | The committed example is what the documented command makes | `committed_example_is_reproduced_from_the_sounding` | Byte-identical |
 | Texas release rule | `texas_release_is_at_cloud_base_on_the_leading_edge` | At cloud base, on the motion line, inside 1.524 m/s and within 20 m of its edge; platform moving with the storm |
 
 ### What `v1-maf-20250804` says, and how far to trust it
 
 The sounding is observed; the storm is not. The updraft (20 m/s peak, 3 km radius), the motion (the 0–6 km mean wind, 6.8 m/s toward the south-east), the top (NCEI's level of neutral buoyancy, 13.8 km), and the 60 s burn are inputs (PARAMETERS.md). With the release placed by the Texas rule, at cloud base 4.3 km from the axis on the leading edge, every particle starts inside the updraft, so 100 % is ingested by construction. None reaches the −5 to −15 °C window in cloud: the storm-relative wind above cloud base blows toward the south-south-east, along the motion, and carries the plume out of the updraft's edge; its highest particle is at 4.9 km, below the window's 5.8 km on the axis, and outside the updraft the model counts no cloud. The response map for the same sounding shows how much that depends on the release point: at cloud base, points within 2 km east or west of the axis, from the axis northward, put 93 % to 100 % into the window (ensemble means); points 4 km or more south of the axis put none. Nothing here is a statement about the storm that occurred that evening; it shows what the prescribed updraft does in that day's observed wind and temperature.
+
+## Model soundings (HRRR, `data-prep`, WP 10)
+
+At the HRRR grid point nearest the Midland radiosonde (1.1 km away), for the same hour (`crates/data-prep/tests/hrrr.rs`). HRRR assimilates radiosondes, so the analysis is not independent of this one; the 6 h forecast from 18 UTC is.
+
+| Check | Test | Result |
+|---|---|---|
+| Reading the column, exact pressure levels, valid time across days, months and leap years | `reads_the_column_header_and_records`, `valid_time_rolls_over_days_months_and_leap_years` | 209 records; 40 pressure levels from 1013.2 hPa |
+| Grid-to-earth wind rotation | `rotation_to_east_and_north` | Identity on the orientation meridian; a wind from due south west of it comes back as pure v; speed unchanged; cone constants 0.6225 (tangent at 38.5°) and 0.71557 (secant, 30° and 60°) |
+| Rotation direction against the radiosonde | `the_rotation_sign_fits_the_radiosonde_better_than_its_reverse` | Wind rms 1.92 m/s as rotated against 2.20 m/s turned the other way (500 m to 12 km) |
+| Levels below the model surface; hydrostatic consistency | `conversion_drops_levels_below_the_model_surface_and_is_hydrostatic` | 5 levels below the 913.7 hPa surface left out; engine pressure within 0.19 hPa of HRRR's levels |
+| Against the radiosonde, 500 m to 12 km above ground (86 radiosonde levels) | `hrrr_against_the_midland_radiosonde` | Analysis: temperature rms 0.38 K, vector wind rms 1.92 m/s. 6 h forecast: 0.52 K, 3.13 m/s |
+| Surface parcel | same | **Where they part.** Surface dew point 14.9 °C (radiosonde) against 11.4 °C (HRRR's 2 m); temperature within 0.2 K. The engine's cloud base is 3171 m on HRRR against 2773 m, and CAPE 584 against 2194 J/kg. Reported, not adjusted |
+
+### What `v1-maf-20250804-hrrr` says
+
+The same storm (motion, top, updraft) and flare as `v1-maf-20250804`, on the HRRR analysis instead of the radiosonde; the Texas rule then puts the release at HRRR's cloud base, 400 m higher. The answer is the same: 100 % ingested, none reaches the window.
+
+The response map on the same grid (`sweep-v1-maf-20250804-hrrr`; open it beside the observed map as B) changes the share reaching the window by a median of 5 percentage points (90th percentile 23, largest 44). The HRRR map reaches the window more from release points east of the axis and less from points west of it, which follows the wind difference. At only 4 of the 405 points does the difference exceed the two maps' combined ensemble spread, and at none does it exceed twice that spread. So in this case the radiosonde-versus-HRRR wind difference sits inside the map's ±20 % wind perturbation.
+
+The fourfold CAPE gap does not reach the plume here. In V1 the updraft is prescribed and does not depend on CAPE; the sounding only sets cloud base, the window's heights and the wind. In a real storm, or in V2, the difference between these two soundings would matter much more than the map shows.
 
 ## V0/V1: storm-structure checks
 

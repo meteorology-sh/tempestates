@@ -59,7 +59,7 @@ For one storm and sounding: release points on a storm-relative (x, y, z) grid, a
 | `sim-cli` | Native batch runner for runs, ensembles, and response maps; multi-core |
 | `sim-wasm` | `wasm-bindgen` bindings over `sim-core`; a single-threaded and a threaded build |
 | `viewer` | TypeScript front end; WebGL2 renderer; the simulation runs in a Web Worker |
-| `data-prep` | Offline extraction into small static files; the browser never reads an archive. Built: IGRA v2 radiosonde soundings into a configuration. Not built: a tracked cell, and model soundings |
+| `data-prep` | Offline extraction into small static files; the browser never reads an archive. Built: IGRA v2 radiosonde soundings and HRRR model columns into a configuration. Not built: a tracked cell |
 
 - **Determinism.** The same configuration and seed give the same run natively, in WebAssembly, and on any number of threads. Golden files enforce it.
 - **Threads.** Built. WebAssembly threads need `SharedArrayBuffer`, which needs cross-origin isolation (COOP/COEP headers). The viewer uses the thread pool only when the page is isolated and falls back to one thread otherwise. This constrains hosting (§12).
@@ -98,7 +98,7 @@ All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring 
 
 ## 8. Work packages and status
 
-Status as of 2026-12-20 (PRs #1–#19).
+Status as of 2026-12-20 (PRs #1–#20).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -112,7 +112,7 @@ Status as of 2026-12-20 (PRs #1–#19).
 | 7 | Response-map viewer: plan, slice, spread, side by side | 3, 4, 6 | A user can read ingestion and window time for any point and see the badge | Done |
 | 8 | Comparison with a B2 run and a decision on V2 | 6, attribution-epic WP 9 | Comparison table; V2 go/no-go with reasons | Blocked on B2 output |
 | 9 | V2 coarse dynamic core, if approved | 8 | Direction of the `curic2006dispersion` effect reproduced, or recorded as not | Not started |
-| 10 | V3: sounding and cell extraction; replay of a recorded burn beside radar | 6, attribution-epic WP 1 and 2 | One Texas burn replayed from archived data | Started: observed IGRA v2 soundings into configurations, checked hydrostatically and against NCEI's derived parameters; a Midland example and map. Cell extraction and replay wait on the attribution epic's tracker and ledger |
+| 10 | V3: sounding and cell extraction; replay of a recorded burn beside radar | 6, attribution-epic WP 1 and 2 | One Texas burn replayed from archived data | Started: observed IGRA v2 soundings and HRRR model columns into configurations, checked hydrostatically, against NCEI's derived parameters, and against each other; Midland examples and maps on both. Cell extraction and replay wait on the attribution epic's tracker and ledger |
 | 11 | Interface to the attribution epic: dose field and template-family export | 6, attribution-epic WP 8 | B1 consumes the file; format documented | Not started |
 
 ## 9. Standing rules
@@ -162,6 +162,8 @@ Status as of 2026-12-20 (PRs #1–#19).
 - `papaevangelou2026hail`: severe-cell screen inputs; neither CAPE nor shear alone separates the hail response, so there is no default threshold.
 - `curic2006dispersion`: the shear-dependent flank loss; a V2 check. Its Oracle full text has column-scramble artifacts.
 - `chen2010highplains`: model downdraft maxima, for scale only.
+- `bolton1980epth`: saturation vapour pressure (eq. 10) and LCL temperature (eq. 15), as the engine uses them.
+- IGRA v2.2 product description supplement (Oracle note `igra2-product-description-supplement`, no full text): NCEI's surface-parcel LCL (Bolton), LFC, equilibrium level and layer CAPE with temperature, not virtual temperature. It shows the engine's CAPE gap against NCEI is not a virtual-temperature effect.
 
 ### 11.3 Further reading added for later layers
 
@@ -204,3 +206,4 @@ Status as of 2026-12-20 (PRs #1–#19).
 | #17 | Draggable release marker and release inputs; the readout shows the full sink partition |
 | #18 | The two Texas flares from `laroche2017texas`; `G` and `H` mapped to them pending the ledger |
 | #19 | `data-prep`: observed IGRA v2 soundings into configurations; the Midland 2025-08-04 example and map; the Texas cloud-base release rule; map copy that does not read as release advice |
+| #20 | HRRR model columns (`scripts/hrrr-column.mjs`, `data-prep hrrr-config`), checked against the Midland radiosonde; the same case on HRRR, with a map on the observed grid; the badge names the sounding's source |

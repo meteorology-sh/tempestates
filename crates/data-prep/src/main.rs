@@ -1,13 +1,14 @@
-//! `data-prep`: observed data into the engine's inputs (offline).
+//! `data-prep`: observed and model data into the engine's inputs (offline).
 //!
 //! IGRA v2 files come from
 //! <https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/access/>
 //! (`data-por/` or `data-y2d/` for soundings, `derived-por/` for NCEI's own diagnostics);
-//! unzip them first.
+//! unzip them first. HRRR columns come from `scripts/hrrr-column.mjs`.
 
 use std::process::ExitCode;
 
-use data_prep::environment::environment;
+use data_prep::environment::{environment, Environment};
+use data_prep::hrrr;
 use data_prep::igra2::{parse, parse_derived, Derived, Sounding};
 use data_prep::{build_config, engine_diagnostics, hydrostatic_check, BuildOptions, Release};
 
@@ -20,7 +21,11 @@ const USAGE: &str = "usage:
   data-prep igra2-config <data.txt> --at YYYY-MM-DDTHH --template <config.json>
       [--max-z-m 16000] [--top-m M] [--motion mean-0-6km|U,V] [--release texas-cloud-base]
       [--set path.to.key=JSON ...] [-o out.json]
-      a configuration: the template with the observed sounding and wind";
+      a configuration: the template with the observed sounding and wind
+  data-prep hrrr-config <column.tsv> --template <config.json> [same options as igra2-config, no --at]
+      the same from an HRRR model column (scripts/hrrr-column.mjs)
+  data-prep hrrr-show <column.tsv> [--max-z-m 16000]
+      what the column gives: levels, the engine's cloud base and CAPE, and HRRR's own";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -28,6 +33,8 @@ fn main() -> ExitCode {
         Some("igra2-list") if args.len() >= 2 => list(&args[1..]),
         Some("igra2-extract") if args.len() >= 2 => extract(&args[1..]),
         Some("igra2-config") if args.len() >= 2 => config(&args[1..]),
+        Some("hrrr-config") if args.len() >= 2 => hrrr_config(&args[1..]),
+        Some("hrrr-show") if args.len() >= 2 => hrrr_show(&args[1..]),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -135,30 +142,9 @@ fn extract(args: &[String]) -> Res {
 
 fn config(args: &[String]) -> Res {
     let at = flag(args, "--at").ok_or("--at YYYY-MM-DDTHH is required")?;
-    let template =
-        std::fs::read_to_string(flag(args, "--template").ok_or("--template is required")?)?;
     let max_z: f64 = flag(args, "--max-z-m").unwrap_or("16000").parse()?;
     let s = one(&args[0], at)?;
     let env = environment(&s, max_z)?;
-    let motion = match flag(args, "--motion") {
-        None => None,
-        Some("mean-0-6km") => {
-            let (u, v) = env.mean_wind(0.0, 6000.0);
-            Some([(u * 100.0).round() / 100.0, (v * 100.0).round() / 100.0])
-        }
-        Some(uv) => {
-            let p: Vec<f64> = uv.split(',').map(str::parse).collect::<Result<_, _>>()?;
-            if p.len() != 2 {
-                return Err("--motion is mean-0-6km or U,V".into());
-            }
-            Some([p[0], p[1]])
-        }
-    };
-    let release = match flag(args, "--release") {
-        None => Release::Template,
-        Some("texas-cloud-base") => Release::TexasCloudBase,
-        Some(other) => return Err(format!("unknown --release {other}").into()),
-    };
     let h = &s.header;
     let reltime = h.reltime.map_or("release time missing".to_string(), |t| {
         format!("released {t:04} UTC")
@@ -180,6 +166,72 @@ fn config(args: &[String]) -> Res {
         s.levels.len(),
         env.heights_filled
     );
+    write_config(args, &env, source, &h.key())
+}
+
+fn hrrr_column(path: &str) -> Result<hrrr::Column, Box<dyn std::error::Error>> {
+    Ok(hrrr::parse(&std::fs::read_to_string(path)?)?)
+}
+
+fn hrrr_config(args: &[String]) -> Res {
+    let max_z: f64 = flag(args, "--max-z-m").unwrap_or("16000").parse()?;
+    let c = hrrr_column(&args[0])?;
+    let env = hrrr::environment(&c, max_z)?;
+    let source = hrrr::source_note(&c, &env, max_z);
+    write_config(args, &env, source, &format!("HRRR valid {}", c.valid()))
+}
+
+fn hrrr_show(args: &[String]) -> Res {
+    let max_z: f64 = flag(args, "--max-z-m").unwrap_or("16000").parse()?;
+    let c = hrrr_column(&args[0])?;
+    let env = hrrr::environment(&c, max_z)?;
+    let (cb, cape) = engine_diagnostics(&env);
+    let d = c.diagnostics();
+    let f = |x: Option<f64>| x.map_or("-".to_string(), |v| format!("{v:.0}"));
+    let agl = |x: Option<f64>| f(x.map(|z| z - env.surface_gph_m));
+    println!("{}", hrrr::source_note(&c, &env, max_z));
+    println!(
+        "engine: cloud base {cb:.0} m, CAPE {cape:.0} J/kg, 0-6 km shear {:.1} m/s, 0-6 km mean wind {:.2}, {:.2} m/s; hydrostatic check {:.2} hPa",
+        env.bulk_shear(0.0, 6000.0),
+        env.mean_wind(0.0, 6000.0).0,
+        env.mean_wind(0.0, 6000.0).1,
+        hydrostatic_check(&env)
+    );
+    println!(
+        "HRRR: CAPE {} J/kg; LCL {} m and EL {} m above the model surface (stored as heights above sea level)",
+        f(d.cape_j_kg),
+        agl(d.lcl_gph_m),
+        agl(d.el_gph_m)
+    );
+    println!("z_m      t_c     td_c    p_hPa");
+    for (l, p) in env.sounding.iter().zip(&env.sounding_p_hpa) {
+        println!("{:7.1}  {:6.2}  {:6.2}  {:7.2}", l.z, l.t_c, l.td_c, p);
+    }
+    Ok(())
+}
+
+fn write_config(args: &[String], env: &Environment, source: String, label: &str) -> Res {
+    let template =
+        std::fs::read_to_string(flag(args, "--template").ok_or("--template is required")?)?;
+    let motion = match flag(args, "--motion") {
+        None => None,
+        Some("mean-0-6km") => {
+            let (u, v) = env.mean_wind(0.0, 6000.0);
+            Some([(u * 100.0).round() / 100.0, (v * 100.0).round() / 100.0])
+        }
+        Some(uv) => {
+            let p: Vec<f64> = uv.split(',').map(str::parse).collect::<Result<_, _>>()?;
+            if p.len() != 2 {
+                return Err("--motion is mean-0-6km or U,V".into());
+            }
+            Some([p[0], p[1]])
+        }
+    };
+    let release = match flag(args, "--release") {
+        None => Release::Template,
+        Some("texas-cloud-base") => Release::TexasCloudBase,
+        Some(other) => return Err(format!("unknown --release {other}").into()),
+    };
     let mut set = Vec::new();
     for (i, a) in args.iter().enumerate() {
         if a == "--set" {
@@ -195,20 +247,20 @@ fn config(args: &[String]) -> Res {
         release,
         source,
     };
-    let text = build_config(&template, &env, &opts)?;
-    let (cb, cape) = engine_diagnostics(&env);
+    let text = build_config(&template, env, &opts)?;
+    let (cb, cape) = engine_diagnostics(env);
     eprintln!(
-        "{}: {} sounding and {} wind levels; cloud base {cb:.0} m, CAPE {cape:.0} J/kg, 0-6 km shear {:.1} m/s; \
-         hydrostatic check {:.2} hPa; left out: {} without humidity, {} without wind, {} not rising, {} height-only",
-        h.key(),
+        "{label}: {} sounding and {} wind levels; cloud base {cb:.0} m, CAPE {cape:.0} J/kg, 0-6 km shear {:.1} m/s; \
+         hydrostatic check {:.2} hPa; left out: {} without humidity, {} without wind, {} not rising, {} height-only, {} below the surface",
         env.sounding.len(),
         env.wind.len(),
         env.bulk_shear(0.0, 6000.0),
-        hydrostatic_check(&env),
+        hydrostatic_check(env),
         env.no_humidity,
         env.no_wind,
         env.not_rising,
-        env.height_only
+        env.height_only,
+        env.below_surface
     );
     match flag(args, "-o") {
         Some(p) => std::fs::write(p, text)?,
