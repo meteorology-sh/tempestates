@@ -255,11 +255,12 @@
           <section id="map-panel" class="hidden space-y-3">
             <div class="panel p-4">
               <p class="t-subheading text-secondary">Response map</p>
-              <h2 class="t-heading mt-2">Where to release next</h2>
+              <h2 class="t-heading mt-2">How delivery depends on the release point</h2>
               <p class="t-body-sm mt-2 text-ink-muted">
-                Each dot is a candidate release point. The colour is the metric you chose. Dot size
-                shows how much the storm realisations disagree. Hatched cells have no value for every
-                member.
+                Each cell is one release point on the grid, relative to the storm. The colour is the
+                metric you chose, averaged over the storm realisations; dot size shows how much they
+                disagree. Hatched cells have no value for any member. This is a model of a prescribed
+                storm, not a choice of where to release.
               </p>
               <div id="map-severe" class="alert alert-warning mt-3" hidden>
                 <span>Severe screen exceeded. These release positions are not candidates.</span>

@@ -168,6 +168,31 @@ What these numbers are and are not:
 - **Not a particle number concentration.** This is ice nuclei, not total aerosol, so the `miller2024uav` and `hennenberger2023cloudlab` plume peaks (10⁴ cm⁻³ in POPS at 350 m downwind) cannot be compared with it. Neither source gives a number emission rate.
 - **Scale for reading it.** The Texas conceptual model aims for about 100 ice nuclei per litre (the "dynamic mode"), and the dual-seeding sample averaged about 55 per litre (`ruizcolumbie2012dual`). That is context, not a check.
 
+## Observed sounding (`v1-maf-20250804`, `sweep-v1-maf-20250804`)
+
+Made by `data-prep` (ARCHITECTURE.md) from the IGRA v2 file for Midland, Texas (USM00072265), with:
+
+```sh
+data-prep igra2-config USM00072265-data.txt --at 2025-08-04T00 --template examples/v1-wk82.json \
+  --top-m 13800 --motion mean-0-6km --release texas-cloud-base \
+  --set seed=20250804 --set source.flare='"twma-agi-27"' --set source.mass_g=27 --set source.burn_duration=60 \
+  -o examples/v1-maf-20250804.json
+```
+
+The one sounding used is in `crates/data-prep/tests/data/`, and a test rebuilds the example from it byte for byte.
+
+| Input | Value | Source |
+|---|---|---|
+| Sounding and wind | 135 levels from the surface (874 m, 913.8 hPa) to 16 km above ground | Observed: IGRA v2, balloon released 23:04 UTC on 3 August 2025 (18:04 local daylight time) |
+| Which sounding | 2025-08-04 00 UTC | Rule fixed before looking at any run: the median CAPE in NCEI's derived parameters among the 89 Midland 00 UTC soundings of June to August 2025 (all had CAPE above zero) |
+| `storm.top` | 13 800 m | NCEI's level of neutral buoyancy for that sounding (13 801 m above the surface) |
+| `storm.motion` | 5.31, −4.24 m/s | Input, by a stated rule: the mean wind from the surface to 6 km of the same sounding. A tracked cell would give it (attribution epic WP 1) |
+| `w_max`, `updraft_radius`, `ingest_w_threshold` | 20 m/s, 3 km, 1 m/s | Template values from `v1-wk82`: unsourced placeholders |
+| Flare and mass | `twma-agi-27`, one flare (27 g) | `laroche2017texas` |
+| `burn_duration` | 60 s | Input, unsourced: no source gives the 27 g flare's burn time |
+| Release | 3352 m east, 2677 m south of the axis, 2770 m above ground, moving with the storm | The Texas rule (`laroche2017texas`; ARCHITECTURE.md): cloud base, the leading edge's 300 ft/min point |
+| Map grid | 9 × 9 points, 2 km apart, at 1970–2770 m (cloud base and 800 m below); 6 members; 1000 particles | Downscaled to run in 3 min on the reference laptop |
+
 ## Known gaps
 
 - **No AgI particle number yield.** Oracle has no sourced number of particles per gram, or per second, of a glaciogenic flare mixture (the hygroscopic flare has one). Ice-nucleus numbers come from the ICE chamber yield above, a transfer from another formulation. Total particle number concentrations, and the `miller2024uav` plume-peak check, still wait on a number yield or a size distribution plus composition. `omanovic2024wbf` sidesteps this with a volumetric emission rate of 10⁶ particles m⁻³ s⁻¹ in three 130 m grid boxes for 6 min, tuned to observed ice concentrations (full text); that is a model calibration, not a flare yield. `ruizcolumbie2012dual` gives the Texas dosage target (about 100 ice nuclei per litre) once concentrations exist.

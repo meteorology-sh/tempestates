@@ -15,6 +15,7 @@ const cases = [
   ["examples/v1-wk82-hygroscopic.json", "crates/sim-core/tests/golden/v1_wk82_hygroscopic.json"],
   ["examples/v1-wk82-lifecycle.json", "crates/sim-core/tests/golden/v1_wk82_lifecycle.json"],
   ["examples/v1-wk82-downdraft.json", "crates/sim-core/tests/golden/v1_wk82_downdraft.json"],
+  ["examples/v1-maf-20250804.json", "crates/sim-core/tests/golden/v1_maf_20250804.json"],
 ];
 
 const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(b), 1);
@@ -42,15 +43,22 @@ for (const [configPath, goldenPath] of cases) {
     checks.push(
       ["v1.lcl_m", close(g.lcl_m, w.lcl_m)],
       ["v1.frac_reached_window", close(g.frac_reached_window, w.frac_reached_window)],
-      ["v1.time_to_window_s.p50", close(g.time_to_window_s.p50, w.time_to_window_s.p50)],
+      // No particle reached the window: no quantiles, in both.
+      w.time_to_window_s
+        ? ["v1.time_to_window_s.p50", close(g.time_to_window_s?.p50, w.time_to_window_s.p50)]
+        : ["v1.time_to_window_s absent", g.time_to_window_s == null],
     );
     if (w.agi) {
       checks.push(
         ["v1.agi.activated_total.o24", close(g.agi.activated_total.o24, w.agi.activated_total.o24)],
         ["v1.agi.activated_total.m25", close(g.agi.activated_total.m25, w.agi.activated_total.m25)],
-        ["v1.agi.ice_nuclei.total", close(g.agi.ice_nuclei.total, w.agi.ice_nuclei.total)],
-        ["v1.agi.ice_nuclei.peak_per_litre", close(g.agi.ice_nuclei.peak_per_litre, w.agi.ice_nuclei.peak_per_litre)],
       );
+      if (w.agi.ice_nuclei)
+        checks.push(
+          ["v1.agi.ice_nuclei.total", close(g.agi.ice_nuclei?.total, w.agi.ice_nuclei.total)],
+          ["v1.agi.ice_nuclei.peak_per_litre", close(g.agi.ice_nuclei?.peak_per_litre, w.agi.ice_nuclei.peak_per_litre)],
+        );
+      else checks.push(["v1.agi.ice_nuclei absent", g.agi.ice_nuclei == null]);
     } else checks.push(["v1.agi absent", g.agi === undefined]);
   }
   checks.push(["aerosol presence", (got.aerosol === undefined) === (golden.aerosol === undefined)]);
@@ -104,6 +112,7 @@ for (const mapPath of [
   "examples/maps/sweep-v1-wk82-hygroscopic.map.json",
   "examples/maps/sweep-v1-wk82-lifecycle.map.json",
   "examples/maps/sweep-v1-wk82-downdraft.map.json",
+  "examples/maps/sweep-v1-maf-20250804.map.json",
 ]) {
   const map = JSON.parse(readFileSync(path.join(root, mapPath), "utf8"));
   const spec = JSON.stringify(map.spec);

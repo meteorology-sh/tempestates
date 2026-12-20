@@ -1,0 +1,94 @@
+{
+  "fidelity": "V1",
+  "seed": 20250804,
+  "time_s": 1800.0,
+  "particles": 20000,
+  "emitted": 20000,
+  "mass_g": 27.0,
+  "mean_position": [
+    8617.02773090885,
+    -21073.923039045072,
+    3645.510635623636
+  ],
+  "mean_storm_relative": [
+    -940.9722690911494,
+    -13441.923039045072,
+    3645.510635623636
+  ],
+  "cloud_base_m": 2773.067293314306,
+  "frac_above_cloud_base": 0.9996,
+  "frac_ingested": 1.0,
+  "max_height_m": 4898.429636229393,
+  "bulk_shear_0_6km_m_s": 19.93464994242034,
+  "fate": {
+    "in_updraft": 0.0,
+    "detrained_aloft": 0.9996,
+    "detrained_below_base": 0.0004,
+    "missed_below_base": 0.0,
+    "missed_aloft": 0.0
+  },
+  "v1": {
+    "lcl_m": 2773.067293314306,
+    "cape_j_kg": 2194.343576139502,
+    "window_c": [
+      -15.0,
+      -5.0
+    ],
+    "window_env_m": [
+      4705.999999999999,
+      6434.551569506728
+    ],
+    "window_core_m": [
+      5812.823298184062,
+      7480.638914050992
+    ],
+    "frac_reached_window": 0.0,
+    "time_to_window_s": null,
+    "time_in_window_s": null,
+    "agi": {
+      "activated_in_window": {
+        "o24": 0.0,
+        "m25": 0.0
+      },
+      "activated_total": {
+        "o24": 2.8343583556622033e-7,
+        "m25": 0.0
+      },
+      "frac_in_window_extrapolated": 0.0,
+      "frac_total_extrapolated": 1.0,
+      "measured_range_c": [
+        -8.3,
+        -5.1
+      ],
+      "ice_nuclei": {
+        "yield_source": "ICE glaciogenic pyrotechnic, CSU isothermal cloud chamber at LWC 1.5 g/m3 (DeMott 1999, via gilbert2016alberta Table 2); another formulation than twma-agi-27, applied here as a transfer",
+        "formulation_transfer": true,
+        "yield_range_c": [
+          -10.5,
+          -4.0
+        ],
+        "total": 0.0,
+        "per_gram_emitted": 0.0,
+        "frac_held_at_cold_limit": 0.0,
+        "frac_mass_warmer_than_measured": 0.00060000000000017,
+        "cell_m": 500.0,
+        "peak_per_litre": 0.0,
+        "particles_in_peak_cell": 0,
+        "peak_cell_center_m": null,
+        "mean_per_litre": 0.0
+      }
+    }
+  },
+  "sinks": {
+    "in_updraft": 0.0,
+    "downdraft": null,
+    "outflow": null,
+    "anvil": 0.0,
+    "detrained_mid_level": 0.9996,
+    "detrained_below_base": 0.0004,
+    "flank": 0.0,
+    "not_ingested_below_base": 0.0,
+    "anvil_base_m": 6900.0,
+    "ever_in_downdraft": null
+  }
+}
