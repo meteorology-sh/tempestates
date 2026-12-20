@@ -19,6 +19,16 @@ Status of the checks in the proposal's validation table (§6). None of them uses
 
 The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.635, 0.642, 0.646, 0.646, 0.646 and reached-window fraction 0.373, 0.382, 0.386, 0.389, 0.388. Across three seeds the reached-window fraction spreads by 0.008 at 5000 particles, 0.003 at 20 000, and 0.001 at 80 000.
 
+## Flare types and aerosol number (WP 5)
+
+| Check | Test | Result |
+|---|---|---|
+| Catalogue reproduces the cited per-flare numbers (exit criterion) | `flares::catalogue_reproduces_the_cited_numbers` | Each value is asserted against the quoted source text |
+| Releases are checked against the flare | `flares::releases_are_checked_against_the_flare` | Wrong agent, a fractional number of flares, and burns outside one-to-all-in-sequence are refused; unknown ids list the catalogue |
+| Point release by hand | `flares::aerosol_from_a_point_release_matches_by_hand` | Total = mass × particles per gram; all in one cell; the >1 µm share is 0.5 % |
+| Transfer flag follows the flare type | `flares::ice_yield_transfer_is_flagged_by_flare_type` | `zeus-mk2` and no flare: transfer; `ice-bip-150`: none |
+| Native and WASM agree for the hygroscopic example | `golden.rs`, `scripts/check-wasm-golden.mjs` | `aerosol.total`, `peak_per_cm3`, `mean_per_cm3` match the golden file |
+
 ## Ice nuclei (V1, AgI)
 
 | Check | Test | Result |

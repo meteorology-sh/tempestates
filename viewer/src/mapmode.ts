@@ -21,12 +21,14 @@ const READOUT = [
   "agi.frac_total_extrapolated",
   "agi.ice_nuclei.peak_per_litre",
   "agi.ice_nuclei.mean_per_litre",
+  "aerosol.peak_per_cm3",
+  "aerosol.mean_per_cm3",
   "fate.missed_below_base",
   "fate.missed_aloft",
 ];
 
 export interface MapModeHost {
-  badgeFor: (fidelity: string) => string;
+  badgeFor: (fidelity: string, agent: string) => string;
   setBadge: (text: string) => void;
   openInPlume: (configJson: string, label: string) => void;
 }
@@ -255,7 +257,7 @@ export class MapMode {
     this.legend("map-ramp", rows[0][0].range, this.metricSel.value, true);
     if (rows[0].length === 1) this.legend("map-ramp-b", [0, 1], this.metricSel.value, false);
     this.view.draw(rows);
-    this.host.setBadge(`${this.host.badgeFor(a.fidelity)} · response map · spread shown as dots`);
+    this.host.setBadge(`${this.host.badgeFor(a.fidelity, a.spec.base.source.agent)} · response map · spread shown as dots`);
     this.readout();
   }
 

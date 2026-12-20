@@ -14,7 +14,8 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `particles` | 20000 | Sampling error of a fraction is about 0.003; interactive budget not yet measured |
 | `source.burn_duration` | 330 s | Inside the 5–6 min burn of one Zeus MK2 flare (`miller2024uav`); `omanovic2024wbf` models one flare as 6 min (full text) |
 | `source.mass_g` | 200 g | Mass of material in one Zeus MK2 flare, about 10 % of it ice-active (`miller2024uav`; `hennenberger2023cloudlab`: "a single flare burns 200 g of material ... over 5–6 min"). The activated fractions do not use it. The ice-nucleus count does, as grams of pyrotechnic, the basis of the ICE yield |
-| `source.agent` | `agi` | Activation is computed only for `agi`; `hygroscopic` gets delivery and window timing only |
+| `source.agent` | `agi` | Activation is computed only for `agi`; `hygroscopic` gets delivery, window timing, and (with a flare type) particle number concentrations |
+| `source.flare` | `zeus-mk2` (V1 examples) | Catalogue id; see Flare types. Absent in `v0-baseline` |
 | `source.position` | (−4000, −1000, 1200) m in V0; (−4000, −1000, 700) m in V1 | Unsourced input. Both are about 300 m below cloud base |
 | `source.platform_velocity` | hover | Unsourced input |
 | `storm.motion` | (8, 3) m/s | Unsourced input |
@@ -63,6 +64,25 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 
 Particle size also matters: flare particles need about 90 nm to reach full activity (40 nm for pure AgI), and the commercial flare operated at 70 m/s or more has a 52 nm mode (`chen2024agi`, full text). O24 is fitted to 400 nm particles, which `omanovic2024wbf` justifies because curves above 40 nm are similar. Neither scheme models a size distribution yet.
 
+## Flare types (`sim_core::flares`, WP 5)
+
+A config names its flare with `source.flare`. Validation then requires the agent to match. `mass_g` must be 1 to 10 whole flares. `burn_duration` must lie between one flare's burn (all burning together) and the flares' burns end to end (in sequence). `flares::catalogue_reproduces_the_cited_numbers` asserts each value against its source.
+
+| Id | Agent | Mass per flare | Burn | Other numbers | Source (full text in Oracle) |
+|---|---|---|---|---|---|
+| `zeus-mk2` | AgI | 200 g | 5–6 min | Around 20 g (10 %) ice-active | `miller2024uav`; `hennenberger2023cloudlab` |
+| `ice-bip-150` | AgI | 150 g | Not given | The ICE ice-nucleus yield was measured on this formulation, so no transfer is flagged | `gilbert2016alberta` |
+| `sa-hygroscopic-1kg` | Hygroscopic | 1000 g | 5 min | 6.4 × 10¹⁵ particles per flare (6.4 × 10¹² g⁻¹); 0.5 % of particles larger than 1 µm | `rosenfeld2010hygroscopic`, integrating the measured size distribution of Cooper et al. (1997). The lognormal fit in Cooper et al. gives 8 × 10¹⁴, a factor of 8 fewer |
+
+Not in the catalogue, and why:
+- **The ICE 20 g ejectable flare** (`gilbert2016alberta`): it falls while burning, and the engine has no falling source.
+- **A burn-time profile:** emission is uniform over the burn. No source gives a profile. `chen2024agi` vented the first 20 s of a roughly 90 s test-flare burn before sampling, "after the burning stabilized"; that is a sampling choice, not a profile.
+- **A size distribution for AgI flares:** `chen2024agi` gives a 52 nm mode at 70 m/s and a 90 nm size for full activity, but no number per gram.
+
+### Example `v1-wk82-hygroscopic`
+
+The `v1-wk82` storm, sounding, and release point, with two `sa-hygroscopic-1kg` flares burned together: 2000 g over 300 s, 10 000 particles. At 30 min the peak cell holds 2.64 particles/cm³ (258 particles), the particle-weighted mean is 0.80 /cm³, and the concentration larger than 1 µm peaks at 0.013 /cm³. For scale, `rosenfeld2010hygroscopic` inferred about 6 /cm³ inside a small seeded cloud from SF6 at 100 ppt, against natural CCN "in the hundreds per centimeter cubed". That was a different, weaker cloud, so this is not a check.
+
 ### Ice-nucleus yield (V1, AgI)
 
 | Parameter | Value | Source |
@@ -75,7 +95,7 @@ Particle size also matters: flare particles need about 90 nm to reach full activ
 | `concentration_cell_m` | 500 m | Numerical choice: small against a 3 km updraft radius, large enough to hold many particles. The peak depends on it, so every output reports it with the particle count in the peak cell |
 
 What these numbers are and are not:
-- **A formulation transfer.** The yield was measured for the ICE pyrotechnic. The examples describe a Zeus MK2 (Cloud Seeding Technologies) burn-in-place flare, a different formulation. No per-gram yield for the MK2 is in Oracle.
+- **A formulation transfer** unless `source.flare` is `ice-bip-150`. The yield was measured for the ICE pyrotechnic. The examples use `zeus-mk2`, a different formulation, and the summary says so (`formulation_transfer`). No per-gram yield for the MK2 is in Oracle.
 - **An upper bound on seeded ice number.** Each particle carries mass × yield at its coldest in-cloud temperature. The nuclei then stay with the particle, with no activation time, growth, fallout, or scavenging. The median in-window time in `v1-wk82` is about 106 s, against a T90 of 0.7–4.3 min in the chamber.
 - **Not a particle number concentration.** This is ice nuclei, not total aerosol, so the `miller2024uav` and `hennenberger2023cloudlab` plume peaks (10⁴ cm⁻³ in POPS at 350 m downwind) cannot be compared with it. Neither source gives a number emission rate.
 - **Scale for reading it.** The Texas conceptual model aims for about 100 ice nuclei per litre (the "dynamic mode"), and the dual-seeding sample averaged about 55 per litre (`ruizcolumbie2012dual`). That is context, not a check.
@@ -85,6 +105,6 @@ What these numbers are and are not:
 - **No particle number yield.** Oracle has no sourced number of particles per gram, or per second, of flare mixture. Ice-nucleus numbers come from the ICE chamber yield above, a transfer from another formulation. Total particle number concentrations, and the `miller2024uav` plume-peak check, still wait on a number yield or a size distribution plus composition. `omanovic2024wbf` sidesteps this with a volumetric emission rate of 10⁶ particles m⁻³ s⁻¹ in three 130 m grid boxes for 6 min, tuned to observed ice concentrations (full text); that is a model calibration, not a flare yield. `ruizcolumbie2012dual` gives the Texas dosage target (about 100 ice nuclei per litre) once concentrations exist.
 - **Passive tracer.** The plume does not affect the flow. `zhang2026selflofting` shows seeded plumes self-loft from latent heat of ice growth, so updraft-seeded plumes reach a 600 m stratus top in 6–10 min and downdraft-seeded plumes eventually rise too (full text). After nucleation a real plume is not passive; V0/V1 stop at nucleation and do not represent this.
 - **No ice growth.** `fuchs2025growth` gives in-situ diffusional growth rates of 0.17–0.81 µm/s between −5.1 and −8.3 °C (full text). Growth is downstream of this tool's scope (proposal non-goals).
-- **Hygroscopic CCN increment not computed.** `roberts2026ccn` supplies Houston CCN spectra (five aerosol classes, similar hygroscopicity) and is the Texas CCN source V1 needs; the activation step that would use it is not written. `chen2020parceldns` warns that a bulk parcel misses the droplet-spectrum width that controls drizzle onset.
+- **Hygroscopic CCN increment not computed.** The engine now gives the number concentration of dry flare particles (`sa-hygroscopic-1kg`). The step that compares them with the background CCN spectrum and activates them as droplets is not written. `roberts2026ccn` supplies Houston CCN spectra (five aerosol classes, similar hygroscopicity) and is the Texas CCN source it needs. `chen2020parceldns` warns that a bulk parcel misses the droplet-spectrum width that controls drizzle onset.
 - **105 m ignition limit** of `miller2024uav` is a UAV safety rule from that platform and is not enforced.
 - **Severe and hail-capable cells.** `papaevangelou2026hail` released AgI at 20 cm⁻³ into the cumulus-stage updraft near cloud base and found a median increase of 7.6 % in mean hail diameter, about 31 % in kinetic energy, with larger hail in 80 % of cases (full text). Nothing in the engine screens a storm for CAPE or shear yet; the proposal's rule against presenting such cells as candidates belongs in the response-map stage.

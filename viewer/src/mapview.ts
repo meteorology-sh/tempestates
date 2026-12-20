@@ -54,6 +54,8 @@ export const METRIC_INFO: Record<string, MetricInfo> = {
   "agi.frac_total_extrapolated": FRACTION("activation outside the measured −8.3…−5.1 °C"),
   "agi.ice_nuclei.peak_per_litre": { label: "ice nuclei, peak cell (ICE yield)", unit: "/L", k: 1, digits: 0 },
   "agi.ice_nuclei.mean_per_litre": { label: "ice nuclei, nucleus-weighted mean (ICE yield)", unit: "/L", k: 1, digits: 0 },
+  "aerosol.peak_per_cm3": { label: "flare particles, peak cell", unit: "/cm³", k: 1, digits: 2 },
+  "aerosol.mean_per_cm3": { label: "flare particles, particle-weighted mean", unit: "/cm³", k: 1, digits: 2 },
   "agi.ice_nuclei.per_gram_emitted": { label: "ice nuclei per gram emitted (ICE yield)", unit: "/g", k: 1, digits: 2, sci: true },
   "fate.in_updraft": FRACTION("fate at end: in updraft"),
   "fate.detrained_aloft": FRACTION("fate at end: detrained aloft"),

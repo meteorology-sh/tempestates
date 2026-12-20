@@ -12,6 +12,7 @@ const { Simulation, sweep_run_config } = require(path.join(root, "target/wasm-no
 const cases = [
   ["examples/v0-baseline.json", "crates/sim-core/tests/golden/v0_baseline.json"],
   ["examples/v1-wk82.json", "crates/sim-core/tests/golden/v1_wk82.json"],
+  ["examples/v1-wk82-hygroscopic.json", "crates/sim-core/tests/golden/v1_wk82_hygroscopic.json"],
 ];
 
 const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(b), 1);
@@ -40,10 +41,22 @@ for (const [configPath, goldenPath] of cases) {
       ["v1.lcl_m", close(g.lcl_m, w.lcl_m)],
       ["v1.frac_reached_window", close(g.frac_reached_window, w.frac_reached_window)],
       ["v1.time_to_window_s.p50", close(g.time_to_window_s.p50, w.time_to_window_s.p50)],
-      ["v1.agi.activated_total.o24", close(g.agi.activated_total.o24, w.agi.activated_total.o24)],
-      ["v1.agi.activated_total.m25", close(g.agi.activated_total.m25, w.agi.activated_total.m25)],
-      ["v1.agi.ice_nuclei.total", close(g.agi.ice_nuclei.total, w.agi.ice_nuclei.total)],
-      ["v1.agi.ice_nuclei.peak_per_litre", close(g.agi.ice_nuclei.peak_per_litre, w.agi.ice_nuclei.peak_per_litre)],
+    );
+    if (w.agi) {
+      checks.push(
+        ["v1.agi.activated_total.o24", close(g.agi.activated_total.o24, w.agi.activated_total.o24)],
+        ["v1.agi.activated_total.m25", close(g.agi.activated_total.m25, w.agi.activated_total.m25)],
+        ["v1.agi.ice_nuclei.total", close(g.agi.ice_nuclei.total, w.agi.ice_nuclei.total)],
+        ["v1.agi.ice_nuclei.peak_per_litre", close(g.agi.ice_nuclei.peak_per_litre, w.agi.ice_nuclei.peak_per_litre)],
+      );
+    } else checks.push(["v1.agi absent", g.agi === undefined]);
+  }
+  checks.push(["aerosol presence", (got.aerosol === undefined) === (golden.aerosol === undefined)]);
+  if (golden.aerosol) {
+    checks.push(
+      ["aerosol.total", close(got.aerosol.total, golden.aerosol.total)],
+      ["aerosol.peak_per_cm3", close(got.aerosol.peak_per_cm3, golden.aerosol.peak_per_cm3)],
+      ["aerosol.mean_per_cm3", close(got.aerosol.mean_per_cm3, golden.aerosol.mean_per_cm3)],
     );
   }
   console.log(configPath);

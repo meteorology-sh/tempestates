@@ -84,6 +84,7 @@ fn release_on_axis_inside_the_window_is_in_it_at_once() {
     cfg.particles = 500;
     cfg.source.position = [0.0, 0.0, z];
     cfg.source.burn_duration = 0.0;
+    cfg.source.flare = None; // an instantaneous release is no catalogue flare
     cfg.diffusion.k_h = 0.0;
     cfg.diffusion.k_v = 0.0;
     cfg.duration = 60.0;
@@ -113,6 +114,7 @@ fn hygroscopic_release_has_window_timing_but_no_agi_activation() {
     let mut cfg = v1();
     cfg.particles = 1000;
     cfg.source.agent = Agent::Hygroscopic;
+    cfg.source.flare = None;
     let v = run(cfg).v1.unwrap();
     assert!(v.agi.is_none());
     assert!(v.frac_reached_window > 0.0);
@@ -182,6 +184,7 @@ fn ice_nuclei_from_a_point_release_match_the_yield_by_hand() {
     cfg.particles = 400;
     cfg.source.position = [0.0, 0.0, z];
     cfg.source.burn_duration = 0.0;
+    cfg.source.flare = None; // an instantaneous release is no catalogue flare
     cfg.diffusion.k_h = 0.0;
     cfg.diffusion.k_v = 0.0;
     cfg.duration = cfg.dt; // one step

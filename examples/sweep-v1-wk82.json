@@ -26,7 +26,8 @@
       "position": [-4000.0, -1000.0, 700.0],
       "platform_velocity": [0.0, 0.0, 0.0],
       "burn_duration": 330.0,
-      "mass_g": 200.0
+      "mass_g": 200.0,
+      "flare": "zeus-mk2"
     },
     "thermo": {
       "surface_pressure_hpa": 1000.0,

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     config::{Agent, Config, ConfigError, DEFAULT_CONCENTRATION_CELL_M},
+    flares::{self, FlareType},
     flow::{Flow, KinematicStorm},
     rng::Rng,
     thermo::{agi, Thermo},
@@ -110,6 +111,9 @@ pub struct AgiSummary {
 pub struct IceNuclei {
     /// Where the yield comes from, and the formulation it was measured for.
     pub yield_source: String,
+    /// True unless `source.flare` names the formulation the yield was measured on.
+    #[serde(default)]
+    pub formulation_transfer: bool,
     /// Temperatures the yield was measured at, °C.
     pub yield_range_c: [f64; 2],
     /// Nuclei activated by the emitted mass, count.
@@ -189,6 +193,86 @@ pub struct Summary {
     pub fate: Fate,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v1: Option<V1Summary>,
+    /// Aerosol number concentrations, when `source.flare` gives particles per gram.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aerosol: Option<Aerosol>,
+}
+
+/// Aerosol number from a flare type's measured particles per gram
+/// ([`crate::flares::FlareType::particles_per_g`]). The particles are a passive tracer:
+/// no activation, growth, or scavenging, so these are concentrations of dry flare
+/// particles where the plume is at `time_s`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Aerosol {
+    /// Catalogue id of the flare type the number comes from.
+    pub flare: String,
+    pub particles_per_g: f64,
+    /// Particles emitted so far.
+    pub total: f64,
+    /// Edge of the cubic storm-relative cells, m.
+    pub cell_m: f64,
+    /// Highest cell concentration, particles per cm³.
+    pub peak_per_cm3: f64,
+    /// Simulated particles in that cell: below about 10 the peak is mostly sampling noise.
+    pub particles_in_peak_cell: usize,
+    pub peak_cell_center_m: Option<Vec3>,
+    /// Particle-weighted mean of the cell concentrations, per cm³.
+    pub mean_per_cm3: f64,
+    /// The same for particles larger than 1 µm, where the flare type gives their share.
+    pub peak_larger_than_1um_per_cm3: Option<f64>,
+    pub mean_larger_than_1um_per_cm3: Option<f64>,
+}
+
+/// Weighted counts in cubic storm-relative cells. A `BTreeMap`, not a `HashMap`, so
+/// the sums do not depend on iteration order and native and WASM agree.
+struct Cells {
+    h: f64,
+    centre: [f64; 2],
+    map: BTreeMap<(i64, i64, i64), (f64, usize)>,
+}
+
+struct CellStats {
+    /// Centre of the peak cell (storm-relative), its summed weight, and its particle count.
+    peak: Option<(Vec3, f64, usize)>,
+    /// Sum over cells of the squared summed weight.
+    sum_sq: f64,
+}
+
+impl Cells {
+    fn new(h: f64, centre: [f64; 2]) -> Self {
+        Self {
+            h,
+            centre,
+            map: BTreeMap::new(),
+        }
+    }
+
+    fn add(&mut self, p: Vec3, weight: f64) {
+        let key = (
+            libm::floor((p[0] - self.centre[0]) / self.h) as i64,
+            libm::floor((p[1] - self.centre[1]) / self.h) as i64,
+            libm::floor(p[2] / self.h) as i64,
+        );
+        let e = self.map.entry(key).or_insert((0.0, 0));
+        e.0 += weight;
+        e.1 += 1;
+    }
+
+    fn stats(&self) -> CellStats {
+        let mut peak: Option<((i64, i64, i64), f64, usize)> = None;
+        let mut sum_sq = 0.0;
+        for (&k, &(v, count)) in &self.map {
+            sum_sq += v * v;
+            if peak.map_or(true, |p| v > p.1) {
+                peak = Some((k, v, count));
+            }
+        }
+        let c = |k: i64| (k as f64 + 0.5) * self.h;
+        CellStats {
+            peak: peak.map(|((a, b, z), v, n)| ([c(a), c(b), c(z)], v, n)),
+            sum_sq,
+        }
+    }
 }
 
 /// A per-particle quantity for colouring the plume.
@@ -505,22 +589,28 @@ impl<F: Flow> Sim<F> {
                 missed_aloft: fate[4] as f64 / m,
             },
             v1: self.v1_summary(emitted),
+            aerosol: self.aerosol(),
         }
+    }
+
+    fn cell_edge(&self) -> f64 {
+        self.cfg
+            .concentration_cell_m
+            .unwrap_or(DEFAULT_CONCENTRATION_CELL_M)
+    }
+
+    fn flare(&self) -> Option<&'static FlareType> {
+        self.cfg.source.flare.as_deref().and_then(flares::find)
     }
 
     fn ice_nuclei(&self, st: &V1State) -> IceNuclei {
         let n = self.x.len();
         let w = self.cfg.source.mass_g / n as f64;
-        let h = self
-            .cfg
-            .concentration_cell_m
-            .unwrap_or(DEFAULT_CONCENTRATION_CELL_M);
-        let c = self.flow.center(self.t);
+        let h = self.cell_edge();
+        let mut cells = Cells::new(h, self.flow.center(self.t));
         let cold_limit = agi::ICE_YIELD_RANGE_C[0];
         let warm_limit = agi::ICE_YIELD_RANGE_C[1];
         let (mut total, mut held, mut mass, mut mass_warm) = (0.0, 0.0, 0.0, 0.0);
-        // BTreeMap, not HashMap: the sums must not depend on iteration order.
-        let mut cells: BTreeMap<(i64, i64, i64), (f64, usize)> = BTreeMap::new();
         for i in 0..n {
             if !self.emitted(i) {
                 continue;
@@ -541,40 +631,80 @@ impl<F: Flow> Sim<F> {
             if tc < cold_limit {
                 held += nuclei;
             }
-            let key = (
-                libm::floor((self.x[i] - c[0]) / h) as i64,
-                libm::floor((self.y[i] - c[1]) / h) as i64,
-                libm::floor(self.z[i] / h) as i64,
-            );
-            let e = cells.entry(key).or_insert((0.0, 0));
-            e.0 += nuclei;
-            e.1 += 1;
+            cells.add([self.x[i], self.y[i], self.z[i]], nuclei);
         }
         let litres = h * h * h * 1000.0;
-        let mut peak: Option<((i64, i64, i64), f64, usize)> = None;
-        let mut sum_sq = 0.0;
-        for (&k, &(v, count)) in &cells {
-            sum_sq += v * v;
-            if peak.map_or(true, |p| v > p.1) {
-                peak = Some((k, v, count));
+        let stats = cells.stats();
+        let flare = self.flare();
+        let transfer = !flare.is_some_and(|f| f.ice_yield_formulation);
+        let applied = match flare {
+            Some(f) if f.ice_yield_formulation => {
+                format!("the formulation of {} (no transfer)", f.id)
             }
-        }
-        let centre = |k: i64| (k as f64 + 0.5) * h;
+            Some(f) => format!(
+                "another formulation than {}, applied here as a transfer",
+                f.id
+            ),
+            None => "another formulation than most flares, applied here as a transfer".to_string(),
+        };
         IceNuclei {
-            yield_source: "ICE glaciogenic pyrotechnic, CSU isothermal cloud chamber at LWC 1.5 g/m3 \
-                (DeMott 1999, via gilbert2016alberta Table 2); another formulation than most flares, applied here as a transfer"
-                .to_string(),
+            yield_source: format!(
+                "ICE glaciogenic pyrotechnic, CSU isothermal cloud chamber at LWC 1.5 g/m3 \
+                 (DeMott 1999, via gilbert2016alberta Table 2); {applied}"
+            ),
+            formulation_transfer: transfer,
             yield_range_c: agi::ICE_YIELD_RANGE_C,
             total,
             per_gram_emitted: if mass > 0.0 { total / mass } else { 0.0 },
             frac_held_at_cold_limit: if total > 0.0 { held / total } else { 0.0 },
             frac_mass_warmer_than_measured: if mass > 0.0 { mass_warm / mass } else { 0.0 },
             cell_m: h,
-            peak_per_litre: peak.map_or(0.0, |p| p.1 / litres),
-            particles_in_peak_cell: peak.map_or(0, |p| p.2),
-            peak_cell_center_m: peak.map(|((a, b, z), _, _)| [centre(a), centre(b), centre(z)]),
-            mean_per_litre: if total > 0.0 { sum_sq / total / litres } else { 0.0 },
+            peak_per_litre: stats.peak.map_or(0.0, |p| p.1 / litres),
+            particles_in_peak_cell: stats.peak.map_or(0, |p| p.2),
+            peak_cell_center_m: stats.peak.map(|p| p.0),
+            mean_per_litre: if total > 0.0 {
+                stats.sum_sq / total / litres
+            } else {
+                0.0
+            },
         }
+    }
+
+    /// Aerosol number from the flare type's particles per gram, for every emitted particle.
+    fn aerosol(&self) -> Option<Aerosol> {
+        let flare = self.flare()?;
+        let per_g = flare.particles_per_g?;
+        let n = self.x.len();
+        let weight = self.cfg.source.mass_g / n as f64 * per_g;
+        let h = self.cell_edge();
+        let mut cells = Cells::new(h, self.flow.center(self.t));
+        let mut total = 0.0;
+        for i in 0..n {
+            if self.emitted(i) {
+                total += weight;
+                cells.add([self.x[i], self.y[i], self.z[i]], weight);
+            }
+        }
+        let cm3 = h * h * h * 1e6;
+        let stats = cells.stats();
+        let peak = stats.peak.map_or(0.0, |p| p.1 / cm3);
+        let mean = if total > 0.0 {
+            stats.sum_sq / total / cm3
+        } else {
+            0.0
+        };
+        Some(Aerosol {
+            flare: flare.id.to_string(),
+            particles_per_g: per_g,
+            total,
+            cell_m: h,
+            peak_per_cm3: peak,
+            particles_in_peak_cell: stats.peak.map_or(0, |p| p.2),
+            peak_cell_center_m: stats.peak.map(|p| p.0),
+            mean_per_cm3: mean,
+            peak_larger_than_1um_per_cm3: flare.frac_larger_than_1um.map(|f| f * peak),
+            mean_larger_than_1um_per_cm3: flare.frac_larger_than_1um.map(|f| f * mean),
+        })
     }
 
     fn v1_summary(&self, emitted: usize) -> Option<V1Summary> {
