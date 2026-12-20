@@ -185,6 +185,8 @@ pub const METRICS: &[&str] = &[
     "agi.ice_nuclei.per_gram_emitted",
     "agi.ice_nuclei.peak_per_litre",
     "agi.ice_nuclei.mean_per_litre",
+    "aerosol.peak_per_cm3",
+    "aerosol.mean_per_cm3",
 ];
 
 /// The metrics of one run, in the order of [`METRICS`].
@@ -210,6 +212,8 @@ pub fn metrics_of(s: &Summary) -> RunMetrics {
         ice.map(|n| n.per_gram_emitted),
         ice.map(|n| n.peak_per_litre),
         ice.map(|n| n.mean_per_litre),
+        s.aerosol.as_ref().map(|a| a.peak_per_cm3),
+        s.aerosol.as_ref().map(|a| a.mean_per_cm3),
     ]
 }
 

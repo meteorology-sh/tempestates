@@ -12,6 +12,7 @@
 //! `libm`, not the platform).
 
 pub mod config;
+pub mod flares;
 pub mod flow;
 pub mod rng;
 pub mod sim;
@@ -23,9 +24,10 @@ pub use config::{
     Agent, Config, ConfigError, DiffusionParams, DiffusivityLevel, SoundingLevel, SourceParams,
     StormParams, ThermoParams, WindLevel,
 };
+pub use flares::{FlareType, FLARES};
 pub use flow::{Flow, KinematicStorm};
 pub use sim::{
-    AgiSummary, Attribute, Fate, IceNuclei, Quantiles, SchemePair, Sim, Summary, V1Summary,
+    Aerosol, AgiSummary, Attribute, Fate, IceNuclei, Quantiles, SchemePair, Sim, Summary, V1Summary,
 };
 pub use sweep::{ResponseMap, SweepSpec};
 pub use thermo::Thermo;

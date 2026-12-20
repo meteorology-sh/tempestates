@@ -15,6 +15,11 @@ const CASES: &[(&str, &str, &str)] = &[
         include_str!("../../../examples/v1-wk82.json"),
         "v1_wk82.json",
     ),
+    (
+        "v1-wk82-hygroscopic",
+        include_str!("../../../examples/v1-wk82-hygroscopic.json"),
+        "v1_wk82_hygroscopic.json",
+    ),
 ];
 
 fn close(a: f64, b: f64) -> bool {
@@ -60,14 +65,41 @@ fn check(name: &str, got: &Summary, want: &Summary) {
         );
         let (gt, wt) = (g.time_to_window_s.unwrap(), w.time_to_window_s.unwrap());
         assert!(close(gt.p50, wt.p50), "{name}: time_to_window p50");
-        let (ga, wa) = (g.agi.as_ref().unwrap(), w.agi.as_ref().unwrap());
+        assert_eq!(g.agi.is_some(), w.agi.is_some(), "{name}: agi presence");
+        if let (Some(ga), Some(wa)) = (&g.agi, &w.agi) {
+            assert!(
+                close(ga.activated_total.o24, wa.activated_total.o24),
+                "{name}: o24"
+            );
+            assert!(
+                close(ga.activated_total.m25, wa.activated_total.m25),
+                "{name}: m25"
+            );
+            let (gi, wi) = (
+                ga.ice_nuclei.as_ref().unwrap(),
+                wa.ice_nuclei.as_ref().unwrap(),
+            );
+            assert!(close(gi.total, wi.total), "{name}: ice nuclei total");
+            assert!(
+                close(gi.peak_per_litre, wi.peak_per_litre),
+                "{name}: ice nuclei peak"
+            );
+        }
+    }
+    assert_eq!(
+        got.aerosol.is_some(),
+        want.aerosol.is_some(),
+        "{name}: aerosol presence"
+    );
+    if let (Some(g), Some(w)) = (&got.aerosol, &want.aerosol) {
+        assert!(close(g.total, w.total), "{name}: aerosol total");
         assert!(
-            close(ga.activated_total.o24, wa.activated_total.o24),
-            "{name}: o24"
+            close(g.peak_per_cm3, w.peak_per_cm3),
+            "{name}: aerosol peak"
         );
         assert!(
-            close(ga.activated_total.m25, wa.activated_total.m25),
-            "{name}: m25"
+            close(g.mean_per_cm3, w.mean_per_cm3),
+            "{name}: aerosol mean"
         );
     }
 }

@@ -90,6 +90,10 @@ pub struct SourceParams {
     pub burn_duration: f64,
     /// Mass released, g. Split equally over the simulated particles.
     pub mass_g: f64,
+    /// Flare type from [`crate::flares::FLARES`]. When set, the release is checked
+    /// against it, and its per-gram particle number (if any) gives number concentrations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flare: Option<String>,
 }
 
 /// One sounding level.
@@ -293,6 +297,14 @@ impl Config {
         }
         if src.burn_duration < 0.0 || src.mass_g < 0.0 {
             return bad("burn_duration and mass_g must be non-negative");
+        }
+        if let Some(id) = &src.flare {
+            let f = crate::flares::find(id).ok_or_else(|| {
+                let ids: Vec<_> = crate::flares::FLARES.iter().map(|f| f.id).collect();
+                ConfigError(format!("unknown flare {id:?}; known: {}", ids.join(", ")))
+            })?;
+            crate::flares::check_release(f, src.agent, src.mass_g, src.burn_duration)
+                .map_err(ConfigError)?;
         }
         if let Some(th) = &self.thermo {
             th.validate(s.top)?;

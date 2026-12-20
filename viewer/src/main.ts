@@ -1,6 +1,7 @@
 import init, { Simulation } from "./wasm/sim_wasm.js";
 import v0Baseline from "../../examples/v0-baseline.json?raw";
 import v1Wk82 from "../../examples/v1-wk82.json?raw";
+import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import { RAMP, Renderer } from "./render";
 import { MapMode } from "./mapmode";
 
@@ -8,10 +9,18 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 const EXAMPLES: Record<string, string> = {
   "v1-wk82": v1Wk82,
+  "v1-wk82-hygroscopic": v1Wk82Hygro,
   "v0-baseline": v0Baseline,
 };
 
 // The badge is always visible: every picture carries its fidelity layer and what it leaves out.
+// What the layer claims depends on the agent: a hygroscopic run has no AgI activation.
+function badge(fid: string, agent: string): string {
+  if (fid === "V1" && agent === "hygroscopic")
+    return "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · no droplet activation, no rain";
+  return BADGE[fid] ?? fid;
+}
+
 const BADGE: Record<string, string> = {
   V0: "V0 · prescribed kinematic storm · plume transport only · no nucleation, no rain",
   V1: "V1 · prescribed kinematic storm + sounding parcel · AgI activation from two schemes that disagree, mostly extrapolated · no ice growth, no rain",
@@ -67,6 +76,13 @@ function metrics(s: any): string {
       }
     }
   }
+  const ae = s.aerosol;
+  if (ae) {
+    lines.push(`flare particles (${ae.flare}, ${ae.particles_per_g.toExponential(1)} per g, dry, passive):`);
+    lines.push(`  peak ${ae.peak_per_cm3.toFixed(2)} /cm³ in a ${ae.cell_m} m cell (${ae.particles_in_peak_cell} particles), mean ${ae.mean_per_cm3.toFixed(2)} /cm³`);
+    if (ae.peak_larger_than_1um_per_cm3 !== undefined && ae.peak_larger_than_1um_per_cm3 !== null)
+      lines.push(`  larger than 1 µm: peak ${ae.peak_larger_than_1um_per_cm3.toFixed(3)} /cm³, mean ${ae.mean_larger_than_1um_per_cm3.toFixed(3)} /cm³`);
+  }
   return lines.join("\n");
 }
 
@@ -95,7 +111,7 @@ async function main() {
 
   const mapMode = new MapMode(
     {
-      badgeFor: (fid) => BADGE[fid] ?? fid,
+      badgeFor: (fid, agent) => badge(fid, agent),
       setBadge,
       openInPlume: (configJson, label) => {
         let opt = Array.from(exampleSel.options).find((o) => o.value === "(from map)");
@@ -140,7 +156,7 @@ async function main() {
       sim = new Simulation(configBox.value);
       cfg = JSON.parse(configBox.value);
       const fid = sim.fidelity();
-      plumeBadge = BADGE[fid] ?? fid;
+      plumeBadge = badge(fid, cfg.source.agent);
       if (mode === "plume") setBadge(plumeBadge);
       for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && fid !== "V1";
       if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";

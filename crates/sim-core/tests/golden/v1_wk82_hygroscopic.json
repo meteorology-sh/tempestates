@@ -1,0 +1,73 @@
+{
+  "fidelity": "V1",
+  "seed": 20260101,
+  "time_s": 1800.0,
+  "particles": 10000,
+  "emitted": 10000,
+  "mass_g": 2000.0,
+  "mean_position": [
+    12973.59080523032,
+    4829.871717777246,
+    5055.341620605221
+  ],
+  "mean_storm_relative": [
+    -1426.4091947696797,
+    -570.128282222754,
+    5055.341620605221
+  ],
+  "cloud_base_m": 999.3428914422044,
+  "frac_above_cloud_base": 0.7856,
+  "frac_ingested": 0.7101,
+  "max_height_m": 11482.430243258817,
+  "bulk_shear_0_6km_m_s": 8.171767114754175,
+  "fate": {
+    "in_updraft": 0.5905,
+    "detrained_aloft": 0.1196,
+    "detrained_below_base": 0.0,
+    "missed_below_base": 0.2102,
+    "missed_aloft": 0.0797
+  },
+  "v1": {
+    "lcl_m": 999.3428914422044,
+    "cape_j_kg": 2041.9206737508055,
+    "window_c": [
+      -15.0,
+      -5.0
+    ],
+    "window_env_m": [
+      4474.777448071213,
+      5965.671641791046
+    ],
+    "window_core_m": [
+      5524.463268945697,
+      7126.96365487389
+    ],
+    "frac_reached_window": 0.4219,
+    "time_to_window_s": {
+      "p10": 1085.2206141926117,
+      "p50": 1329.5869955711512,
+      "p90": 1589.6302422780327
+    },
+    "time_in_window_s": {
+      "p10": 90.0,
+      "p50": 106.0,
+      "p90": 118.0
+    }
+  },
+  "aerosol": {
+    "flare": "sa-hygroscopic-1kg",
+    "particles_per_g": 6400000000000.0,
+    "total": 1.28e+16,
+    "cell_m": 500.0,
+    "peak_per_cm3": 2.64192,
+    "particles_in_peak_cell": 258,
+    "peak_cell_center_m": [
+      -4750.0,
+      -1250.0,
+      750.0
+    ],
+    "mean_per_cm3": 0.804888575999999,
+    "peak_larger_than_1um_per_cm3": 0.0132096,
+    "mean_larger_than_1um_per_cm3": 0.004024442879999995
+  }
+}
