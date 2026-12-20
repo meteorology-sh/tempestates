@@ -6,30 +6,48 @@
     <title>tempestates</title>
     <style>
       html, body { margin: 0; height: 100%; background: #0e1116; color: #d7dde5; font: 13px/1.4 system-ui, sans-serif; }
-      #app { display: grid; grid-template-columns: 1fr 340px; height: 100%; }
+      #app { display: grid; grid-template-columns: 1fr 380px; height: 100%; }
+      #stage { position: relative; }
       canvas { width: 100%; height: 100%; display: block; }
+      #overlay { position: absolute; left: 12px; top: 12px; right: 12px; pointer-events: none; }
       aside { padding: 12px; overflow: auto; border-left: 1px solid #252b35; display: flex; flex-direction: column; gap: 10px; }
-      #badge { padding: 6px 8px; border: 1px solid #8a6d1d; background: #2a2210; color: #f0d68a; border-radius: 4px; }
-      button { background: #1b2230; color: inherit; border: 1px solid #323b4b; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
-      textarea { width: 100%; height: 260px; box-sizing: border-box; background: #0a0d12; color: #c4ccd8; border: 1px solid #252b35; font: 11px/1.3 ui-monospace, monospace; }
-      pre { margin: 0; font: 11px/1.3 ui-monospace, monospace; white-space: pre-wrap; }
+      #badge { padding: 6px 8px; border: 1px solid #8a6d1d; background: #2a2210; color: #f0d68a; border-radius: 4px; display: inline-block; max-width: 70%; }
+      button, select { background: #1b2230; color: inherit; border: 1px solid #323b4b; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
+      textarea { width: 100%; height: 220px; box-sizing: border-box; background: #0a0d12; color: #c4ccd8; border: 1px solid #252b35; font: 11px/1.3 ui-monospace, monospace; }
+      pre { margin: 0; font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; }
+      details pre { max-height: 240px; overflow: auto; }
       #error { color: #ff8a80; }
       label { display: flex; gap: 8px; align-items: center; }
+      #ramp { height: 10px; border-radius: 2px; }
+      .ramp-labels { display: flex; justify-content: space-between; font-size: 11px; color: #9aa4b2; }
+      .note { font-size: 11px; color: #9aa4b2; }
     </style>
   </head>
   <body>
     <div id="app">
-      <canvas id="view"></canvas>
+      <div id="stage">
+        <canvas id="view"></canvas>
+        <div id="overlay"><div id="badge"></div></div>
+      </div>
       <aside>
-        <div id="badge"></div>
+        <label>example <select id="example"></select></label>
         <div>
           <button id="play">Pause</button>
           <button id="reset">Reset</button>
+          <button id="export">Export run</button>
         </div>
         <label>speed <input id="speed" type="range" min="1" max="20" value="3" /></label>
         <div id="clock"></div>
-        <pre id="summary"></pre>
+        <label>colour by <select id="colour"></select></label>
+        <div>
+          <div id="ramp"></div>
+          <div class="ramp-labels"><span id="ramp-lo"></span><span id="ramp-hi"></span></div>
+        </div>
+        <div class="note" id="window-note"></div>
+        <pre id="metrics"></pre>
+        <div class="note">Model output from prescribed fields. Delivery and activation only: no ice growth, no precipitation, not a release recommendation.</div>
         <div id="error"></div>
+        <details><summary>summary JSON</summary><pre id="summary"></pre></details>
         <textarea id="config" spellcheck="false"></textarea>
         <button id="apply">Run this configuration</button>
       </aside>

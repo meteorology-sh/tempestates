@@ -1,4 +1,4 @@
-// Runs the baseline config under WebAssembly (Node) and compares it with the golden
+// Runs each example config under WebAssembly (Node) and compares it with the golden
 // file that the native test also checks. Build first: scripts/build-wasm.sh nodejs
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -9,27 +9,49 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const { Simulation } = require(path.join(root, "target/wasm-node/sim_wasm.js"));
 
-const config = readFileSync(path.join(root, "examples/v0-baseline.json"), "utf8");
-const golden = JSON.parse(
-  readFileSync(path.join(root, "crates/sim-core/tests/golden/v0_baseline.json"), "utf8"),
-);
-
-const sim = new Simulation(config);
-while (!sim.finished()) sim.step(100);
-const got = JSON.parse(sim.summary_json());
+const cases = [
+  ["examples/v0-baseline.json", "crates/sim-core/tests/golden/v0_baseline.json"],
+  ["examples/v1-wk82.json", "crates/sim-core/tests/golden/v1_wk82.json"],
+];
 
 const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(b), 1);
-const checks = [
-  ["emitted", got.emitted === golden.emitted],
-  ["fidelity", got.fidelity === golden.fidelity],
-  ...[0, 1, 2].map((k) => [`mean_position[${k}]`, close(got.mean_position[k], golden.mean_position[k])]),
-  ["frac_ingested", close(got.frac_ingested, golden.frac_ingested)],
-  ["frac_above_cloud_base", close(got.frac_above_cloud_base, golden.frac_above_cloud_base)],
-  ["max_height_m", close(got.max_height_m, golden.max_height_m)],
-];
-const failed = checks.filter(([, ok]) => !ok);
-for (const [name, ok] of checks) console.log(`${ok ? "ok  " : "FAIL"} ${name}`);
-if (failed.length) {
-  console.error("WASM output does not match the native golden file");
+let failures = 0;
+for (const [configPath, goldenPath] of cases) {
+  const config = readFileSync(path.join(root, configPath), "utf8");
+  const golden = JSON.parse(readFileSync(path.join(root, goldenPath), "utf8"));
+  const sim = new Simulation(config);
+  while (!sim.finished()) sim.step(100);
+  const got = JSON.parse(sim.summary_json());
+
+  const checks = [
+    ["emitted", got.emitted === golden.emitted],
+    ["fidelity", got.fidelity === golden.fidelity],
+    ...[0, 1, 2].map((k) => [`mean_position[${k}]`, close(got.mean_position[k], golden.mean_position[k])]),
+    ["frac_ingested", close(got.frac_ingested, golden.frac_ingested)],
+    ["frac_above_cloud_base", close(got.frac_above_cloud_base, golden.frac_above_cloud_base)],
+    ["max_height_m", close(got.max_height_m, golden.max_height_m)],
+    ["cloud_base_m", close(got.cloud_base_m, golden.cloud_base_m)],
+    ["fate.in_updraft", close(got.fate.in_updraft, golden.fate.in_updraft)],
+    ["v1 presence", (got.v1 === undefined) === (golden.v1 === undefined)],
+  ];
+  if (golden.v1) {
+    const [g, w] = [got.v1, golden.v1];
+    checks.push(
+      ["v1.lcl_m", close(g.lcl_m, w.lcl_m)],
+      ["v1.frac_reached_window", close(g.frac_reached_window, w.frac_reached_window)],
+      ["v1.time_to_window_s.p50", close(g.time_to_window_s.p50, w.time_to_window_s.p50)],
+      ["v1.agi.activated_total.o24", close(g.agi.activated_total.o24, w.agi.activated_total.o24)],
+      ["v1.agi.activated_total.m25", close(g.agi.activated_total.m25, w.agi.activated_total.m25)],
+    );
+  }
+  console.log(configPath);
+  for (const [name, ok] of checks) {
+    console.log(`  ${ok ? "ok  " : "FAIL"} ${name}`);
+    if (!ok) failures++;
+  }
+  sim.free();
+}
+if (failures) {
+  console.error("WASM output does not match the native golden files");
   process.exit(1);
 }

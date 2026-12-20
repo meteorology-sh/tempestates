@@ -1,19 +1,39 @@
 //! The simulation loop: emit particles from the moving source, advect them through the
-//! prescribed flow, diffuse them, and summarise.
+//! prescribed flow, apply turbulent displacements, track V1 thermodynamics along each
+//! trajectory, and summarise.
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    config::{Config, ConfigError},
+    config::{Agent, Config, ConfigError},
     flow::{Flow, KinematicStorm},
     rng::Rng,
-    Vec3, FIDELITY,
+    thermo::{agi, Thermo},
+    turbulence::{reflect_ground, VerticalDiffusivity},
+    Vec3,
 };
 
+/// Per-particle V1 state. Sentinels: `INFINITY` means "never".
+struct V1State {
+    /// Current temperature, °C.
+    temp_c: Vec<f64>,
+    /// Time from emission to the first in-cloud step inside the window, s.
+    t_window_first: Vec<f64>,
+    /// Accumulated in-cloud time inside the window, s.
+    time_in_window: Vec<f64>,
+    /// Coldest in-cloud temperature, °C.
+    t_min_cloud: Vec<f64>,
+    /// Coldest in-cloud temperature while inside the window, °C.
+    t_min_window: Vec<f64>,
+}
+
 /// One run in progress. Particles are stored as parallel arrays.
-pub struct Sim {
+pub struct Sim<F: Flow = KinematicStorm> {
     cfg: Config,
-    flow: KinematicStorm,
+    flow: F,
+    kv: VerticalDiffusivity,
+    thermo: Option<Thermo>,
+    cloud_base: f64,
     rng: Rng,
     t: f64,
     steps: u64,
@@ -22,6 +42,80 @@ pub struct Sim {
     z: Vec<f64>,
     t_emit: Vec<f64>,
     ingested: Vec<bool>,
+    v1: Option<V1State>,
+}
+
+/// Where the emitted agent is at the summary time. Fractions of emitted particles; they sum to 1.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Fate {
+    /// Currently inside the updraft (updraft speed at least the ingestion threshold).
+    pub in_updraft: f64,
+    /// Ingested earlier, now outside the updraft above cloud base (upper outflow or anvil
+    /// in a real storm; V0/V1 prescribe no anvil).
+    pub detrained_aloft: f64,
+    /// Ingested earlier, now outside the updraft below cloud base.
+    pub detrained_below_base: f64,
+    /// Never ingested, below cloud base.
+    pub missed_below_base: f64,
+    /// Never ingested, above cloud base (passed the updraft on the flank).
+    pub missed_aloft: f64,
+}
+
+/// Percentiles of a distribution over particles.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Quantiles {
+    pub p10: f64,
+    pub p50: f64,
+    pub p90: f64,
+}
+
+/// One number under each AgI activation scheme.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SchemePair {
+    /// Omanovic et al. (2024) sigmoid, laboratory 400 nm AgI (Marcolli et al. 2016 data).
+    pub o24: f64,
+    /// Miller et al. (2025) linear field fit, CLOUDLAB flares in supercooled stratus.
+    pub m25: f64,
+}
+
+/// AgI activation, evaluated at the coldest in-cloud temperature each particle has felt
+/// (immersion freezing treated as singular and irreversible).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AgiSummary {
+    /// Ice-nucleated fraction of the emitted particles from in-window exposure only.
+    pub activated_in_window: SchemePair,
+    /// Ice-nucleated fraction from all in-cloud exposure, including colder than the window.
+    pub activated_total: SchemePair,
+    /// Of particles that reached the window, the share whose coldest in-window temperature
+    /// lies outside the measured range: their activation is extrapolated.
+    pub frac_in_window_extrapolated: f64,
+    /// Of particles that were in cloud below 0 °C, the share whose coldest in-cloud
+    /// temperature lies outside the measured range.
+    pub frac_total_extrapolated: f64,
+    /// The field-measured temperature range, °C (Miller et al. 2025).
+    pub measured_range_c: [f64; 2],
+}
+
+/// V1 outputs: sounding diagnostics, seeding-window timing, activation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct V1Summary {
+    /// Lifting condensation level of the surface parcel = cloud base, m.
+    pub lcl_m: f64,
+    /// Seeding window `[cold, warm]`, °C.
+    pub window_c: [f64; 2],
+    /// Heights of the window's warm and cold edges in the environment, m.
+    pub window_env_m: [Option<f64>; 2],
+    /// Heights of the window's warm and cold edges on the updraft axis (parcel), m.
+    pub window_core_m: [Option<f64>; 2],
+    /// Fraction of emitted particles that have been in cloud inside the window.
+    pub frac_reached_window: f64,
+    /// Time from emission to the first in-cloud window step, over particles that reached it, s.
+    pub time_to_window_s: Option<Quantiles>,
+    /// In-cloud time spent inside the window, over particles that reached it, s.
+    pub time_in_window_s: Option<Quantiles>,
+    /// Present for a silver iodide release.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agi: Option<AgiSummary>,
 }
 
 /// What a run reports. Carries the fidelity layer and the seed so an export is self-describing.
@@ -38,21 +132,93 @@ pub struct Summary {
     pub mean_position: Vec3,
     /// Mean position relative to the storm centre at `time_s`, m.
     pub mean_storm_relative: Vec3,
+    /// Cloud base used by the run (input in V0, the sounding's LCL in V1), m.
+    #[serde(default)]
+    pub cloud_base_m: f64,
     /// Fraction of emitted particles currently above cloud base.
     pub frac_above_cloud_base: f64,
     /// Fraction of emitted particles that have felt an updraft of at least the threshold.
     pub frac_ingested: f64,
     pub max_height_m: f64,
+    #[serde(default)]
+    pub fate: Fate,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v1: Option<V1Summary>,
 }
 
-impl Sim {
+/// A per-particle quantity for colouring the plume.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attribute {
+    /// Time since emission, s.
+    Age,
+    /// Height above ground, m.
+    Height,
+    /// Temperature, °C (V1; NaN in V0).
+    Temperature,
+    /// 1 if ever ingested, else 0.
+    Ingested,
+    /// Seconds spent in cloud inside the seeding window (V1; NaN in V0).
+    WindowTime,
+    /// Ice-nucleated fraction under the O24 scheme at the coldest in-cloud temperature (V1; NaN in V0).
+    ActivatedO24,
+}
+
+impl Attribute {
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "age" => Self::Age,
+            "height" => Self::Height,
+            "temperature" => Self::Temperature,
+            "ingested" => Self::Ingested,
+            "window_time" => Self::WindowTime,
+            "activated_o24" => Self::ActivatedO24,
+            _ => return None,
+        })
+    }
+}
+
+fn quantiles(mut v: Vec<f64>) -> Option<Quantiles> {
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_by(f64::total_cmp);
+    let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
+    Some(Quantiles {
+        p10: at(0.1),
+        p50: at(0.5),
+        p90: at(0.9),
+    })
+}
+
+impl Sim<KinematicStorm> {
+    /// A run through the prescribed kinematic storm the configuration describes.
     pub fn new(cfg: Config) -> Result<Self, ConfigError> {
+        cfg.validate()?;
+        let flow = KinematicStorm::new(&cfg);
+        Self::with_flow(cfg, flow)
+    }
+}
+
+impl<F: Flow> Sim<F> {
+    /// A run through any flow. The storm block still supplies cloud base, top, and the
+    /// ingestion threshold; analytic tests use this with their own flows.
+    pub fn with_flow(cfg: Config, flow: F) -> Result<Self, ConfigError> {
         cfg.validate()?;
         let n = cfg.particles;
         let mut rng = Rng::new(cfg.seed);
-        let flow = KinematicStorm::new(&cfg);
+        let thermo = cfg.thermo.as_ref().map(Thermo::new);
+        let cloud_base = match (&thermo, cfg.storm.cloud_base) {
+            (Some(th), _) => th.lcl_m(),
+            (None, Some(cb)) => cb,
+            (None, None) => unreachable!("validated"),
+        };
+        if cloud_base >= cfg.storm.top {
+            return Err(ConfigError(format!(
+                "the sounding's LCL ({cloud_base:.0} m) is not below storm.top"
+            )));
+        }
         let s = &cfg.source;
-        let c0 = flow.center_at(0.0);
+        let c0 = flow.center(0.0);
         // Emission times: stratified over the burn so the line source is evenly sampled.
         let t_emit: Vec<f64> = (0..n)
             .map(|i| (i as f64 + rng.uniform()) / n as f64 * s.burn_duration)
@@ -63,9 +229,28 @@ impl Sim {
             y[i] = c0[1] + s.position[1] + s.platform_velocity[1] * te;
             z[i] = (s.position[2] + s.platform_velocity[2] * te).max(0.0);
         }
+        let v1 = thermo.as_ref().map(|th| {
+            let temp_c = (0..n)
+                .map(|i| {
+                    let p = [x[i], y[i], z[i]];
+                    let core = flow.core_weight(p, t_emit[i]);
+                    th.particle_t_c(p[2], core, p[2] <= flow.column_top())
+                })
+                .collect();
+            V1State {
+                temp_c,
+                t_window_first: vec![f64::INFINITY; n],
+                time_in_window: vec![0.0; n],
+                t_min_cloud: vec![f64::INFINITY; n],
+                t_min_window: vec![f64::INFINITY; n],
+            }
+        });
         Ok(Self {
+            kv: VerticalDiffusivity::from_params(&cfg.diffusion),
             cfg,
             flow,
+            thermo,
+            cloud_base,
             rng,
             t: 0.0,
             steps: 0,
@@ -74,11 +259,29 @@ impl Sim {
             z,
             t_emit,
             ingested: vec![false; n],
+            v1,
         })
     }
 
     pub fn config(&self) -> &Config {
         &self.cfg
+    }
+
+    pub fn flow(&self) -> &F {
+        &self.flow
+    }
+
+    pub fn thermo(&self) -> Option<&Thermo> {
+        self.thermo.as_ref()
+    }
+
+    /// Fidelity layer of this run.
+    pub fn fidelity(&self) -> &'static str {
+        self.cfg.fidelity()
+    }
+
+    pub fn cloud_base(&self) -> f64 {
+        self.cloud_base
     }
 
     pub fn time(&self) -> f64 {
@@ -94,13 +297,15 @@ impl Sim {
         self.t_emit[i] <= self.t
     }
 
-    /// Advance one timestep (Heun's method for advection, then diffusion).
+    /// Advance one timestep: Heun's method for advection, then the random-displacement
+    /// turbulence step, ground reflection, and the ingestion and V1 bookkeeping.
     pub fn step(&mut self) {
         let dt = self.cfg.dt;
         let t = self.t;
+        let t1 = t + dt;
         let sh = libm::sqrt(2.0 * self.cfg.diffusion.k_h * dt);
-        let sv = libm::sqrt(2.0 * self.cfg.diffusion.k_v * dt);
         let threshold = self.cfg.storm.ingest_w_threshold;
+        let top = self.flow.column_top();
         for i in 0..self.x.len() {
             if self.t_emit[i] > t {
                 continue; // not yet emitted; starts at its emission position next step
@@ -108,20 +313,36 @@ impl Sim {
             let p0 = [self.x[i], self.y[i], self.z[i]];
             let k1 = self.flow.velocity(p0, t);
             let pm = [p0[0] + dt * k1[0], p0[1] + dt * k1[1], p0[2] + dt * k1[2]];
-            let k2 = self.flow.velocity(pm, t + dt);
-            let mut p = [
-                p0[0] + 0.5 * dt * (k1[0] + k2[0]) + sh * self.rng.normal(),
-                p0[1] + 0.5 * dt * (k1[1] + k2[1]) + sh * self.rng.normal(),
-                p0[2] + 0.5 * dt * (k1[2] + k2[2]) + sv * self.rng.normal(),
+            let k2 = self.flow.velocity(pm, t1);
+            let (nx, ny, nz) = (self.rng.normal(), self.rng.normal(), self.rng.normal());
+            let p = [
+                p0[0] + 0.5 * dt * (k1[0] + k2[0]) + sh * nx,
+                p0[1] + 0.5 * dt * (k1[1] + k2[1]) + sh * ny,
+                reflect_ground(
+                    p0[2] + 0.5 * dt * (k1[2] + k2[2]) + self.kv.displacement(p0[2], dt, nz),
+                ),
             ];
-            if p[2] < 0.0 {
-                p[2] = -p[2]; // reflect at the ground
-            }
             self.x[i] = p[0];
             self.y[i] = p[1];
             self.z[i] = p[2];
-            if self.flow.updraft(p, t + dt) >= threshold {
+            let w = self.flow.updraft(p, t1);
+            if w >= threshold {
                 self.ingested[i] = true;
+            }
+            if let (Some(th), Some(st)) = (&self.thermo, &mut self.v1) {
+                let core = self.flow.core_weight(p, t1);
+                let tc = th.particle_t_c(p[2], core, p[2] <= top);
+                st.temp_c[i] = tc;
+                if p[2] >= self.cloud_base && w >= threshold {
+                    st.t_min_cloud[i] = st.t_min_cloud[i].min(tc);
+                    if th.in_window(tc) {
+                        if st.t_window_first[i].is_infinite() {
+                            st.t_window_first[i] = t1 - self.t_emit[i];
+                        }
+                        st.time_in_window[i] += dt;
+                        st.t_min_window[i] = st.t_min_window[i].min(tc);
+                    }
+                }
             }
         }
         self.steps += 1;
@@ -137,13 +358,40 @@ impl Sim {
     /// Positions of emitted particles as `x, y, z` triples relative to the storm centre, f32.
     pub fn storm_relative_positions(&self, out: &mut Vec<f32>) {
         out.clear();
-        let c = self.flow.center_at(self.t);
+        let c = self.flow.center(self.t);
         for i in 0..self.x.len() {
             if self.emitted(i) {
                 out.push((self.x[i] - c[0]) as f32);
                 out.push((self.y[i] - c[1]) as f32);
                 out.push(self.z[i] as f32);
             }
+        }
+    }
+
+    /// One value per emitted particle, in the order of [`Self::storm_relative_positions`].
+    pub fn attribute(&self, kind: Attribute, out: &mut Vec<f32>) {
+        out.clear();
+        let v1 = self.v1.as_ref();
+        for i in 0..self.x.len() {
+            if !self.emitted(i) {
+                continue;
+            }
+            let value = match kind {
+                Attribute::Age => self.t - self.t_emit[i],
+                Attribute::Height => self.z[i],
+                Attribute::Ingested => f64::from(u8::from(self.ingested[i])),
+                Attribute::Temperature => v1.map_or(f64::NAN, |s| s.temp_c[i]),
+                Attribute::WindowTime => v1.map_or(f64::NAN, |s| s.time_in_window[i]),
+                Attribute::ActivatedO24 => v1.map_or(f64::NAN, |s| {
+                    let tm = s.t_min_cloud[i];
+                    if tm.is_finite() {
+                        agi::o24(tm)
+                    } else {
+                        0.0
+                    }
+                }),
+            };
+            out.push(value as f32);
         }
     }
 
@@ -154,8 +402,10 @@ impl Sim {
 
     pub fn summary(&self) -> Summary {
         let n = self.x.len();
-        let c = self.flow.center_at(self.t);
+        let c = self.flow.center(self.t);
+        let threshold = self.cfg.storm.ingest_w_threshold;
         let (mut emitted, mut above, mut ingested) = (0usize, 0usize, 0usize);
+        let mut fate = [0usize; 5];
         let (mut sx, mut sy, mut sz, mut zmax) = (0.0, 0.0, 0.0, 0.0_f64);
         for i in 0..n {
             if !self.emitted(i) {
@@ -166,17 +416,30 @@ impl Sim {
             sy += self.y[i];
             sz += self.z[i];
             zmax = zmax.max(self.z[i]);
-            if self.z[i] > self.cfg.storm.cloud_base {
+            let aloft = self.z[i] > self.cloud_base;
+            if aloft {
                 above += 1;
             }
             if self.ingested[i] {
                 ingested += 1;
             }
+            let p = [self.x[i], self.y[i], self.z[i]];
+            let k = if self.flow.updraft(p, self.t) >= threshold {
+                0
+            } else {
+                match (self.ingested[i], aloft) {
+                    (true, true) => 1,
+                    (true, false) => 2,
+                    (false, false) => 3,
+                    (false, true) => 4,
+                }
+            };
+            fate[k] += 1;
         }
         let m = emitted.max(1) as f64;
         let mean = [sx / m, sy / m, sz / m];
         Summary {
-            fidelity: FIDELITY.to_string(),
+            fidelity: self.fidelity().to_string(),
             seed: self.cfg.seed,
             time_s: self.t,
             particles: n,
@@ -184,9 +447,76 @@ impl Sim {
             mass_g: self.cfg.source.mass_g * emitted as f64 / n as f64,
             mean_position: mean,
             mean_storm_relative: [mean[0] - c[0], mean[1] - c[1], mean[2]],
+            cloud_base_m: self.cloud_base,
             frac_above_cloud_base: above as f64 / m,
             frac_ingested: ingested as f64 / m,
             max_height_m: zmax,
+            fate: Fate {
+                in_updraft: fate[0] as f64 / m,
+                detrained_aloft: fate[1] as f64 / m,
+                detrained_below_base: fate[2] as f64 / m,
+                missed_below_base: fate[3] as f64 / m,
+                missed_aloft: fate[4] as f64 / m,
+            },
+            v1: self.v1_summary(emitted),
         }
+    }
+
+    fn v1_summary(&self, emitted: usize) -> Option<V1Summary> {
+        let (th, st) = (self.thermo.as_ref()?, self.v1.as_ref()?);
+        let m = emitted.max(1) as f64;
+        let mut to_window = Vec::new();
+        let mut in_window = Vec::new();
+        let (mut act_win, mut act_tot) = ((0.0, 0.0), (0.0, 0.0));
+        let (mut n_win_extrap, mut n_cold, mut n_cold_extrap) = (0usize, 0usize, 0usize);
+        for i in 0..self.x.len() {
+            if !self.emitted(i) {
+                continue;
+            }
+            if st.t_window_first[i].is_finite() {
+                to_window.push(st.t_window_first[i]);
+                in_window.push(st.time_in_window[i]);
+                let tw = st.t_min_window[i];
+                act_win.0 += agi::o24(tw);
+                act_win.1 += agi::m25(tw);
+                if !agi::measured(tw) {
+                    n_win_extrap += 1;
+                }
+            }
+            let tc = st.t_min_cloud[i];
+            if tc.is_finite() && tc < 0.0 {
+                act_tot.0 += agi::o24(tc);
+                act_tot.1 += agi::m25(tc);
+                n_cold += 1;
+                if !agi::measured(tc) {
+                    n_cold_extrap += 1;
+                }
+            }
+        }
+        let reached = to_window.len();
+        let agi_summary = (self.cfg.source.agent == Agent::Agi).then(|| AgiSummary {
+            activated_in_window: SchemePair {
+                o24: act_win.0 / m,
+                m25: act_win.1 / m,
+            },
+            activated_total: SchemePair {
+                o24: act_tot.0 / m,
+                m25: act_tot.1 / m,
+            },
+            frac_in_window_extrapolated: n_win_extrap as f64 / reached.max(1) as f64,
+            frac_total_extrapolated: n_cold_extrap as f64 / n_cold.max(1) as f64,
+            measured_range_c: agi::MEASURED_RANGE_C,
+        });
+        let (we, wc) = (th.window_env(), th.window_core());
+        Some(V1Summary {
+            lcl_m: th.lcl_m(),
+            window_c: th.window_c(),
+            window_env_m: [we.warm_edge_m, we.cold_edge_m],
+            window_core_m: [wc.warm_edge_m, wc.cold_edge_m],
+            frac_reached_window: reached as f64 / m,
+            time_to_window_s: quantiles(to_window),
+            time_in_window_s: quantiles(in_window),
+            agi: agi_summary,
+        })
     }
 }

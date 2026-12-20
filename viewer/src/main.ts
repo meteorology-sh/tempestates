@@ -1,54 +1,166 @@
 import init, { Simulation } from "./wasm/sim_wasm.js";
-import baseline from "../../examples/v0-baseline.json?raw";
-import { Renderer } from "./render";
+import v0Baseline from "../../examples/v0-baseline.json?raw";
+import v1Wk82 from "../../examples/v1-wk82.json?raw";
+import { RAMP, Renderer } from "./render";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const EXAMPLES: Record<string, string> = {
+  "v1-wk82": v1Wk82,
+  "v0-baseline": v0Baseline,
+};
+
+// The badge is always visible: every picture carries its fidelity layer and what it leaves out.
+const BADGE: Record<string, string> = {
+  V0: "V0 · prescribed kinematic storm · plume transport only · no nucleation, no rain",
+  V1: "V1 · prescribed kinematic storm + sounding parcel · AgI activation from two schemes that disagree, mostly extrapolated · no ice growth, no rain",
+};
+
+interface ColourMode {
+  label: string;
+  v1Only: boolean;
+  range: (cfg: any) => [number, number];
+  unit: string;
+}
+
+const MODES: Record<string, ColourMode> = {
+  height: { label: "height", v1Only: false, range: (c) => [0, c.storm.top], unit: "m" },
+  age: { label: "age since emission", v1Only: false, range: (c) => [0, c.duration], unit: "s" },
+  ingested: { label: "ever ingested (0/1)", v1Only: false, range: () => [0, 1], unit: "" },
+  temperature: { label: "temperature", v1Only: true, range: () => [-50, 30], unit: "°C" },
+  window_time: { label: "in-cloud time in window", v1Only: true, range: () => [0, 240], unit: "s" },
+  activated_o24: { label: "AgI frozen fraction, O24 (lab)", v1Only: true, range: () => [0, 0.97], unit: "" },
+};
+
+const pct = (x: number) => `${(100 * x).toFixed(1)} %`;
+const pct2 = (x: number) => `${(100 * x).toFixed(2)} %`;
+const min = (s: number) => `${(s / 60).toFixed(1)} min`;
+
+function metrics(s: any): string {
+  const f = s.fate;
+  const lines = [
+    `ingested            ${pct(s.frac_ingested)}`,
+    `cloud base          ${s.cloud_base_m.toFixed(0)} m`,
+    `fate now: in updraft ${pct(f.in_updraft)}, detrained aloft ${pct(f.detrained_aloft)},`,
+    `  missed below base ${pct(f.missed_below_base)}, missed aloft ${pct(f.missed_aloft)}`,
+  ];
+  const v = s.v1;
+  if (v) {
+    lines.push(`reached window      ${pct(v.frac_reached_window)}`);
+    if (v.time_to_window_s) {
+      const q = v.time_to_window_s;
+      lines.push(`time to window      ${min(q.p50)} (p10 ${min(q.p10)}, p90 ${min(q.p90)})`);
+      lines.push(`time in window p50  ${v.time_in_window_s.p50.toFixed(0)} s`);
+    }
+    if (v.agi) {
+      const a = v.agi;
+      lines.push(`AgI activated (all in-cloud exposure):`);
+      lines.push(`  O24 lab ${pct2(a.activated_total.o24)}  vs  M25 field ${pct2(a.activated_total.m25)}`);
+      lines.push(`  ${pct(a.frac_total_extrapolated)} of it outside the measured ${a.measured_range_c[0]}…${a.measured_range_c[1]} °C`);
+    }
+  }
+  return lines.join("\n");
+}
 
 async function main() {
   await init();
 
-  // The badge is always visible: every picture carries its fidelity layer.
-  $("badge").textContent = `${Simulation.fidelity()} · prescribed kinematic storm · plume transport only · no nucleation, no rain`;
-
   const renderer = new Renderer($("view") as HTMLCanvasElement);
   const configBox = $<HTMLTextAreaElement>("config");
-  configBox.value = baseline;
+  const exampleSel = $<HTMLSelectElement>("example");
+  const colourSel = $<HTMLSelectElement>("colour");
+  for (const name of Object.keys(EXAMPLES)) exampleSel.add(new Option(name, name));
+  for (const [key, m] of Object.entries(MODES)) colourSel.add(new Option(m.label, key));
+  // URL parameters open a view directly: ?example=v1-wk82&colour=temperature&t=900
+  const params = new URLSearchParams(location.search);
+  if (params.get("example") && EXAMPLES[params.get("example")!]) exampleSel.value = params.get("example")!;
+  if (params.get("colour") && MODES[params.get("colour")!]) colourSel.value = params.get("colour")!;
+  configBox.value = EXAMPLES[exampleSel.value];
 
   let sim: Simulation | null = null;
+  let cfg: any = null;
   let playing = true;
+
+  function legend() {
+    const m = MODES[colourSel.value];
+    const [lo, hi] = cfg ? m.range(cfg) : [0, 1];
+    const stops = RAMP.map(([r, g, b], i) => `rgb(${r * 255},${g * 255},${b * 255}) ${(i / (RAMP.length - 1)) * 100}%`);
+    $("ramp").style.background = `linear-gradient(to right, ${stops.join(",")})`;
+    $("ramp-lo").textContent = `${lo} ${m.unit}`;
+    $("ramp-hi").textContent = `${hi} ${m.unit}`;
+  }
 
   function start() {
     $("error").textContent = "";
     try {
       sim?.free();
       sim = new Simulation(configBox.value);
-      const cfg = JSON.parse(configBox.value);
+      cfg = JSON.parse(configBox.value);
+      const fid = sim.fidelity();
+      $("badge").textContent = BADGE[fid] ?? fid;
+      for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && fid !== "V1";
+      if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
+      const v1 = JSON.parse(sim.summary_json()).v1;
       renderer.setStorm({
         radiusKm: cfg.storm.updraft_radius / 1000,
-        cloudBaseKm: cfg.storm.cloud_base / 1000,
+        cloudBaseKm: sim.cloud_base() / 1000,
         topKm: cfg.storm.top / 1000,
+        windowKm: v1 ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
       });
+      $("window-note").textContent = v1
+        ? `Cyan rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
+        : "";
+      legend();
     } catch (e) {
       sim = null;
       $("error").textContent = String(e instanceof Error ? e.message : e);
     }
   }
 
+  exampleSel.addEventListener("change", () => {
+    configBox.value = EXAMPLES[exampleSel.value];
+    start();
+  });
+  colourSel.addEventListener("change", legend);
   $("play").addEventListener("click", () => {
     playing = !playing;
     $("play").textContent = playing ? "Pause" : "Play";
   });
   $("reset").addEventListener("click", start);
   $("apply").addEventListener("click", start);
+  $("export").addEventListener("click", () => {
+    if (!sim) return;
+    // An export is the configuration (with its seed) plus the summary, which carries the layer.
+    const blob = new Blob([JSON.stringify({ config: JSON.parse(configBox.value), summary: JSON.parse(sim.summary_json()) }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `tempestates-${sim.fidelity()}-seed${cfg.seed}-t${sim.time().toFixed(0)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
   start();
+  const skipTo = Number(params.get("t"));
+  const first = sim as Simulation | null; // assigned inside start(); TS cannot see that
+  if (first && skipTo > 0) {
+    while (!first.finished() && first.time() < skipTo) first.step(1);
+    playing = false;
+    $("play").textContent = "Play";
+  }
 
   const speed = $<HTMLInputElement>("speed");
-  function frame() {
+  let lastSummary = 0;
+  function frame(now: number) {
     if (sim) {
       if (playing && !sim.finished()) sim.step(Number(speed.value));
-      renderer.setParticles(sim.positions());
+      const mode = MODES[colourSel.value];
+      renderer.setParticles(sim.positions(), sim.attribute(colourSel.value), mode.range(cfg));
       $("clock").textContent = `t = ${sim.time().toFixed(0)} s${sim.finished() ? " (finished)" : ""}`;
-      $("summary").textContent = sim.summary_json();
+      if (now - lastSummary > 250 || sim.finished()) {
+        const json = sim.summary_json();
+        $("metrics").textContent = metrics(JSON.parse(json));
+        $("summary").textContent = json;
+        lastSummary = now;
+      }
     }
     renderer.draw();
     requestAnimationFrame(frame);

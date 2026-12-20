@@ -4,7 +4,7 @@ A flare plume visualizer for the meteorology of cloud seeding.
 
 It simulates where the agent from one flare release goes relative to a convective storm cell, and shows it in the browser. The engine is Rust, compiled to WebAssembly for the viewer and natively for batch sweeps. The plan and its reasoning are in the Oracle proposal `proposals/flare-plume-visualizer.md` (in the `oracle` repository).
 
-**Current state: skeleton, fidelity layer V0.** The storm is prescribed, not simulated; the plume is advected through it; there is no nucleation and no rain. The viewer shows this on screen at all times. Do not read any output as a prediction.
+**Current state: fidelity layers V0 and V1 (partial).** The storm is prescribed, not simulated; the plume is advected through it as a passive tracer. A configuration with a `thermo` block (a sounding) runs at V1: it adds a surface parcel and cloud base from the sounding, the time each particle takes to reach the seeding temperature window and how long it stays, and silver iodide activation under two published schemes that disagree by one to two orders of magnitude. There are no particle concentrations yet, no ice growth, and no rain. The viewer shows the layer and what it leaves out at all times. Do not read any output as a prediction.
 
 ## Layout
 
@@ -15,8 +15,8 @@ It simulates where the agent from one flare release goes relative to a convectiv
 | `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core` |
 | `viewer/` | Vite + TypeScript front end, WebGL2 renderer |
 | `examples/` | Run configurations (JSON) |
-| `scripts/` | WASM build and native/WASM golden check |
-| `docs/` | `ARCHITECTURE.md`, `PARAMETERS.md` |
+| `scripts/` | WASM build, native/WASM golden check, Weisman–Klemp sounding generator |
+| `docs/` | `ARCHITECTURE.md`, `PARAMETERS.md` (source of every default), `VALIDATION.md` (what is checked and what is not) |
 
 ## Quick start
 
@@ -25,13 +25,16 @@ Needs Rust (the toolchain file pins stable and the `wasm32-unknown-unknown` targ
 ```sh
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 
-cargo test                                   # physics checks and the golden file
+cargo test                                   # physics checks and the golden files
 cargo run --release -p sim-cli -- run examples/v0-baseline.json
+cargo run --release -p sim-cli -- run examples/v1-wk82.json      # V1: sounding, window, AgI activation
 
 scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs   # WASM matches native
 
 cd viewer && npm install && npm run dev      # builds the WASM, serves the viewer
 ```
+
+The viewer takes URL parameters to open a view directly, e.g. `?example=v1-wk82&colour=temperature&t=1500`.
 
 ## Rules
 

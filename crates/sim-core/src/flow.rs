@@ -1,4 +1,4 @@
-//! Prescribed flow fields (V0).
+//! Prescribed flow fields (V0; V1 uses the same flow).
 //!
 //! The updraft is axisymmetric about the moving storm centre:
 //! `w = w_max · exp(-(r/R)²) · sin(πz/top)`. The horizontal inflow and outflow follow
@@ -13,6 +13,19 @@ pub trait Flow {
     fn velocity(&self, p: Vec3, t: f64) -> Vec3;
     /// Updraft speed felt at a point, for the ingestion flag.
     fn updraft(&self, p: Vec3, t: f64) -> f64;
+    /// Horizontal updraft-core weight in [0, 1] (1 on the axis); used to blend the
+    /// particle temperature from the environment to the parcel (V1).
+    fn core_weight(&self, _p: Vec3, _t: f64) -> f64 {
+        0.0
+    }
+    /// Height to which the updraft column extends, m.
+    fn column_top(&self) -> f64 {
+        f64::INFINITY
+    }
+    /// Storm centre at time `t` (ground frame), the origin of the storm-relative frame.
+    fn center(&self, _t: f64) -> [f64; 2] {
+        [0.0, 0.0]
+    }
 }
 
 /// Kinematic storm: environmental wind plus a mass-conserving updraft.
@@ -104,5 +117,19 @@ impl Flow for KinematicStorm {
         let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
         let g = libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius));
         self.w_max * g * libm::sin(core::f64::consts::PI / self.top * p[2])
+    }
+
+    fn core_weight(&self, p: Vec3, t: f64) -> f64 {
+        let c = self.center_at(t);
+        let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
+        libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius))
+    }
+
+    fn column_top(&self) -> f64 {
+        self.top
+    }
+
+    fn center(&self, t: f64) -> [f64; 2] {
+        self.center_at(t)
     }
 }

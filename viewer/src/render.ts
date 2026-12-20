@@ -1,22 +1,45 @@
-// WebGL2 renderer: plume particles plus a few reference lines for the storm.
-// Scene units are km. Storm-relative frame: x east, y north, z up (drawn as the vertical axis).
+// WebGL2 renderer: plume particles coloured by one per-particle value, plus reference
+// lines for the storm (ground grid, updraft axis, rings at cloud base, top, and the
+// seeding-window edges). Scene units are km. Storm-relative frame: x east, y north,
+// z up (drawn as the vertical axis).
 import { lookAt, multiply, perspective, type Mat4 } from "./mat4";
+
+// Colour ramp shared by the shader and the legend: violet -> blue -> teal -> yellow.
+// Its dark end is kept light enough to read on the dark background.
+export const RAMP: [number, number, number][] = [
+  [0.45, 0.36, 0.9],
+  [0.25, 0.58, 0.95],
+  [0.2, 0.78, 0.7],
+  [0.68, 0.87, 0.3],
+  [1.0, 0.85, 0.2],
+];
 
 const PARTICLE_VS = `#version 300 es
 uniform mat4 u_vp;
-uniform float u_zmax;
+uniform vec2 u_range;
 in vec3 a_pos;
-out float v_h;
+in float a_val;
+out float v_t;
+out float v_nan;
 void main() {
   gl_Position = u_vp * vec4(a_pos.x, a_pos.z, -a_pos.y, 1.0);
   gl_PointSize = 2.0;
-  v_h = clamp(a_pos.z / u_zmax, 0.0, 1.0);
+  v_nan = isnan(a_val) ? 1.0 : 0.0;
+  v_t = clamp((a_val - u_range.x) / max(u_range.y - u_range.x, 1e-9), 0.0, 1.0);
 }`;
 const PARTICLE_FS = `#version 300 es
 precision mediump float;
-in float v_h;
+uniform vec3 u_ramp[5];
+in float v_t;
+in float v_nan;
 out vec4 o;
-void main() { o = vec4(mix(vec3(0.95, 0.75, 0.25), vec3(0.45, 0.8, 1.0), v_h), 0.85); }`;
+void main() {
+  if (v_nan > 0.5) { o = vec4(0.6, 0.6, 0.6, 0.6); return; }
+  float x = v_t * 4.0;
+  int i = int(min(floor(x), 3.0));
+  vec3 c = mix(u_ramp[i], u_ramp[i + 1], x - float(i));
+  o = vec4(c, 0.85);
+}`;
 const LINE_VS = `#version 300 es
 uniform mat4 u_vp;
 in vec3 a_pos;
@@ -47,6 +70,14 @@ export interface StormGeometry {
   radiusKm: number;
   cloudBaseKm: number;
   topKm: number;
+  /** Seeding-window edges on the updraft axis [warm, cold], km; absent in V0. */
+  windowKm?: [number | null, number | null];
+}
+
+interface LineSet {
+  first: number;
+  count: number;
+  color: [number, number, number, number];
 }
 
 export class Renderer {
@@ -54,42 +85,51 @@ export class Renderer {
   private pProg: WebGLProgram;
   private lProg: WebGLProgram;
   private pBuf: WebGLBuffer;
+  private vBuf: WebGLBuffer;
   private lBuf: WebGLBuffer;
   private pVao: WebGLVertexArrayObject;
   private lVao: WebGLVertexArrayObject;
   private count = 0;
-  private lineVerts = 0;
+  private lines: LineSet[] = [];
   private zmax = 12;
+  private range: [number, number] = [0, 1];
   // orbit camera
   private yaw = 0.8;
   private pitch = 0.45;
   private dist = 30;
 
   constructor(private canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2");
+    const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true });
     if (!gl) throw new Error("WebGL2 is not available in this browser");
     this.gl = gl;
     this.pProg = program(gl, PARTICLE_VS, PARTICLE_FS);
     this.lProg = program(gl, LINE_VS, LINE_FS);
     this.pBuf = gl.createBuffer()!;
+    this.vBuf = gl.createBuffer()!;
     this.lBuf = gl.createBuffer()!;
-    this.pVao = this.makeVao(this.pProg, this.pBuf);
-    this.lVao = this.makeVao(this.lProg, this.lBuf);
+
+    this.pVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.pVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.pBuf);
+    const pLoc = gl.getAttribLocation(this.pProg, "a_pos");
+    gl.enableVertexAttribArray(pLoc);
+    gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vBuf);
+    const vLoc = gl.getAttribLocation(this.pProg, "a_val");
+    gl.enableVertexAttribArray(vLoc);
+    gl.vertexAttribPointer(vLoc, 1, gl.FLOAT, false, 0, 0);
+
+    this.lVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.lVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.lBuf);
+    const lLoc = gl.getAttribLocation(this.lProg, "a_pos");
+    gl.enableVertexAttribArray(lLoc);
+    gl.vertexAttribPointer(lLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     this.bindInput();
-  }
-
-  private makeVao(prog: WebGLProgram, buf: WebGLBuffer): WebGLVertexArrayObject {
-    const gl = this.gl;
-    const vao = gl.createVertexArray()!;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    const loc = gl.getAttribLocation(prog, "a_pos");
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(null);
-    return vao;
   }
 
   private bindInput() {
@@ -107,38 +147,64 @@ export class Renderer {
     }, { passive: false });
   }
 
-  /** Reference geometry: ground grid, updraft axis, and rings at cloud base and top. */
+  /** Reference geometry: ground grid, updraft axis, rings at cloud base, top, and window edges. */
   setStorm(g: StormGeometry) {
     const gl = this.gl;
     const v: number[] = [];
+    this.lines = [];
+    const begin = () => v.length / 3;
+    const end = (first: number, color: [number, number, number, number]) =>
+      this.lines.push({ first, count: v.length / 3 - first, color });
     const seg = (a: number[], b: number[]) => v.push(...a, ...b);
+    const ring = (z: number, r: number) => {
+      const n = 64;
+      for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+        seg([r * Math.cos(a0), r * Math.sin(a0), z], [r * Math.cos(a1), r * Math.sin(a1), z]);
+      }
+    };
+
+    let first = begin();
     const half = 20;
     for (let i = -half; i <= half; i += 5) {
       seg([i, -half, 0], [i, half, 0]);
       seg([-half, i, 0], [half, i, 0]);
     }
     seg([0, 0, 0], [0, 0, g.topKm]);
-    for (const z of [g.cloudBaseKm, g.topKm]) {
-      const n = 64;
-      for (let k = 0; k < n; k++) {
-        const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
-        seg([g.radiusKm * Math.cos(a0), g.radiusKm * Math.sin(a0), z], [g.radiusKm * Math.cos(a1), g.radiusKm * Math.sin(a1), z]);
+    ring(g.cloudBaseKm, g.radiusKm);
+    ring(g.topKm, g.radiusKm);
+    end(first, [0.35, 0.4, 0.5, 0.7]);
+
+    if (g.windowKm) {
+      first = begin();
+      for (const z of g.windowKm) if (z !== null) ring(z, g.radiusKm * 1.15);
+      const [w, c] = g.windowKm;
+      if (w !== null && c !== null) {
+        // Vertical ticks joining the two edges mark the window as a slab.
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2, r = g.radiusKm * 1.15;
+          seg([r * Math.cos(a), r * Math.sin(a), w], [r * Math.cos(a), r * Math.sin(a), c]);
+        }
       }
+      end(first, [0.4, 0.85, 1.0, 0.8]);
     }
-    this.lineVerts = v.length / 3;
+
     this.zmax = g.topKm;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
   }
 
-  /** Storm-relative particle positions in metres, flat x,y,z triples. */
-  setParticles(posM: Float32Array) {
+  /** Storm-relative particle positions in metres (flat x,y,z) and one value per particle. */
+  setParticles(posM: Float32Array, values: Float32Array, range: [number, number]) {
     const gl = this.gl;
     const km = new Float32Array(posM.length);
     for (let i = 0; i < posM.length; i++) km[i] = posM[i] / 1000;
     this.count = km.length / 3;
+    this.range = range;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pBuf);
     gl.bufferData(gl.ARRAY_BUFFER, km, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, values, gl.DYNAMIC_DRAW);
   }
 
   draw() {
@@ -162,13 +228,17 @@ export class Renderer {
 
     gl.useProgram(this.lProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.lProg, "u_vp"), false, vp);
-    gl.uniform4f(gl.getUniformLocation(this.lProg, "u_color"), 0.35, 0.4, 0.5, 0.7);
     gl.bindVertexArray(this.lVao);
-    gl.drawArrays(gl.LINES, 0, this.lineVerts);
+    const colorLoc = gl.getUniformLocation(this.lProg, "u_color");
+    for (const set of this.lines) {
+      gl.uniform4f(colorLoc, ...set.color);
+      gl.drawArrays(gl.LINES, set.first, set.count);
+    }
 
     gl.useProgram(this.pProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.pProg, "u_vp"), false, vp);
-    gl.uniform1f(gl.getUniformLocation(this.pProg, "u_zmax"), this.zmax);
+    gl.uniform2f(gl.getUniformLocation(this.pProg, "u_range"), this.range[0], this.range[1]);
+    gl.uniform3fv(gl.getUniformLocation(this.pProg, "u_ramp"), RAMP.flat());
     gl.bindVertexArray(this.pVao);
     gl.drawArrays(gl.POINTS, 0, this.count);
     gl.bindVertexArray(null);
