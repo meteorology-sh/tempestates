@@ -104,17 +104,18 @@ A config names its flare with `source.flare`. Validation then requires the agent
 | Id | Agent | Mass per flare | Burn | Other numbers | Source (full text in Oracle) |
 |---|---|---|---|---|---|
 | `zeus-mk2` | AgI | 200 g | 5–6 min | Around 20 g (10 %) ice-active | `miller2024uav`; `hennenberger2023cloudlab` |
-| `ice-bip-150` | AgI | 150 g | Not given | The ICE ice-nucleus yield was measured on this formulation, so no transfer is flagged | `gilbert2016alberta` |
+| `ice-bip-150` | AgI | 150 g, of which 16.2 g silver iodide | About 4 min | The ICE ice-nucleus yield was measured on this formulation, so no transfer is flagged. The burn time is from ground sites in a California program; the same flare is burned on wing racks | `gilbert2016alberta`; `slocounty2020cloudseeding` |
 | `twma-agi-27` | AgI | 27 g | Not given | Burn-in-place on wing racks. Texas practice: cloud-base seeding only, a flare lit when the pilot meets an updraft of at least 300 ft/min (1.5 m/s), along the updraft's leading edge | `laroche2017texas` (the 2016 Texas programs) |
-| `ice-hygroscopic-1kg` | Hygroscopic | 1000 g | Not given | Made by Ice Crystal Engineering. No particle number: the `sa-hygroscopic-1kg` numbers are for another flare, so a run with this flare reports no concentrations and cannot carry a `background_ccn` comparison | `laroche2017texas` (the 2016 Texas programs) |
+| `ice-hygroscopic-1kg` | Hygroscopic | 1000 g | Not given | Made by Ice Crystal Engineering (a burn-in-place 1000 g hygroscopic flare is one of its three products, `slocounty2020cloudseeding`); salt content not given. No particle number: the `sa-hygroscopic-1kg` numbers are for another flare, so a run with this flare reports no concentrations and cannot carry a `background_ccn` comparison | `laroche2017texas` (the 2016 Texas programs) |
 | `sa-hygroscopic-1kg` | Hygroscopic | 1000 g | 5 min | 6.4 × 10¹⁵ particles per flare (6.4 × 10¹² g⁻¹); 0.5 % of particles larger than 1 µm | `rosenfeld2010hygroscopic`, integrating the measured size distribution of Cooper et al. (1997). The lognormal fit in Cooper et al. gives 8 × 10¹⁴, a factor of 8 fewer |
 
-**The `G` and `H` columns of the WTWMA tables** count glaciogenic and hygroscopic flares (attribution epic §1). In the 2016 Texas programs those were `twma-agi-27` and `ice-hygroscopic-1kg` (`laroche2017texas`). That the 2025 WTWMA season burned the same two flares is an assumption until the treatment ledger (attribution epic WP 2) confirms it. With it, a `G` count converts to AgI mass at 27 g per flare and an `H` count to hygroscopic mass at 1 kg per flare.
+**The `G` and `H` columns of the WTWMA tables** count glaciogenic and hygroscopic flares (attribution epic §1). The South Texas association's 2025 report writes its daily counts the same way ("Uvalde County (10G+0H). 10 glaciogenic flares and 0 hygroscopic flares were burned") and states "1 glaciogenic flare = 5.5 grams AgI and 1 hygroscopic flare = 500 grams NaCl" (`stwma2025operations`). That gives the agent per flare for that program, but not the flare's total mass or maker, so it is not a catalogue entry. In the 2016 Texas programs the flares were `twma-agi-27` and `ice-hygroscopic-1kg` (`laroche2017texas`). That the 2025 WTWMA season burned the same two flares is an assumption until the treatment ledger (attribution epic WP 2) confirms it. With it, a `G` count converts to flare mass at 27 g per flare and an `H` count at 1 kg per flare. If a 27 g flare carried the South Texas 5.5 g of AgI, its AgI share would be 20 %, against 10.8 % for the ICE 150 g flare. That is a comparison, not an assumption the engine makes.
 
 Not in the catalogue, and why:
 - **The ICE 20 g ejectable flare** (`gilbert2016alberta`): it falls while burning, and the engine has no falling source.
 - **A burn-time profile:** emission is uniform over the burn. No source gives a profile. `chen2024agi` vented the first 20 s of a roughly 90 s test-flare burn before sampling, "after the burning stabilized"; that is a sampling choice, not a profile.
-- **A size distribution for AgI flares:** `chen2024agi` gives a 52 nm mode at 70 m/s and a 90 nm size for full activity, but no number per gram.
+- **A size distribution for AgI flares:** `chen2024agi` gives a 52 nm mode at 70 m/s and a 90 nm size for full activity, but no number per gram. No Texas source gives one either (`twdc2000woodley`, `stwma2025operations`).
+- **Program-level flare classes** (`twdc2000woodley`, a 2000 Texas Water Development Board assessment): hygroscopic flares "about 1 kilogram mass, and comprised largely of calcium chloride (CaCl) or potassium chloride (KCl)"; burn-in-place AgI flares "from 40 grams up to 150 grams"; "The industry standard for ejectable pyrotechnics is 20 grams". These are classes, not particular flares.
 
 ### Example `v1-wk82-hygroscopic`
 
@@ -155,11 +156,13 @@ Different clouds and releases, so none of this is a check. The best release in `
 
 | Parameter | Value | Source |
 |---|---|---|
-| ICE pyrotechnic yield | 1.04 × 10¹¹ g⁻¹ at −4.0 °C; 6.00 × 10¹² g⁻¹ at −6.3 °C; 3.07 × 10¹³ g⁻¹ at −10.5 °C, per gram of pyrotechnic | `gilbert2016alberta` Table 2, citing DeMott (1999): CSU isothermal cloud chamber, LWC 1.5 g m⁻³, Ice Crystal Engineering glaciogenic pyrotechnic. DeMott (1999) itself is not obtainable (Oracle FUTURE_WORK) |
+| ICE pyrotechnic yield | 1.04 × 10¹¹ g⁻¹ at −4.0 °C; 6.00 × 10¹² g⁻¹ at −6.3 °C; 3.07 × 10¹³ g⁻¹ at −10.5 °C, per gram of pyrotechnic | `gilbert2016alberta` Table 2, citing DeMott (1999): CSU isothermal cloud chamber, LWC 1.5 g m⁻³, Ice Crystal Engineering glaciogenic pyrotechnic. DeMott (1999) itself is not obtainable (Oracle FUTURE_WORK). The same three values are rows of the fuller CSU table for the ICE flare in `slocounty2020cloudseeding` Table 3-2 (corrected yield per gram of pyrotechnic) |
+| The fuller table | Nine rows at LWC 1.5 g m⁻³ from −3.8 to −10.5 °C, including a repeat at −10.5 °C (2.91 × 10¹³) and rows at −4.2, −4.3, −6.1 and −6.4 °C | `slocounty2020cloudseeding` Table 3-2. Not used by the engine: the rows between −6.1 and −6.4 °C are not monotone (6.62, 6.00, 6.85 × 10¹²), and the three-point table is what the earlier source gives. Against the other rows, the three-point interpolation reads 0.64 to 1.06 of the measured yield, lowest at −6.1 °C (`flares::three_point_yield_against_the_full_chamber_table`) |
+| Order-of-magnitude check | "about 10¹⁴ ice nuclei per gram of formulation at −10 °C" for AgI flares in general | `twdc2000woodley`. The ICE value at −10.5 °C is 3.07 × 10¹³, a factor of about 3 lower |
 | Activation time (T90) | 4.32, 1.12, 0.73 min at the same temperatures | Same table. Not applied: the engine counts the full yield at once |
 | Between the measured temperatures | Log-linear in yield | Numerical choice |
 | Colder than −10.5 °C | Held at 3.07 × 10¹³ g⁻¹ | Not extrapolated upward; the share of nuclei held there is reported |
-| Warmer than −4.0 °C | Zero | No measurement there. AgI is ice-active below about −5 °C (`hennenberger2023cloudlab`). The share of mass in cloud below 0 °C that never got colder than −4.0 °C is reported |
+| Warmer than −4.0 °C | Zero | AgI is ice-active below about −5 °C (`hennenberger2023cloudlab`). The fuller CSU table has one warmer row, 4.18 × 10¹⁰ g⁻¹ at −3.8 °C (`slocounty2020cloudseeding`), so this undercounts a little there. The share of mass in cloud below 0 °C that never got colder than −4.0 °C is reported |
 | `concentration_cell_m` | 500 m | Numerical choice: small against a 3 km updraft radius, large enough to hold many particles. The peak depends on it, so every output reports it with the particle count in the peak cell |
 
 What these numbers are and are not:

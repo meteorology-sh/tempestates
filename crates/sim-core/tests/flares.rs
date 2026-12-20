@@ -19,13 +19,24 @@ fn catalogue_reproduces_the_cited_numbers() {
     assert!(mk2.particles_per_g.is_none() && !mk2.ice_yield_formulation);
 
     // gilbert2016alberta: "150 gram glaciogenic pyrotechnics, which are burned while
-    // remaining affixed to the aircraft wings"; ICE yields in its Table 2. No burn time.
+    // remaining affixed to the aircraft wings"; ICE yields in its Table 2.
+    // slocounty2020cloudseeding: "emit fast-acting silver iodide complexes during a burn time
+    // of approximately four minutes. These flares are referred to as 150-gram flares but this
+    // weight includes all the components of the flare ... The amount of silver iodide in the
+    // flare has been determined to be 16.2 grams."
     let bip = flares::find("ice-bip-150").unwrap();
     assert_eq!(
         (bip.agent, bip.mass_g, bip.burn_s),
-        (Agent::Agi, 150.0, None)
+        (Agent::Agi, 150.0, Some([240.0, 240.0]))
     );
+    assert_eq!(bip.agi_g, Some(16.2));
+    // AgI content is not the "ice-active" share some sources give; they stay separate.
+    assert_eq!(bip.active_mass_fraction, None);
     assert!(bip.ice_yield_formulation);
+    // Only the ICE 150 g flare has a sourced AgI content.
+    assert!(flares::FLARES
+        .iter()
+        .all(|f| f.id == "ice-bip-150" || f.agi_g.is_none()));
 
     // rosenfeld2010hygroscopic: "1-kg flares, each producing 6.4 x 10^15 particles
     // throughout their burn"; "The burning time of the flares was 5 min"; "0.5% of the
@@ -76,8 +87,12 @@ fn releases_are_checked_against_the_flare() {
     assert!(flares::check_release(mk2, Agent::Agi, 250.0, 330.0).is_err());
     assert!(flares::check_release(mk2, Agent::Hygroscopic, 200.0, 330.0).is_err());
     // No burn time in the source: any burn duration passes.
+    let tx = flares::find("twma-agi-27").unwrap();
+    assert_eq!(flares::check_release(tx, Agent::Agi, 54.0, 10.0), Ok(2));
+    // A single sourced burn time ("approximately four minutes") is checked as given.
     let bip = flares::find("ice-bip-150").unwrap();
-    assert_eq!(flares::check_release(bip, Agent::Agi, 300.0, 10.0), Ok(2));
+    assert_eq!(flares::check_release(bip, Agent::Agi, 300.0, 480.0), Ok(2));
+    assert!(flares::check_release(bip, Agent::Agi, 300.0, 10.0).is_err());
 
     let mut cfg = Config::from_json(V1).unwrap();
     cfg.source.flare = Some("no-such-flare".into());
@@ -144,9 +159,48 @@ fn ice_yield_transfer_is_flagged_by_flare_type() {
     assert!(mk2.yield_source.contains("than zeus-mk2"));
     cfg.source.flare = Some("ice-bip-150".into());
     cfg.source.mass_g = 150.0;
+    cfg.source.burn_duration = 240.0;
     let bip = run(cfg.clone());
     assert!(!bip.formulation_transfer);
     assert!(bip.yield_source.contains("no transfer"));
     cfg.source.flare = None;
     assert!(run(cfg).formulation_transfer);
+}
+
+/// The engine's three-point ICE yield (`gilbert2016alberta` Table 2, from DeMott 1999) is
+/// three rows of the fuller CSU table for the same flare in `slocounty2020cloudseeding`
+/// Table 3-2 (corrected yield per gram of pyrotechnic). Against that table's other rows at
+/// LWC 1.5 g m⁻³, the log-linear interpolation reads 0.64 to 1.06 of the measured yield.
+#[test]
+fn three_point_yield_against_the_full_chamber_table() {
+    use sim_core::thermo::agi;
+    // (°C, corrected yield per gram of pyrotechnic), LWC 1.5 g m⁻³, as printed.
+    let table: [(f64, f64); 9] = [
+        (-3.8, 4.18e10),
+        (-4.0, 1.04e11),
+        (-4.2, 1.84e11),
+        (-4.3, 2.39e11),
+        (-6.1, 6.62e12),
+        (-6.3, 6.00e12),
+        (-6.4, 6.85e12),
+        (-10.5, 3.07e13),
+        (-10.5, 2.91e13),
+    ];
+    for (t, y) in agi::ICE_YIELD_TABLE {
+        assert!(table.contains(&(t, y)), "{t} °C, {y} not in Table 3-2");
+    }
+    let mut lo = f64::INFINITY;
+    let mut hi: f64 = 0.0;
+    for (t, y) in table.iter().filter(|(t, _)| *t <= -4.0) {
+        let r = agi::ice_yield_per_g(*t) / y;
+        lo = lo.min(r);
+        hi = hi.max(r);
+    }
+    assert!(
+        (lo - 0.638).abs() < 0.005 && (hi - 1.055).abs() < 0.005,
+        "{lo} {hi}"
+    );
+    // The warmest row (-3.8 °C) is measured, but the engine counts no nuclei warmer than
+    // -4.0 °C: an undercount there, reported in the run's summary as mass held warm.
+    assert_eq!(agi::ice_yield_per_g(-3.8), 0.0);
 }
