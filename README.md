@@ -25,7 +25,7 @@ Open http://localhost:5173/. On ChromeOS (Linux container) the same address work
 
 Threads never change a result: a run is bit-identical on any number of threads.
 
-The time slider seeks: going back re-runs from t = 0, so the state at a time is the same however you got there. "Frame" switches between storm-relative and ground (`&frame=ground`).
+The time slider seeks: going back re-runs from t = 0, so the state at a time is the same however you got there. "Frame" switches between storm-relative and ground (`&frame=ground`). The warm-white marker is the release start: drag it (or type the position under "Release start") to move the release, and the run re-runs to the time shown. With a second run shown, each view's marker moves its own release.
 
 **URL parameters** open a view directly:
 - `?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-downdraft` to show a second run beside it (same camera, one colour scale); on a map, "Open as B" does the same for two release points.
@@ -60,7 +60,7 @@ Checks that WebAssembly matches native:
 ```sh
 scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs     # Node, single-threaded
 cd viewer && npm run build && npx vite preview --port 4173 &
-node scripts/check-browser.mjs http://localhost:4173/                  # headless Chrome, thread pool and one thread
+node scripts/check-browser.mjs http://localhost:4173/                  # headless Chrome: thread pool, one thread, A and B, marker drag
 ```
 
 ## Layout
