@@ -14,6 +14,7 @@ const cases = [
   ["examples/v1-wk82.json", "crates/sim-core/tests/golden/v1_wk82.json"],
   ["examples/v1-wk82-hygroscopic.json", "crates/sim-core/tests/golden/v1_wk82_hygroscopic.json"],
   ["examples/v1-wk82-lifecycle.json", "crates/sim-core/tests/golden/v1_wk82_lifecycle.json"],
+  ["examples/v1-wk82-downdraft.json", "crates/sim-core/tests/golden/v1_wk82_downdraft.json"],
 ];
 
 const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(b), 1);
@@ -60,6 +61,18 @@ for (const [configPath, goldenPath] of cases) {
       ["aerosol.mean_per_cm3", close(got.aerosol.mean_per_cm3, golden.aerosol.mean_per_cm3)],
     );
   }
+  const gs = got.sinks, ws = golden.sinks;
+  checks.push(
+    ["sinks.anvil", close(gs.anvil, ws.anvil)],
+    ["sinks.flank", close(gs.flank, ws.flank)],
+    ["sinks.downdraft presence", (gs.downdraft == null) === (ws.downdraft == null)],
+  );
+  if (ws.ever_in_downdraft != null) {
+    checks.push(
+      ["sinks.ever_in_downdraft", close(gs.ever_in_downdraft, ws.ever_in_downdraft)],
+      ["sinks.outflow", close(gs.outflow, ws.outflow)],
+    );
+  }
   const gl = got.lifecycle, wl = golden.lifecycle;
   checks.push(["lifecycle presence", (gl === undefined) === (wl === undefined)]);
   if (wl) {
@@ -90,6 +103,7 @@ for (const mapPath of [
   "examples/maps/sweep-v1-wk82.map.json",
   "examples/maps/sweep-v1-wk82-hygroscopic.map.json",
   "examples/maps/sweep-v1-wk82-lifecycle.map.json",
+  "examples/maps/sweep-v1-wk82-downdraft.map.json",
 ]) {
   const map = JSON.parse(readFileSync(path.join(root, mapPath), "utf8"));
   const spec = JSON.stringify(map.spec);

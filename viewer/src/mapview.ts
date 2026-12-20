@@ -63,6 +63,11 @@ export const METRIC_INFO: Record<string, MetricInfo> = {
   "ccn.at_entry_p90_per_cm3": { label: "flare particles at cloud-base entry, p90", unit: "/cm³", k: 1, digits: 2 },
   "lifecycle.frac_ingested_first_half_life": FRACTION("ingested in the cloud's first half-life (of emitted)"),
   "lifecycle.share_of_ingested_in_first_half_life": FRACTION("share of ingested taken in the first half-life"),
+  "sinks.anvil": FRACTION("sink at end: anvil (detrained above half the updraft depth)"),
+  "sinks.flank": FRACTION("sink at end: flank (never ingested, above cloud base)"),
+  "sinks.downdraft": FRACTION("sink at end: in the downdraft"),
+  "sinks.outflow": FRACTION("sink at end: outflow (was in the downdraft, now below base)"),
+  "sinks.ever_in_downdraft": FRACTION("passed through the downdraft"),
   "agi.ice_nuclei.per_gram_emitted": { label: "ice nuclei per gram emitted (ICE yield)", unit: "/g", k: 1, digits: 2, sci: true },
   "fate.in_updraft": FRACTION("fate at end: in updraft"),
   "fate.detrained_aloft": FRACTION("fate at end: detrained aloft"),
@@ -384,6 +389,18 @@ export class MapView {
       ctx.arc(cx, cy, Math.abs(ex - cx), 0, 2 * Math.PI);
       ctx.stroke();
       ctx.setLineDash([]);
+      if (storm.downdraft) {
+        // Prescribed downdraft radius at t = 0, in orange.
+        const d = storm.downdraft;
+        const [dx, dy] = this.toPanel(b, d.offset[0], d.offset[1]);
+        const [dex] = this.toPanel(b, d.offset[0] + d.radius, d.offset[1]);
+        ctx.strokeStyle = "rgba(255,150,90,0.95)";
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(dx, dy, Math.abs(dex - dx), 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       const [mx, my] = storm.motion;
       const sp = Math.hypot(mx, my) || 1;
       const len = Math.min(b.w, b.h) * 0.18;

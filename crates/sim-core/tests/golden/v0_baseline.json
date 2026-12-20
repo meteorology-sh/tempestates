@@ -26,5 +26,17 @@
     "detrained_below_base": 0.0003,
     "missed_below_base": 0.26375,
     "missed_aloft": 0.0751
+  },
+  "sinks": {
+    "in_updraft": 0.65985,
+    "downdraft": null,
+    "outflow": null,
+    "anvil": 0.0,
+    "detrained_mid_level": 0.001,
+    "detrained_below_base": 0.0003,
+    "flank": 0.0751,
+    "not_ingested_below_base": 0.26375,
+    "anvil_base_m": 6000.0,
+    "ever_in_downdraft": null
   }
 }

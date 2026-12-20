@@ -203,6 +203,11 @@ pub const METRICS: &[&str] = &[
     "ccn.at_entry_p90_per_cm3",
     "lifecycle.frac_ingested_first_half_life",
     "lifecycle.share_of_ingested_in_first_half_life",
+    "sinks.flank",
+    "sinks.anvil",
+    "sinks.downdraft",
+    "sinks.outflow",
+    "sinks.ever_in_downdraft",
 ];
 
 /// The metrics of one run, in the order of [`METRICS`].
@@ -243,6 +248,11 @@ pub fn metrics_of(s: &Summary) -> RunMetrics {
         s.lifecycle
             .as_ref()
             .map(|l| l.share_of_ingested_in_first_half_life),
+        Some(s.sinks.flank),
+        Some(s.sinks.anvil),
+        s.sinks.downdraft,
+        s.sinks.outflow,
+        s.sinks.ever_in_downdraft,
     ]
 }
 

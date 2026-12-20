@@ -90,5 +90,17 @@
         "mean_per_litre": 146.49497081399892
       }
     }
+  },
+  "sinks": {
+    "in_updraft": 0.5345,
+    "downdraft": null,
+    "outflow": null,
+    "anvil": 0.1102,
+    "detrained_mid_level": 0.00075,
+    "detrained_below_base": 0.00045,
+    "flank": 0.09105,
+    "not_ingested_below_base": 0.26305,
+    "anvil_base_m": 6000.0,
+    "ever_in_downdraft": null
   }
 }

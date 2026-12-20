@@ -120,5 +120,17 @@
         0.00660303448275862
       ]
     }
+  },
+  "sinks": {
+    "in_updraft": 0.5905,
+    "downdraft": null,
+    "outflow": null,
+    "anvil": 0.1184,
+    "detrained_mid_level": 0.0012,
+    "detrained_below_base": 0.0,
+    "flank": 0.0797,
+    "not_ingested_below_base": 0.2102,
+    "anvil_base_m": 6000.0,
+    "ever_in_downdraft": null
   }
 }
