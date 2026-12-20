@@ -25,7 +25,7 @@ Open http://localhost:5173/. On ChromeOS (Linux container) the same address work
 
 Threads never change a result: a run is bit-identical on any number of threads.
 
-The time slider seeks: going back re-runs from t = 0, so the state at a time is the same however you got there.
+The time slider seeks: going back re-runs from t = 0, so the state at a time is the same however you got there. "Frame" switches between storm-relative and ground (`&frame=ground`).
 
 **URL parameters** open a view directly:
 - `?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-downdraft` to show a second run beside it (same camera, one colour scale); on a map, "Open as B" does the same for two release points.

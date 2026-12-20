@@ -1,7 +1,8 @@
 // WebGL2 renderer: plume particles coloured by one per-particle value, plus reference
 // lines for the storm (ground grid, updraft axis, rings at cloud base, top, and the
-// seeding-window edges). Scene units are km. Storm-relative frame: x east, y north,
-// z up (drawn as the vertical axis).
+// seeding-window edges). Scene units are km: x east, y north, z up (drawn as the vertical
+// axis). Particles and storm lines are storm-relative; `setOffset` moves them together
+// over the fixed ground grid, which draws the ground frame.
 import { lookAt, multiply, perspective, type Mat4 } from "./mat4";
 
 // Colour ramp shared by the shader and the legend: violet -> blue -> teal -> yellow.
@@ -17,12 +18,14 @@ export const RAMP: [number, number, number][] = [
 const PARTICLE_VS = `#version 300 es
 uniform mat4 u_vp;
 uniform vec2 u_range;
+uniform vec2 u_offset;
 in vec3 a_pos;
 in float a_val;
 out float v_t;
 out float v_nan;
 void main() {
-  gl_Position = u_vp * vec4(a_pos.x, a_pos.z, -a_pos.y, 1.0);
+  vec3 p = a_pos + vec3(u_offset, 0.0);
+  gl_Position = u_vp * vec4(p.x, p.z, -p.y, 1.0);
   gl_PointSize = 2.0;
   v_nan = isnan(a_val) ? 1.0 : 0.0;
   v_t = clamp((a_val - u_range.x) / max(u_range.y - u_range.x, 1e-9), 0.0, 1.0);
@@ -42,8 +45,12 @@ void main() {
 }`;
 const LINE_VS = `#version 300 es
 uniform mat4 u_vp;
+uniform vec2 u_offset;
 in vec3 a_pos;
-void main() { gl_Position = u_vp * vec4(a_pos.x, a_pos.z, -a_pos.y, 1.0); }`;
+void main() {
+  vec3 p = a_pos + vec3(u_offset, 0.0);
+  gl_Position = u_vp * vec4(p.x, p.z, -p.y, 1.0);
+}`;
 const LINE_FS = `#version 300 es
 precision mediump float;
 uniform vec4 u_color;
@@ -80,6 +87,8 @@ interface LineSet {
   first: number;
   count: number;
   color: [number, number, number, number];
+  // Storm lines move with the storm in the ground frame; the ground grid does not.
+  moves: boolean;
 }
 
 /** Orbit camera. Two renderers that share one move together (side-by-side comparison). */
@@ -102,6 +111,7 @@ export class Renderer {
   private lines: LineSet[] = [];
   private zmax = 12;
   private range: [number, number] = [0, 1];
+  private offset: [number, number] = [0, 0];
   constructor(
     private canvas: HTMLCanvasElement,
     private orbit: Orbit = new Orbit(),
@@ -161,8 +171,8 @@ export class Renderer {
     const v: number[] = [];
     this.lines = [];
     const begin = () => v.length / 3;
-    const end = (first: number, color: [number, number, number, number]) =>
-      this.lines.push({ first, count: v.length / 3 - first, color });
+    const end = (first: number, color: [number, number, number, number], moves = true) =>
+      this.lines.push({ first, count: v.length / 3 - first, color, moves });
     const seg = (a: number[], b: number[]) => v.push(...a, ...b);
     const ring = (z: number, r: number, cx = 0, cy = 0) => {
       const n = 64;
@@ -178,7 +188,9 @@ export class Renderer {
       seg([i, -half, 0], [i, half, 0]);
       seg([-half, i, 0], [half, i, 0]);
     }
+    end(first, [0.35, 0.4, 0.5, 0.7], false);
     // No updraft (radius 0): no column to draw.
+    first = begin();
     if (g.radiusKm > 0) {
       seg([0, 0, 0], [0, 0, g.topKm]);
       ring(g.cloudBaseKm, g.radiusKm);
@@ -224,6 +236,11 @@ export class Renderer {
     return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   }
 
+  /** Shift particles and storm lines over the ground grid, km (the ground frame). */
+  setOffset(xKm: number, yKm: number) {
+    this.offset = [xKm, yKm];
+  }
+
   /** Block until the GPU has finished, so a timing includes the draw (benchmark only). */
   finish() {
     this.gl.finish();
@@ -266,14 +283,17 @@ export class Renderer {
     gl.uniformMatrix4fv(gl.getUniformLocation(this.lProg, "u_vp"), false, vp);
     gl.bindVertexArray(this.lVao);
     const colorLoc = gl.getUniformLocation(this.lProg, "u_color");
+    const lineOffset = gl.getUniformLocation(this.lProg, "u_offset");
     for (const set of this.lines) {
       gl.uniform4f(colorLoc, ...set.color);
+      gl.uniform2f(lineOffset, set.moves ? this.offset[0] : 0, set.moves ? this.offset[1] : 0);
       gl.drawArrays(gl.LINES, set.first, set.count);
     }
 
     gl.useProgram(this.pProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.pProg, "u_vp"), false, vp);
     gl.uniform2f(gl.getUniformLocation(this.pProg, "u_range"), this.range[0], this.range[1]);
+    gl.uniform2f(gl.getUniformLocation(this.pProg, "u_offset"), this.offset[0], this.offset[1]);
     gl.uniform3fv(gl.getUniformLocation(this.pProg, "u_ramp"), RAMP.flat());
     gl.bindVertexArray(this.pVao);
     gl.drawArrays(gl.POINTS, 0, this.count);
