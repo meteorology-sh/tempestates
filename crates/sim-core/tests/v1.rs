@@ -145,7 +145,7 @@ fn core_window_sits_above_the_environment_window() {
     assert!(core[1].unwrap() > env[1].unwrap());
 }
 
-/// Weisman and Klemp (1982), p. 506 (`weisman1982` in Oracle, checked against the PDF):
+/// Weisman and Klemp (1982), p. 506 (`weisman1982` in Oracle, checked against the scanned article):
 /// with their sounding the surface parcel has 0.5 to 3 °C negative buoyancy at cloud base
 /// and 4 to 10 °C of buoyancy at 500 mb, depending on q_v0 (11 to 16 g/kg), and the
 /// positive area ranges from about 1000 to 3500 m²/s². The example uses q_v0 = 14 g/kg.
@@ -165,4 +165,90 @@ fn wk82_sounding_matches_the_papers_stated_buoyancy() {
     assert!((-3.0..=-0.5).contains(&at_base), "{at_base}");
     assert!((4.0..=10.0).contains(&at_500), "{at_500}");
     assert!((1000.0..=3500.0).contains(&cape), "{cape}");
+}
+
+/// Every particle released at one point on the updraft axis with no turbulence sits in
+/// one place after one step, so the nuclei count is mass × yield at its temperature and
+/// they all fall in one cell.
+#[test]
+fn ice_nuclei_from_a_point_release_match_the_yield_by_hand() {
+    use sim_core::thermo::agi;
+    let mut cfg = v1();
+    let th = Sim::new(cfg.clone()).unwrap().thermo().unwrap().clone();
+    let z = (5000..8000)
+        .map(|z| z as f64)
+        .find(|&z| th.parcel_t_c(z) <= -7.0)
+        .unwrap();
+    cfg.particles = 400;
+    cfg.source.position = [0.0, 0.0, z];
+    cfg.source.burn_duration = 0.0;
+    cfg.diffusion.k_h = 0.0;
+    cfg.diffusion.k_v = 0.0;
+    cfg.duration = cfg.dt; // one step
+    let mut sim = Sim::new(cfg.clone()).unwrap();
+    sim.run();
+    let mut temps = Vec::new();
+    sim.attribute(sim_core::Attribute::Temperature, &mut temps);
+    let t = f64::from(temps[0]);
+    assert!(temps.iter().all(|&x| x == temps[0]));
+    assert!((-10.5..-4.0).contains(&t), "{t}");
+    let n = sim.summary().v1.unwrap().agi.unwrap().ice_nuclei.unwrap();
+    let expected = cfg.source.mass_g * agi::ice_yield_per_g(t);
+    assert!(
+        (n.total / expected - 1.0).abs() < 1e-4,
+        "{} vs {expected}",
+        n.total
+    );
+    assert_eq!(n.particles_in_peak_cell, 400);
+    let litres = 500.0f64.powi(3) * 1000.0;
+    assert!((n.peak_per_litre - n.total / litres).abs() <= 1e-9 * n.peak_per_litre);
+    assert!((n.mean_per_litre - n.peak_per_litre).abs() <= 1e-9 * n.peak_per_litre);
+    assert_eq!(n.frac_held_at_cold_limit, 0.0);
+    // A cell half the size holds the same nuclei in an eighth of the volume.
+    cfg.concentration_cell_m = Some(250.0);
+    let mut sim = Sim::new(cfg).unwrap();
+    sim.run();
+    let m = sim.summary().v1.unwrap().agi.unwrap().ice_nuclei.unwrap();
+    assert_eq!(m.total, n.total);
+    assert!((m.peak_per_litre / n.peak_per_litre - 8.0).abs() < 1e-9);
+}
+
+#[test]
+fn ice_nuclei_need_cloud_colder_than_minus_four() {
+    let mut cfg = v1();
+    cfg.particles = 500;
+    cfg.storm.w_max = 0.0;
+    cfg.duration = 600.0;
+    let n = run(cfg).v1.unwrap().agi.unwrap().ice_nuclei.unwrap();
+    assert_eq!(
+        (n.total, n.peak_per_litre, n.particles_in_peak_cell),
+        (0.0, 0.0, 0)
+    );
+    assert!(n.peak_cell_center_m.is_none());
+}
+
+#[test]
+fn ice_nuclei_in_the_example_are_bounded() {
+    let mut cfg = v1();
+    cfg.particles = 2000;
+    let n = run(cfg).v1.unwrap().agi.unwrap().ice_nuclei.unwrap();
+    eprintln!(
+        "per gram {:.3e}, peak {:.0}/L ({} particles), mean {:.0}/L, held {:.3}",
+        n.per_gram_emitted,
+        n.peak_per_litre,
+        n.particles_in_peak_cell,
+        n.mean_per_litre,
+        n.frac_held_at_cold_limit
+    );
+    assert!(n.per_gram_emitted > 0.0 && n.per_gram_emitted <= 3.07e13);
+    assert!(n.peak_per_litre >= n.mean_per_litre && n.mean_per_litre > 0.0);
+    for f in [n.frac_held_at_cold_limit, n.frac_mass_warmer_than_measured] {
+        assert!((0.0..=1.0).contains(&f));
+    }
+    assert!(Config {
+        concentration_cell_m: Some(0.0),
+        ..v1()
+    }
+    .validate()
+    .is_err());
 }

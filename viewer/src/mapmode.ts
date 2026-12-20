@@ -2,7 +2,7 @@
 
 import { sweep_run_config } from "./wasm/sim_wasm.js";
 import exampleMapUrl from "../../examples/maps/sweep-v1-wk82.map.json?url";
-import { fmt, info, MapView, METRIC_INFO, PanelSpec, rangeOf, rampCss, ResponseMap, severeExceeded } from "./mapview";
+import { fmt, info, MapView, METRIC_INFO, num, PanelSpec, rangeOf, rampCss, ResponseMap, severeExceeded } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -19,6 +19,8 @@ const READOUT = [
   "agi.activated_total.o24",
   "agi.activated_total.m25",
   "agi.frac_total_extrapolated",
+  "agi.ice_nuclei.peak_per_litre",
+  "agi.ice_nuclei.mean_per_litre",
   "fate.missed_below_base",
   "fate.missed_aloft",
 ];
@@ -241,8 +243,8 @@ export class MapMode {
     if (!visible) return;
     $(id).style.background = rampCss();
     const m = info(metric);
-    $(`${id}-lo`).textContent = `${r[0].toFixed(m.digits)} ${m.unit}`;
-    $(`${id}-hi`).textContent = `${r[1].toFixed(m.digits)} ${m.unit}`;
+    $(`${id}-lo`).textContent = `${num(m, r[0])} ${m.unit}`;
+    $(`${id}-hi`).textContent = `${num(m, r[1])} ${m.unit}`;
     $(`${id}-title`).textContent = m.label;
   }
 

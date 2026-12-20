@@ -36,6 +36,8 @@ export interface MetricInfo {
   /** Fixed display range, or undefined to use the data (from 0). */
   range?: [number, number];
   digits: number;
+  /** Format in scientific notation. */
+  sci?: boolean;
 }
 
 const FRACTION = (label: string): MetricInfo => ({ label, unit: "%", k: 100, range: [0, 100], digits: 1 });
@@ -50,6 +52,9 @@ export const METRIC_INFO: Record<string, MetricInfo> = {
   "agi.activated_in_window.o24": { label: "AgI activated in window, O24", unit: "%", k: 100, digits: 2 },
   "agi.activated_in_window.m25": { label: "AgI activated in window, M25", unit: "%", k: 100, digits: 2 },
   "agi.frac_total_extrapolated": FRACTION("activation outside the measured −8.3…−5.1 °C"),
+  "agi.ice_nuclei.peak_per_litre": { label: "ice nuclei, peak cell (ICE yield)", unit: "/L", k: 1, digits: 0 },
+  "agi.ice_nuclei.mean_per_litre": { label: "ice nuclei, nucleus-weighted mean (ICE yield)", unit: "/L", k: 1, digits: 0 },
+  "agi.ice_nuclei.per_gram_emitted": { label: "ice nuclei per gram emitted (ICE yield)", unit: "/g", k: 1, digits: 2, sci: true },
   "fate.in_updraft": FRACTION("fate at end: in updraft"),
   "fate.detrained_aloft": FRACTION("fate at end: detrained aloft"),
   "fate.detrained_below_base": FRACTION("fate at end: detrained below base"),
@@ -60,10 +65,15 @@ export const METRIC_INFO: Record<string, MetricInfo> = {
 export const info = (name: string): MetricInfo =>
   METRIC_INFO[name] ?? { label: name, unit: "", k: 1, digits: 3 };
 
+/** A number in a metric's display units, without the unit. */
+export function num(m: MetricInfo, x: number): string {
+  return m.sci ? x.toExponential(m.digits) : x.toFixed(m.digits);
+}
+
 export function fmt(name: string, v: number | null): string {
   if (v === null) return "—";
   const m = info(name);
-  return `${(v * m.k).toFixed(m.digits)}${m.unit ? " " + m.unit : ""}`;
+  return `${num(m, v * m.k)}${m.unit ? " " + m.unit : ""}`;
 }
 
 /** Display range of a metric over the whole map (all heights), in display units. */

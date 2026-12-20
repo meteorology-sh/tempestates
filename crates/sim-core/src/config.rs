@@ -136,7 +136,16 @@ pub struct Config {
     /// Sounding thermodynamics. Absent: layer V0. Present: layer V1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thermo: Option<ThermoParams>,
+    /// Edge of the cubic storm-relative cells the ice-nucleus concentration is counted
+    /// in, m. Absent: [`DEFAULT_CONCENTRATION_CELL_M`]. A numerical choice: the peak
+    /// concentration depends on it, so every output reports it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concentration_cell_m: Option<f64>,
 }
+
+/// Default concentration cell edge, m: small against a 3 km updraft radius, large
+/// enough that a few thousand particles put several in the densest cell.
+pub const DEFAULT_CONCENTRATION_CELL_M: f64 = 500.0;
 
 /// Why a configuration was rejected.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -206,6 +215,11 @@ impl Config {
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.seed > MAX_SEED {
             return bad("seed must be at most 2^53 - 1, so JavaScript reads it exactly");
+        }
+        if let Some(h) = self.concentration_cell_m {
+            if !(h.is_finite() && h > 0.0) {
+                return bad("concentration_cell_m must be positive");
+            }
         }
         if !(self.dt.is_finite() && self.dt > 0.0) {
             return bad("dt must be positive");

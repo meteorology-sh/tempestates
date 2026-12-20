@@ -7,7 +7,7 @@ Each layer adds physics and a claim. A run's layer is set by its configuration (
 | Layer | Adds | Status |
 |---|---|---|
 | V0 | Kinematic storm, Lagrangian plume | Built; proposal WP 2 exit checks pass (`docs/VALIDATION.md`) |
-| V1 | Sounding thermodynamics, seeding-window timing, AgI activation | Partly built: thermodynamics, window timing, two AgI schemes. No particle number yield, so no concentrations; no hygroscopic CCN step |
+| V1 | Sounding thermodynamics, seeding-window timing, AgI activation | Partly built: thermodynamics, window timing, two AgI activation schemes, ice-nucleus counts and concentrations from a transferred per-gram yield. No particle number yield, so no total aerosol concentrations; no hygroscopic CCN step |
 | V2 | Coarse dynamic core (optional; gated on V0/V1 results) | Not started |
 | V3 | Replay of real cases | Not started |
 
@@ -27,7 +27,8 @@ Each layer adds physics and a claim. A run's layer is set by its configuration (
 - **In cloud.** Above cloud base and in an updraft of at least `ingest_w_threshold`. Outside the updraft there is no cloud in this model, including the anvil.
 - **Window.** For each particle: time from emission to the first in-cloud step inside `window_c`, and accumulated in-cloud time inside it. Window edge heights are reported for the environment and for the updraft axis.
 - **Activation (AgI only).** Immersion freezing treated as singular and irreversible: each particle's ice-nucleated fraction is the scheme's value at the coldest in-cloud temperature it has felt. Reported for in-window exposure and for all in-cloud exposure, under two schemes (O24 laboratory, M25 field; see `docs/PARAMETERS.md`), with the share of particles whose temperature lies outside the field-measured range.
-- **Not in V1.** Ice growth, latent heating of the plume, droplet activation spectra, a size distribution, particle number concentrations, and the hygroscopic CCN increment.
+- **Ice nuclei.** For AgI, each particle carries `mass_g / particles` grams of pyrotechnic and contributes that mass times the ICE cloud-chamber yield at its coldest in-cloud temperature (`agi::ice_yield_per_g`). The summary's `agi.ice_nuclei` block reports the total, the count per gram, and the shares held at the cold limit or counted as zero on the warm side. It also gives the concentration in cubic storm-relative cells (`concentration_cell_m`, default 500 m): the peak cell, its particle count and centre, and the nucleus-weighted mean. Cells are kept in a `BTreeMap` so the sums do not depend on iteration order, and native and WASM agree. The nuclei stay with their particles, so a concentration is an upper bound (see PARAMETERS.md).
+- **Not in V1.** Ice growth, latent heating of the plume, droplet activation spectra, a size distribution, total particle number concentrations, and the hygroscopic CCN increment.
 
 ## Response map (WP 4)
 
@@ -40,7 +41,7 @@ Each layer adds physics and a claim. A run's layer is set by its configuration (
 
 ### File format (`tempestates-response-map`, version 1)
 
-JSON. Header: `format`, `version`, `engine_version`, `fidelity`, `spread`, `notes`, the full `spec` (so the map regenerates from the file), and `environment` (`bulk_shear_0_6km_m_s`, `cape_j_kg`, `lcl_m`, `severe_screen`). Axes `x`, `y`, `z` in metres. Point `i = (iz · ny + iy) · nx + ix`. `below_uav_ignition_limit[i]` flags release heights under the 105 m limit of `miller2024uav`. `metrics` maps a name to `{mean, sd, min, max, n}`, each an array over points; `sd` is the sample standard deviation over members, `n` the number of members for which the metric was defined, and an undefined value is `null`. Metrics: `frac_ingested`; the five `fate.*` classes; and in V1 `frac_reached_window`, `time_to_window_p50_s`, `time_in_window_p50_s`, `agi.activated_in_window.{o24,m25}`, `agi.activated_total.{o24,m25}`, `agi.frac_total_extrapolated`. Metrics undefined at every point are omitted.
+JSON. Header: `format`, `version`, `engine_version`, `fidelity`, `spread`, `notes`, the full `spec` (so the map regenerates from the file), and `environment` (`bulk_shear_0_6km_m_s`, `cape_j_kg`, `lcl_m`, `severe_screen`). Axes `x`, `y`, `z` in metres. Point `i = (iz · ny + iy) · nx + ix`. `below_uav_ignition_limit[i]` flags release heights under the 105 m limit of `miller2024uav`. `metrics` maps a name to `{mean, sd, min, max, n}`, each an array over points; `sd` is the sample standard deviation over members, `n` the number of members for which the metric was defined, and an undefined value is `null`. Metrics: `frac_ingested`; the five `fate.*` classes; and in V1 `frac_reached_window`, `time_to_window_p50_s`, `time_in_window_p50_s`, `agi.activated_in_window.{o24,m25}`, `agi.activated_total.{o24,m25}`, `agi.frac_total_extrapolated`, `agi.ice_nuclei.{per_gram_emitted,peak_per_litre,mean_per_litre}`. Metrics undefined at every point are omitted.
 
 ## Crates
 

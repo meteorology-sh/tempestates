@@ -67,7 +67,27 @@
       "measured_range_c": [
         -8.3,
         -5.1
-      ]
+      ],
+      "ice_nuclei": {
+        "yield_source": "ICE glaciogenic pyrotechnic, CSU isothermal cloud chamber at LWC 1.5 g/m3 (DeMott 1999, via gilbert2016alberta Table 2); another formulation than most flares, applied here as a transfer",
+        "yield_range_c": [
+          -10.5,
+          -4.0
+        ],
+        "total": 2257865325068286.0,
+        "per_gram_emitted": 11289326625343.514,
+        "frac_held_at_cold_limit": 0.9702757625429869,
+        "frac_mass_warmer_than_measured": 0.023250000000004017,
+        "cell_m": 500.0,
+        "peak_per_litre": 388.048,
+        "particles_in_peak_cell": 158,
+        "peak_cell_center_m": [
+          -750.0,
+          -250.0,
+          8250.0
+        ],
+        "mean_per_litre": 146.49497081399892
+      }
     }
   }
 }

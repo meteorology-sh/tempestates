@@ -24,7 +24,9 @@ pub use config::{
     StormParams, ThermoParams, WindLevel,
 };
 pub use flow::{Flow, KinematicStorm};
-pub use sim::{AgiSummary, Attribute, Fate, Quantiles, SchemePair, Sim, Summary, V1Summary};
+pub use sim::{
+    AgiSummary, Attribute, Fate, IceNuclei, Quantiles, SchemePair, Sim, Summary, V1Summary,
+};
 pub use sweep::{ResponseMap, SweepSpec};
 pub use thermo::Thermo;
 pub use turbulence::VerticalDiffusivity;

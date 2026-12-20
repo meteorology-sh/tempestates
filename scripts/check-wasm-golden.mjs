@@ -42,6 +42,8 @@ for (const [configPath, goldenPath] of cases) {
       ["v1.time_to_window_s.p50", close(g.time_to_window_s.p50, w.time_to_window_s.p50)],
       ["v1.agi.activated_total.o24", close(g.agi.activated_total.o24, w.agi.activated_total.o24)],
       ["v1.agi.activated_total.m25", close(g.agi.activated_total.m25, w.agi.activated_total.m25)],
+      ["v1.agi.ice_nuclei.total", close(g.agi.ice_nuclei.total, w.agi.ice_nuclei.total)],
+      ["v1.agi.ice_nuclei.peak_per_litre", close(g.agi.ice_nuclei.peak_per_litre, w.agi.ice_nuclei.peak_per_litre)],
     );
   }
   console.log(configPath);
