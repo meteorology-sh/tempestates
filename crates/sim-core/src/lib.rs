@@ -11,6 +11,7 @@
 //! run exactly, natively and under WebAssembly (transcendental functions come from
 //! `libm`, not the platform).
 
+pub mod ccn;
 pub mod config;
 pub mod flares;
 pub mod flow;
@@ -27,7 +28,8 @@ pub use config::{
 pub use flares::{FlareType, FLARES};
 pub use flow::{Flow, KinematicStorm};
 pub use sim::{
-    Aerosol, AgiSummary, Attribute, Fate, IceNuclei, Quantiles, SchemePair, Sim, Summary, V1Summary,
+    Aerosol, AgiSummary, Attribute, BackgroundRatio, CcnIncrement, Fate, IceNuclei, Quantiles,
+    SchemePair, Sim, Summary, V1Summary,
 };
 pub use sweep::{ResponseMap, SweepSpec};
 pub use thermo::Thermo;

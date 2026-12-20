@@ -69,5 +69,56 @@
     "mean_per_cm3": 0.804888575999999,
     "peak_larger_than_1um_per_cm3": 0.0132096,
     "mean_larger_than_1um_per_cm3": 0.004024442879999995
+  },
+  "ccn_increment": {
+    "flare": "sa-hygroscopic-1kg",
+    "cell_m": 500.0,
+    "frac_entered_cloud": 0.7062,
+    "time_to_entry_s": {
+      "p10": 365.0527022807946,
+      "p50": 763.2793771487405,
+      "p90": 1382.0538740752866
+    },
+    "at_entry_per_cm3": {
+      "p10": 1.21856,
+      "p50": 3.82976,
+      "p90": 8.22272
+    },
+    "at_entry_max_per_cm3": 10.79296,
+    "one_particle_per_cm3": 0.01024,
+    "at_entry_larger_than_1um_per_cm3": {
+      "p10": 0.006092800000000001,
+      "p50": 0.0191488,
+      "p90": 0.04111360000000001
+    },
+    "at_entry_larger_than_2um_per_cm3": {
+      "p10": 0.00060928,
+      "p50": 0.0019148799999999999,
+      "p90": 0.0041113600000000005
+    },
+    "background": {
+      "id": "rural-inland",
+      "source": "roberts2026ccn Table 3: ESCAPE RF09 (12 June 2022), CV-580 averages and 1-sigma variability over the source-region transects",
+      "supersaturation_pct": [
+        0.04,
+        0.4,
+        0.8
+      ],
+      "ccn_per_cm3": [
+        32.0,
+        389.0,
+        580.0
+      ],
+      "ccn_sd_per_cm3": [
+        7.3,
+        16.0,
+        29.0
+      ],
+      "upper_bound_ratio_p50": [
+        0.11968,
+        0.009845141388174806,
+        0.00660303448275862
+      ]
+    }
   }
 }

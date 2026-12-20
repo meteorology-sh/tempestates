@@ -35,6 +35,8 @@ fn catalogue_reproduces_the_cited_numbers() {
     assert_eq!(sa.burn_s, Some([300.0, 300.0]));
     assert_eq!(sa.particles_per_g.unwrap() * sa.mass_g, 6.4e15);
     assert_eq!(sa.frac_larger_than_1um, Some(0.005));
+    // "About 0.05% of the particles produced by the flare are GCCN (i.e., >2 um)".
+    assert_eq!(sa.frac_larger_than_2um, Some(0.0005));
 
     let mut ids: Vec<_> = flares::FLARES.iter().map(|f| f.id).collect();
     ids.dedup();

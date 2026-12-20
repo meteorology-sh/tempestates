@@ -83,6 +83,21 @@ function metrics(s: any): string {
     if (ae.peak_larger_than_1um_per_cm3 !== undefined && ae.peak_larger_than_1um_per_cm3 !== null)
       lines.push(`  larger than 1 µm: peak ${ae.peak_larger_than_1um_per_cm3.toFixed(3)} /cm³, mean ${ae.mean_larger_than_1um_per_cm3.toFixed(3)} /cm³`);
   }
+  const cc = s.ccn_increment;
+  if (cc) {
+    lines.push(`entering cloud base in the updraft: ${(cc.frac_entered_cloud * 100).toFixed(1)} %`);
+    const q = cc.at_entry_per_cm3;
+    if (q) {
+      lines.push(`  at entry (${cc.cell_m} m cube): p10 ${q.p10.toFixed(2)}, median ${q.p50.toFixed(2)}, p90 ${q.p90.toFixed(2)} /cm³`);
+      const q1 = cc.at_entry_larger_than_1um_per_cm3, q2 = cc.at_entry_larger_than_2um_per_cm3;
+      if (q1) lines.push(`  larger than 1 µm: median ${q1.p50.toFixed(3)} /cm³${q2 ? `; larger than 2 µm: ${(q2.p50 * 1000).toFixed(1)} /L` : ""}`);
+    }
+    const b = cc.background;
+    if (b && q) {
+      const pct = b.upper_bound_ratio_p50.map((r: number) => (r * 100).toFixed(1));
+      lines.push(`  vs ${b.id} CCN (roberts2026ccn) at ${b.supersaturation_pct.join(" / ")} % SS: at most ${pct.join(" / ")} % (every flare particle counted as a CCN)`);
+    }
+  }
   return lines.join("\n");
 }
 

@@ -2,12 +2,14 @@
 
 import { sweep_run_config } from "./wasm/sim_wasm.js";
 import exampleMapUrl from "../../examples/maps/sweep-v1-wk82.map.json?url";
+import hygroMapUrl from "../../examples/maps/sweep-v1-wk82-hygroscopic.map.json?url";
 import { fmt, info, MapView, METRIC_INFO, num, PanelSpec, rangeOf, rampCss, ResponseMap, severeExceeded } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export const MAP_EXAMPLES: Record<string, string> = {
   "sweep-v1-wk82": exampleMapUrl,
+  "sweep-v1-wk82-hygroscopic": hygroMapUrl,
 };
 
 /** Metrics shown in the readout for every point, when the map has them. */
@@ -23,6 +25,9 @@ const READOUT = [
   "agi.ice_nuclei.mean_per_litre",
   "aerosol.peak_per_cm3",
   "aerosol.mean_per_cm3",
+  "ccn.frac_entered_cloud",
+  "ccn.at_entry_p50_per_cm3",
+  "ccn.at_entry_p90_per_cm3",
   "fate.missed_below_base",
   "fate.missed_aloft",
 ];
@@ -196,7 +201,12 @@ export class MapMode {
 
   show(on: boolean) {
     this.active = on;
-    if (on && !this.a) this.loadUrl(MAP_EXAMPLES[Object.keys(MAP_EXAMPLES)[0]]);
+    if (on && !this.a) {
+      const want = this.initial?.get("map");
+      const name = want && MAP_EXAMPLES[want] ? want : Object.keys(MAP_EXAMPLES)[0];
+      $<HTMLSelectElement>("map-source").value = name;
+      this.loadUrl(MAP_EXAMPLES[name]);
+    }
     if (on) this.redraw();
   }
 

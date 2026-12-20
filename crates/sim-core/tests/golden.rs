@@ -102,6 +102,24 @@ fn check(name: &str, got: &Summary, want: &Summary) {
             "{name}: aerosol mean"
         );
     }
+    assert_eq!(
+        got.ccn_increment.is_some(),
+        want.ccn_increment.is_some(),
+        "{name}: ccn presence"
+    );
+    if let (Some(g), Some(w)) = (&got.ccn_increment, &want.ccn_increment) {
+        assert!(
+            close(g.frac_entered_cloud, w.frac_entered_cloud),
+            "{name}: ccn entered"
+        );
+        let (gq, wq) = (g.at_entry_per_cm3.unwrap(), w.at_entry_per_cm3.unwrap());
+        assert!(close(gq.p50, wq.p50), "{name}: ccn p50");
+        assert!(close(gq.p90, wq.p90), "{name}: ccn p90");
+        assert!(
+            close(g.at_entry_max_per_cm3, w.at_entry_max_per_cm3),
+            "{name}: ccn max"
+        );
+    }
 }
 
 #[test]

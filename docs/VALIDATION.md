@@ -29,6 +29,33 @@ The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.635
 | Transfer flag follows the flare type | `flares::ice_yield_transfer_is_flagged_by_flare_type` | `zeus-mk2` and no flare: transfer; `ice-bip-150`: none |
 | Native and WASM agree for the hygroscopic example | `golden.rs`, `scripts/check-wasm-golden.mjs` | `aerosol.total`, `peak_per_cm3`, `mean_per_cm3` match the golden file |
 
+## Hygroscopic CCN increment (V0/V1)
+
+| Check | Test | Result |
+|---|---|---|
+| Background is `roberts2026ccn` Table 3 | `ccn::background_reproduces_roberts2026_table_3` | All six regions, N4 and CCN at three supersaturations, mean and 1 σ |
+| Point release in still air with a uniform updraft, by hand | `ccn::entry_concentration_from_a_point_release_matches_by_hand` | The last entrant sees the whole release; the median sees half, within the two-step emission lag; the > 1 and > 2 µm shares and the background ratio follow exactly |
+| Nothing enters below cloud base | `ccn::nothing_enters_below_cloud_base` | Zero entered, no quantiles |
+| Only a flare type with particles per gram reports it; a background needs one | `ccn::only_a_numbered_flare_reports_an_increment`, `ccn::background_needs_a_known_region_and_a_numbered_flare` | Pass |
+| Example is resolved | `ccn::example_increment_is_resolved` | p10 is more than 50 times one particle |
+| Native and WASM agree; the hygroscopic map is current | `golden.rs`, `scripts/check-wasm-golden.mjs`, `sweep::committed_example_maps_are_current` | Pass; map notes are checked too |
+
+Convergence and cube size for the `v1-wk82-hygroscopic` release (median, p10, p90 at entry, /cm³):
+
+| Particles (500 m cube) | p10 | Median | p90 |
+|---|---|---|---|
+| 2 500 | 1.27 | 3.77 | 8.27 |
+| 10 000 (example) | 1.22 | 3.83 | 8.22 |
+| 40 000 | 1.23 | 3.81 | 8.18 |
+
+| Cube edge (40 000 particles) | p10 | Median | p90 |
+|---|---|---|---|
+| 250 m | 1.02 | 4.36 | 11.8 |
+| 500 m | 1.23 | 3.81 | 8.18 |
+| 1000 m | 1.15 | 2.12 | 3.11 |
+
+The particle count is converged to about 2 %. The cube size is not a numerical detail: halving the cube from 500 to 250 m raises the median by 14 % and the p90 by 45 %, and a 1000 m cube averages the plume with clean air. The number is the concentration at the scale of the cube, and every output reports that scale.
+
 ## Ice nuclei (V1, AgI)
 
 | Check | Test | Result |

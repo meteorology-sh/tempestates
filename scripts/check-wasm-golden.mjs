@@ -59,6 +59,15 @@ for (const [configPath, goldenPath] of cases) {
       ["aerosol.mean_per_cm3", close(got.aerosol.mean_per_cm3, golden.aerosol.mean_per_cm3)],
     );
   }
+  const gc = got.ccn_increment, wc = golden.ccn_increment;
+  checks.push(["ccn_increment presence", (gc === undefined) === (wc === undefined)]);
+  if (wc) {
+    checks.push(
+      ["ccn_increment.frac_entered_cloud", close(gc.frac_entered_cloud, wc.frac_entered_cloud)],
+      ["ccn_increment.at_entry_per_cm3.p50", close(gc.at_entry_per_cm3.p50, wc.at_entry_per_cm3.p50)],
+      ["ccn_increment.at_entry_max_per_cm3", close(gc.at_entry_max_per_cm3, wc.at_entry_max_per_cm3)],
+    );
+  }
   console.log(configPath);
   for (const [name, ok] of checks) {
     console.log(`  ${ok ? "ok  " : "FAIL"} ${name}`);
@@ -68,8 +77,8 @@ for (const [configPath, goldenPath] of cases) {
 }
 // The viewer's "open in 3D" path: rebuild a map's runs in WebAssembly from the spec
 // embedded in the committed map, and check they reproduce the native per-point mean.
-{
-  const map = JSON.parse(readFileSync(path.join(root, "examples/maps/sweep-v1-wk82.map.json"), "utf8"));
+for (const mapPath of ["examples/maps/sweep-v1-wk82.map.json", "examples/maps/sweep-v1-wk82-hygroscopic.map.json"]) {
+  const map = JSON.parse(readFileSync(path.join(root, mapPath), "utf8"));
   const spec = JSON.stringify(map.spec);
   const point = 4 * 9 + 6; // z = 200 m, y = 0, x = +4 km
   const vals = [];
@@ -81,7 +90,7 @@ for (const [configPath, goldenPath] of cases) {
   }
   const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
   const ok = close(mean, map.metrics.frac_ingested.mean[point]);
-  console.log("examples/maps/sweep-v1-wk82.map.json (runs rebuilt from the embedded spec)");
+  console.log(`${mapPath} (runs rebuilt from the embedded spec)`);
   console.log(`  ${ok ? "ok  " : "FAIL"} frac_ingested mean at point ${point}`);
   if (!ok) failures++;
 }

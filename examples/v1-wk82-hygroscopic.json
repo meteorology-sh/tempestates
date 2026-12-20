@@ -3,6 +3,7 @@
   "dt": 2.0,
   "duration": 1800.0,
   "particles": 10000,
+  "background_ccn": "rural-inland",
   "storm": {
     "center": [0.0, 0.0],
     "motion": [8.0, 3.0],

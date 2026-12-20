@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    config::{Config, ConfigError},
+    config::{Agent, Config, ConfigError},
     rng::Rng,
     sim::{Sim, Summary},
     Vec3,
@@ -187,6 +187,9 @@ pub const METRICS: &[&str] = &[
     "agi.ice_nuclei.mean_per_litre",
     "aerosol.peak_per_cm3",
     "aerosol.mean_per_cm3",
+    "ccn.frac_entered_cloud",
+    "ccn.at_entry_p50_per_cm3",
+    "ccn.at_entry_p90_per_cm3",
 ];
 
 /// The metrics of one run, in the order of [`METRICS`].
@@ -214,10 +217,46 @@ pub fn metrics_of(s: &Summary) -> RunMetrics {
         ice.map(|n| n.mean_per_litre),
         s.aerosol.as_ref().map(|a| a.peak_per_cm3),
         s.aerosol.as_ref().map(|a| a.mean_per_cm3),
+        s.ccn_increment.as_ref().map(|c| c.frac_entered_cloud),
+        s.ccn_increment
+            .as_ref()
+            .and_then(|c| c.at_entry_per_cm3.map(|q| q.p50)),
+        s.ccn_increment
+            .as_ref()
+            .and_then(|c| c.at_entry_per_cm3.map(|q| q.p90)),
     ]
 }
 
 impl SweepSpec {
+    /// The caveats a map carries, for its agent and flare type.
+    fn notes(&self) -> Vec<String> {
+        let mut notes: Vec<String> = vec![
+            "Model output from a prescribed storm: delivery and activation only; no rain, not a release recommendation.".into(),
+            "The storm is steady, so release time and cloud age are not dimensions of this map.".into(),
+            "Positions are relative to the storm centre at release start (t = 0).".into(),
+        ];
+        let flare = self
+            .base
+            .source
+            .flare
+            .as_deref()
+            .and_then(crate::flares::find);
+        match self.base.source.agent {
+            Agent::Agi => {
+                notes.push("Activation is reported under two schemes (O24 laboratory, M25 field) that differ by one to two orders of magnitude.".into());
+                notes.push(if flare.is_some_and(|f| f.ice_yield_formulation) {
+                    "Ice-nucleus numbers use a cloud-chamber yield measured for this pyrotechnic formulation (ICE); concentrations ignore growth, fallout, and activation time, and depend on the cell size.".into()
+                } else {
+                    "Ice-nucleus numbers use a cloud-chamber yield measured for one pyrotechnic formulation (ICE), transferred to the configured flare; concentrations ignore growth, fallout, and activation time, and depend on the cell size.".into()
+                });
+            }
+            Agent::Hygroscopic => {
+                notes.push("Hygroscopic: flare particles are a passive dry tracer. The CCN increment is their concentration where they enter cloud base in the updraft; no droplet activation, growth, or rain is computed, and the numbers depend on the counting-cube size.".into());
+            }
+        }
+        notes
+    }
+
     pub fn from_json(s: &str) -> Result<Self, ConfigError> {
         let spec: SweepSpec = serde_json::from_str(s).map_err(|e| ConfigError(e.to_string()))?;
         spec.validate()?;
@@ -441,13 +480,7 @@ impl SweepSpec {
             engine_version: env!("CARGO_PKG_VERSION").to_string(),
             fidelity: self.base.fidelity().to_string(),
             spread: spread.to_string(),
-            notes: vec![
-                "Model output from a prescribed storm: delivery and activation only; no rain, not a release recommendation.".into(),
-                "The storm is steady, so release time and cloud age are not dimensions of this map.".into(),
-                "Positions are relative to the storm centre at release start (t = 0).".into(),
-                "Activation is reported under two schemes (O24 laboratory, M25 field) that differ by one to two orders of magnitude.".into(),
-                "Ice-nucleus numbers use a cloud-chamber yield measured for one pyrotechnic formulation (ICE), transferred to the configured flare; concentrations ignore growth, fallout, and activation time, and depend on the cell size.".into(),
-            ],
+            notes: self.notes(),
             spec: self.clone(),
             environment: self.environment()?,
             x: self.x.values(),

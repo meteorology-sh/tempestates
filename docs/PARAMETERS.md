@@ -83,6 +83,37 @@ Not in the catalogue, and why:
 
 The `v1-wk82` storm, sounding, and release point, with two `sa-hygroscopic-1kg` flares burned together: 2000 g over 300 s, 10 000 particles. At 30 min the peak cell holds 2.64 particles/cm³ (258 particles), the particle-weighted mean is 0.80 /cm³, and the concentration larger than 1 µm peaks at 0.013 /cm³. For scale, `rosenfeld2010hygroscopic` inferred about 6 /cm³ inside a small seeded cloud from SF6 at 100 ppt, against natural CCN "in the hundreds per centimeter cubed". That was a different, weaker cloud, so this is not a check.
 
+### Hygroscopic CCN increment (`ccn_increment`)
+
+| Input | Value | Source |
+|---|---|---|
+| Particles per gram, share > 1 µm | 6.4 × 10¹² g⁻¹, 0.5 % | `sa-hygroscopic-1kg` (above) |
+| Share > 2 µm (giant CCN) | 0.05 % | `rosenfeld2010hygroscopic`: "About 0.05% of the particles produced by the flare are GCCN (i.e., >2 µm)" |
+| Entry into the cloud | First step at or above cloud base with updraft ≥ `ingest_w_threshold` | The V1 in-cloud condition, used for window timing |
+| Counting cube | `concentration_cell_m`, 500 m, centred on the entrant | Numerical choice; see the sensitivity below |
+| `background_ccn` | Absent by default; `rural-inland` in the hygroscopic examples | `roberts2026ccn` Table 3 (below). The proposal accepts no CCN default without a Texas source, so there is none |
+
+Background CCN, `roberts2026ccn` Table 3 (ESCAPE research flight RF09 over Houston, 12 June 2022; CV-580 means and 1 σ over each source region's transects), cm⁻³:
+
+| `background_ccn` | Region | N4 | CCN 0.04 % | CCN 0.4 % | CCN 0.8 % |
+|---|---|---|---|---|---|
+| `gulf-marine` | Marine (Gulf of Mexico) | 621 ± 16 | 29.9 ± 4.0 | 339 ± 26 | 485 ± 16 |
+| `rural-inland` | Rural Inland | 1466 ± 201 | 32.0 ± 7.3 | 389 ± 16 | 580 ± 29 |
+| `houston-urban-core` | Houston Urban Core | 4340 ± 1140 | 51 ± 11 | 451 ± 17 | 735 ± 53 |
+| `wpgs-1.5h` | W. A. Parish plume, 1.5 h | 17850 ± 16630 | 30.2 ± 3.8 | 1462 ± 1550 | 7432 ± 7860 |
+| `wpgs-4.5h` | W. A. Parish plume, 4.5 h | 12790 ± 4540 | 60.0 ± 11 | 2466 ± 2180 | 4145 ± 3270 |
+| `houston-ship-channel` | Houston Ship Channel | 24130 ± 5830 | 42.3 ± 8.9 | 788 ± 246 | 1922 ± 562 |
+
+These are one flight on one day. The ratio the engine reports counts every flare particle as a CCN, as `rosenfeld2010hygroscopic` does. Flare particles smaller than the critical diameter at a given supersaturation would not activate, so the ratio is an upper bound on the relative increment.
+
+In `v1-wk82-hygroscopic`, 70.6 % of the flare particles enter cloud base in the updraft, with a median 12.7 min after emission. At entry the median concentration is 3.83 /cm³ (p10 1.22, p90 8.22, max 10.8; one simulated particle is 0.010 /cm³). That is at most 12 %, 1.0 % and 0.7 % of the Rural Inland CCN at 0.04, 0.4 and 0.8 %. Particles larger than 1 µm enter at a median 0.019 /cm³, and those larger than 2 µm at 1.9 /L.
+
+For scale only, from `rosenfeld2010hygroscopic`:
+- It estimated 6 CCN cm⁻³, and 3 L⁻¹ larger than 2 µm, from SF6 at 100 ppt in a small West Texas cloud.
+- It notes that Cooper et al. (1997) assumed 1 cm⁻³ larger than 1 µm when computing the flare's effectiveness. The example gives about 50 times fewer.
+
+Different clouds and releases, so none of this is a check. The best release in `sweep-v1-wk82-hygroscopic` is 4 km east and 2 km north of the storm centre at 800 m, about 200 m below cloud base. There the median entry concentration is 55 ± 6 /cm³ (ensemble mean ± sd), at most 14 % of the Rural Inland CCN at 0.4 %.
+
 ### Ice-nucleus yield (V1, AgI)
 
 | Parameter | Value | Source |
@@ -102,9 +133,9 @@ What these numbers are and are not:
 
 ## Known gaps
 
-- **No particle number yield.** Oracle has no sourced number of particles per gram, or per second, of flare mixture. Ice-nucleus numbers come from the ICE chamber yield above, a transfer from another formulation. Total particle number concentrations, and the `miller2024uav` plume-peak check, still wait on a number yield or a size distribution plus composition. `omanovic2024wbf` sidesteps this with a volumetric emission rate of 10⁶ particles m⁻³ s⁻¹ in three 130 m grid boxes for 6 min, tuned to observed ice concentrations (full text); that is a model calibration, not a flare yield. `ruizcolumbie2012dual` gives the Texas dosage target (about 100 ice nuclei per litre) once concentrations exist.
+- **No AgI particle number yield.** Oracle has no sourced number of particles per gram, or per second, of a glaciogenic flare mixture (the hygroscopic flare has one). Ice-nucleus numbers come from the ICE chamber yield above, a transfer from another formulation. Total particle number concentrations, and the `miller2024uav` plume-peak check, still wait on a number yield or a size distribution plus composition. `omanovic2024wbf` sidesteps this with a volumetric emission rate of 10⁶ particles m⁻³ s⁻¹ in three 130 m grid boxes for 6 min, tuned to observed ice concentrations (full text); that is a model calibration, not a flare yield. `ruizcolumbie2012dual` gives the Texas dosage target (about 100 ice nuclei per litre) once concentrations exist.
 - **Passive tracer.** The plume does not affect the flow. `zhang2026selflofting` shows seeded plumes self-loft from latent heat of ice growth, so updraft-seeded plumes reach a 600 m stratus top in 6–10 min and downdraft-seeded plumes eventually rise too (full text). After nucleation a real plume is not passive; V0/V1 stop at nucleation and do not represent this.
 - **No ice growth.** `fuchs2025growth` gives in-situ diffusional growth rates of 0.17–0.81 µm/s between −5.1 and −8.3 °C (full text). Growth is downstream of this tool's scope (proposal non-goals).
-- **Hygroscopic CCN increment not computed.** The engine now gives the number concentration of dry flare particles (`sa-hygroscopic-1kg`). The step that compares them with the background CCN spectrum and activates them as droplets is not written. `roberts2026ccn` supplies Houston CCN spectra (five aerosol classes, similar hygroscopicity) and is the Texas CCN source it needs. `chen2020parceldns` warns that a bulk parcel misses the droplet-spectrum width that controls drizzle onset.
+- **No droplet activation of hygroscopic particles.** The CCN increment counts dry flare particles where they enter the cloud and compares them with `roberts2026ccn` CCN. Which ones become droplets depends on the cloud-base supersaturation and the flare's size distribution. Neither is computed: only the shares above 1 and 2 µm are sourced. The competition effect (fewer, larger cloud-base droplets) that Cooper et al. (1997) proposed, and the giant-CCN tail effect that `rosenfeld2010hygroscopic` favours, both need that step. `chen2020parceldns` warns that a bulk parcel misses the droplet-spectrum width that controls drizzle onset.
 - **105 m ignition limit** of `miller2024uav` is a UAV safety rule from that platform and is not enforced.
 - **Severe and hail-capable cells.** `papaevangelou2026hail` released AgI at 20 cm⁻³ into the cumulus-stage updraft near cloud base and found a median increase of 7.6 % in mean hail diameter, about 31 % in kinetic energy, with larger hail in 80 % of cases (full text). Nothing in the engine screens a storm for CAPE or shear yet; the proposal's rule against presenting such cells as candidates belongs in the response-map stage.
