@@ -1,6 +1,6 @@
 //! Background CCN for the hygroscopic CCN increment (WP 6).
 //!
-//! The proposal accepts no CCN default without a Texas source. These are the airborne
+//! The plan accepts no CCN default without a Texas source. These are the airborne
 //! averages of `roberts2026ccn` (ESCAPE, NRC Convair CV-580, research flight RF09 over
 //! the Houston metropolitan area, 12 June 2022), Table 3: mean and 1-σ variability of CCN
 //! at three supersaturations for each aerosol source region. They are one flight on one

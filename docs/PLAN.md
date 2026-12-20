@@ -1,0 +1,199 @@
+# Plan: flare release placement visualizer
+
+This is the software plan and status for tempestates: the fidelity layers, model components, architecture, validation, work packages, rules, risks, literature status, and open decisions. The project description (purpose, questions, non-goals, and how it relates to the seeding attribution epic) lives in the Oracle research library as `proposals/flare-plume-visualizer.md`. Citekeys below refer to Oracle publications; check a number against the full text there before quoting it elsewhere.
+
+Companion documents in this repository: `ARCHITECTURE.md` (what is built), `PARAMETERS.md` (the source of every default), `VALIDATION.md` (every check and its result), `BUDGET.md` (the measured particle budget).
+
+## 1. Questions (from the description)
+
+- **Q1.** For a release at (x, y, z, t) relative to the cell, what fraction of the agent is taken into the updraft, and what fraction is lost to the flanks, the outflow, or the downdraft?
+- **Q2.** How long after release does the agent reach the seeding temperature window (−5 to −15 °C, `bates2002titan`, `ruizcolumbie2012dual`), and how long does it stay in it?
+- **Q3.** What predicted ice-nuclei concentration (silver iodide) or cloud-base CCN increment (hygroscopic) does the plume reach, and where?
+- **Q4.** How does the answer change with the storm's updraft strength, the environmental shear, and the sounding?
+
+Outputs: an interactive 3D view of the storm, release, and plume; a release-position response map over candidate release points for one storm and sounding (§4); and a dose field in the format the attribution epic's B1 and dose-response steps consume (WP 11).
+
+## 2. Fidelity ladder
+
+Each layer adds physics and a claim. The viewer shows the current layer as a persistent badge, and exports carry it.
+
+| Layer | Adds | What it can support | What it cannot support |
+|---|---|---|---|
+| V0 | Kinematic storm and a Lagrangian plume: prescribed updraft, inflow, outflow, environmental wind and shear; turbulent diffusion | Ingestion fraction, transit times, plume shape, sensitivity to the prescribed fields | Anything that depends on storm-generated structure, such as flank vortex pairs, unless prescribed |
+| V1 | Sounding thermodynamics and a particle nucleation/activation step along each trajectory | Time in the seeding window, predicted ice-nuclei concentration, hygroscopic cloud-base CCN increment | Cloud-water depletion, riming, ice growth, precipitation |
+| V2 | A coarse dynamic core (anelastic or compressible, small domain) that generates the storm's own flow | Whether storm-generated structure changes ingestion (the `curic2006dispersion` result) | Plume-scale fidelity: `xue2022snowie` needed LES for that, and a coarse core does not resolve the plume |
+| V3 | Replay of real cases: HRRR sounding, a tracked NEXRAD cell, an actual release position | A reconstruction of a recorded burn, shown beside radar | Verification that the model matched the storm |
+
+V2 is optional and gated on V0/V1 results (WP 8). Cell counts set the limit: a 100 m grid over a 20 × 20 × 15 km domain is 6 × 10⁶ cells and is not interactive in a browser; 250 m over the same domain is about 3.8 × 10⁵ cells and is plausible.
+
+## 3. Model components
+
+**Storm (V0).** A parameterized updraft with a convergence zone feeding it at low levels, a downdraft and outflow pool, and a storm-relative motion vector. Wind comes from a sounding profile with a hodograph. Parameters (updraft width and peak, base height, inflow depth, outflow strength, motion) are explicit inputs and are included in every export. Built: the axisymmetric updraft, an optional prescribed life cycle, and an optional prescribed downdraft whose low-level divergence is the outflow pool (ARCHITECTURE.md).
+
+**Thermodynamics (V1).** A parcel ascent from the sounding gives cloud base, the temperature profile in cloud, and the heights of the seeding window. The CCN and updraft inputs follow the parcel seedability score of `hirst2023uas`; its CCN data are from the UAE, so the Texas CCN input is `roberts2026ccn`.
+
+**Source term.** Flare agent, burn duration (5–6 min for the Zeus MK2 in `miller2024uav`), platform speed or hover, and mass emitted as a time series. Particle size distribution, active fraction, and critical-size gating from `chen2024agi`. The flare types in Texas operations (the `G` and `H` entries of the WTWMA tables) get separate source terms. A release below the 105 m ignition limit of `miller2024uav` is flagged: a UAV safety rule from that platform, not a Texas rule.
+
+**Transport.** Particles carry mass weights and are advected by the storm field plus a stochastic turbulent displacement that satisfies the well-mixed condition (Thomson 1987). Timestep and particle-count convergence are tested. Plume-scale mixing parameters are inputs, not tuned, until a comparison with `xue2017les` or B2 output exists.
+
+**Nucleation and activation (V1).**
+- Silver iodide: activation along each trajectory under two schemes, the laboratory sigmoid of `omanovic2024wbf` and the field fit of `miller2025agi` (activated fraction 0.07 %–1.63 %, measured only between −5.1 and −8.3 °C). Outside the measured range the result is marked as extrapolation. The `xue2013agi` parameterization (deposition, condensation-freezing, contact and immersion freezing, scavenging) is the reference for the modes a fuller scheme needs.
+- Hygroscopic: delivery to cloud base and ingestion, with the CCN increment as the output. Droplet growth and collision-coalescence are out of scope until a cited reduced model is adopted (`drofa2010salt`, `geresdi2021hygroscopic`, `rosenfeld2010hygroscopic` are the starting points).
+
+**Outputs per particle and per release:** time in the window, ingestion fraction, residence time, concentration on a grid, and the sink partition. Uncertainty enters through an ensemble over storm and wind parameters; the tool reports the spread, not a single run.
+
+## 4. Release-position response map
+
+For one storm and sounding: release points on a storm-relative (x, y, z) grid, at a few cloud-age times. Per point, an ensemble, storing ingestion fraction, time to and in the window, peak and mean predicted concentration, and the fraction of agent lost to each sink (flank, outflow, downdraft, anvil).
+
+- The map is a model output and carries the layer badge and the ensemble spread.
+- It is computed natively and shipped as a static file; the browser slices it and never recomputes it.
+- A map for a storm whose parameters came from a real case (V3) is labelled a reconstruction.
+- The map shows delivery. Whether more delivery means more rain is not a result of this tool.
+
+## 5. Architecture
+
+| Crate | Role |
+|---|---|
+| `sim-core` | Pure Rust, no I/O, deterministic with a seeded generator. Storm fields, thermodynamics, source, transport, nucleation, sweeps |
+| `sim-cli` | Native batch runner for runs, ensembles, and response maps; multi-core |
+| `sim-wasm` | `wasm-bindgen` bindings over `sim-core`; a single-threaded and a threaded build |
+| `viewer` | TypeScript front end; WebGL2 renderer; the simulation runs in a Web Worker |
+| `data-prep` | Not built. Offline extraction of a sounding or a tracked cell into a small static file; the browser never talks to AWS |
+
+- **Determinism.** The same configuration and seed give the same run natively, in WebAssembly, and on any number of threads. Golden files enforce it.
+- **Threads.** Built. WebAssembly threads need `SharedArrayBuffer`, which needs cross-origin isolation (COOP/COEP headers). The viewer uses the thread pool only when the page is isolated and falls back to one thread otherwise. This constrains hosting (§12).
+- **Particle budget.** Interactive runs target 10⁵ to 10⁶ particles; sweeps run natively. Measured on a stated reference machine (BUDGET.md).
+- **Static delivery.** The app is static files; configurations are JSON; a run is reproducible from the configuration and the seed.
+- **Dependencies** are admitted on evidence of maintenance and non-redundancy.
+
+## 6. Validation plan
+
+Validation tests whether the model does what it claims, layer by layer. None of it uses rain. Results are in VALIDATION.md.
+
+| Check | Layer | Pass condition | State |
+|---|---|---|---|
+| Analytic transport: uniform flow, solid-body rotation, shear flow | V0 | Position and moments match within tolerance | Pass |
+| Mass conservation; particle-count and timestep convergence | V0 | Mass conserved; metrics converge | Pass |
+| Well-mixed condition in a stratified turbulent profile | V0 | Density stays uniform within sampling error | Pass (fails without the drift term, as it should) |
+| Shear dependence of `curic2006dispersion` (flank loss under strong low-level directional shear) | V2 | V2 reproduces the direction of the effect; if V0 cannot, that is recorded as a limit | Recorded as a V0/V1 structural limit; stays with V2 |
+| Plume concentrations against `miller2024uav` peaks (up to 1.5 orders above a 1000 cm⁻³ background) | V1 | Predicted range includes the measurement, or the gap is reported | Blocked: no AgI particle number yield |
+| Near-source spread against `hennenberger2023cloudlab` | V0 | Spread compared, gap reported | Engine 1.4 to 8 times wider at 50 s; not tuned |
+| Activated fraction against `miller2025agi` | V1 | Reproduces 0.07 %–1.63 % in the measured range | O24 is 9 to 39 times the field fit; M25 matches by construction |
+| Footprint and arrival time against a B2 seed/no-seed run on the same sounding | V1/V2 | Disagreement reported with a metric; no tuning | Blocked on attribution-epic WP 9 |
+| Replay of recorded Texas burns against radar | V3 | Descriptive overlay; no accept/reject statistic | Not started |
+
+The attribution epic's WP 8 exit criterion (footprint and timing scored against the physical-chain cases) applies if this engine becomes B1. Passing the checks above is necessary and not sufficient for that.
+
+## 7. Views
+
+- A 3D storm-relative scene with a toggle to the ground frame; a draggable release marker; a time scrubber; the seeding window drawn as a slab.
+- Plume colouring by concentration, activated fraction, or particle age.
+- Plan-view and vertical-slice views of the response map with the ensemble spread as a second layer.
+- Side-by-side comparison of two releases and of two parameter sets.
+- Fidelity badge, parameters panel, and ensemble spread always visible; export of configuration, seed, and image.
+- No rain, and no radar-reflectivity look-alike field drawn from the model: a model field drawn like radar invites a reading as a prediction.
+
+Built: the 3D scene (storm-relative), colouring by height, age, ingestion, temperature, window time, or activated fraction, the window rings, the map views with spread, comparison of two metrics or two maps, "open in 3D", the badge, and configuration export. Not built: the ground-frame toggle, a draggable release marker, a scrubber (runs play forward; `?t=` jumps), side by side of two releases in 3D, and image export.
+
+## 8. Work packages and status
+
+Status as of 2026-12-19 (PRs #1–#12).
+
+| WP | Deliverable | Depends on | Exit criterion | State |
+|---|---|---|---|---|
+| 0 | Parameters extracted from the sources; table of every parameter with a source or "input, unsourced" | — | Every default cited or marked unsourced | Done: PARAMETERS.md |
+| 1 | Workspace, CI, `sim-core` skeleton, seeded RNG, golden files | — | Native and WASM builds match on a trivial case | Done. Native, WebAssembly, and threaded runs are byte-identical for every example |
+| 2 | V0: kinematic storm, sounding wind, Lagrangian plume | 1 | Analytic, conservation, and convergence checks pass | Done |
+| 3 | Viewer: renderer, scene, badge, configuration export | 1 | Runs a V0 case in a browser at the particle budget on the reference machine | Done. Budget measured (BUDGET.md); the engine steps 10⁶ particles in 95 ms on 8 threads; display on the reference machine is limited by software rendering |
+| 4 | Native sweep runner and response-map file format | 2 | A map for one storm and sounding with ensemble spread | Done. Now with a cloud-age axis (map format version 2) and the sink fractions |
+| 5 | Source term: burn-time profile, size distribution, active fraction, `G` and `H` flare types | 2, 0 | Reproduces the cited per-flare numbers | Partly: a catalogue of three cited flares, checked against their sources. No source gives a burn-time profile or an AgI size distribution; `G` and `H` not catalogued |
+| 6 | V1: parcel thermodynamics, window times, AgI activation, hygroscopic CCN increment | 2, 5 | `miller2025agi` and `miller2024uav` checks reported | Partly: all built; the `miller2025agi` check is reported; the `miller2024uav` check is blocked on a particle number yield |
+| 7 | Response-map viewer: plan, slice, spread, side by side | 3, 4, 6 | A user can read ingestion and window time for any point and see the badge | Done |
+| 8 | Comparison with a B2 run and a decision on V2 | 6, attribution-epic WP 9 | Comparison table; V2 go/no-go with reasons | Blocked on B2 output |
+| 9 | V2 coarse dynamic core, if approved | 8 | Direction of the `curic2006dispersion` effect reproduced, or recorded as not | Not started |
+| 10 | V3: sounding and cell extraction; replay of a recorded burn beside radar | 6, attribution-epic WP 1 and 2 | One Texas burn replayed from archived data | Not started |
+| 11 | Interface to the attribution epic: dose field and template-family export | 6, attribution-epic WP 8 | B1 consumes the file; format documented | Not started |
+
+## 9. Standing rules
+
+- **Fidelity is always visible.** Every screen, export, and screenshot carries the layer badge and the ensemble spread.
+- **No rain from this tool.** Output ends at delivery and activation. A rain or acre-foot number comes only from the attribution epic's pipeline.
+- **No tuning to produce a picture.** A parameter is cited, an input, or calibrated against a stated check. Matching an expected look is not a check.
+- **Prescribed means prescribed.** A V0 result that depends on a prescribed feature says so. Features the model does not generate (flank vortices, hail growth) are not shown as results.
+- **Reproducible runs.** A configuration plus a seed regenerates the run and the export.
+- **Two agents only.** Silver iodide and hygroscopic salt. Adding an agent needs citations for effectiveness and environmental safety.
+- **Severe and hail-capable cells.** The attribution epic excludes them from the burn pool (`papaevangelou2026hail`). The tool does not present release positions in such a cell as candidates.
+- **Not an operational aid.** The tool explores a model. It does not decide a release; Weatherman targeting and its evaluation are separate.
+- **Heavy compute on the evaluation box.** Large sweeps do not run on a laptop. Until a box is available, example maps are downscaled and say so.
+
+## 10. Risks
+
+- **A prescribed storm answers the question it assumes.** Mitigation: the badge, the V2 gate, the B2 comparison. Seen in practice: the prescribed outflow cuts ingestion from kilometres away because it has no gust front (PARAMETERS.md).
+- **A convincing picture is read as evidence.** Mitigation: no radar-like fields, no rain, the badge.
+- **Browser limits.** Threads, memory, and GPU vary. Mitigation: the single-thread fallback, the measured budget, WebGL2.
+- **Engine drift between native and WASM.** Mitigation: golden files, the browser check, shared `sim-core`.
+- **Scope growth toward a full cloud model.** V2 is gated on evidence that V0/V1 miss something that matters.
+
+## 11. Literature
+
+### 11.1 Still needed
+
+- Klemp and Wilhelmson (1978), idealized 3D storm simulation: no XML full text found, so not added under Oracle's XML-first rule.
+- Thomson (1987), criteria for stochastic particle-trajectory models (the well-mixed condition): closed publisher, no XML; cited only.
+- A parcel-model and microphysics reference for droplet activation and ice nucleation by mode (for example Pruppacher and Klett, a book): cited only.
+- The `xue2017les` full text: closed publisher; note only.
+- **A flare particle number yield**: ice-active nuclei per gram of mixture as a function of temperature, or a measured AgI flare size distribution with its AgI mass fraction. Without it the engine gives activated fractions and an ICE-yield transfer, but no AgI particle concentration, and the `miller2024uav` plume check stays blocked.
+- A burn-time emission profile for a flare.
+
+### 11.2 Used, and what each contributes
+
+- `omanovic2024wbf`: the laboratory AgI freezing sigmoid (b = 0.97, k = 0.88, T0 = 263.95 K), an emission of 10⁶ m⁻³ s⁻¹ for 6 min over 400 m legs in three grid boxes, a droplet-limited cap on ice number, and a plume-dilution threshold (ICNC ≥ 0.001 cm⁻³). Stable stratus, not convective.
+- `miller2025agi`: the field activated fraction (0.07 %–1.63 %, −5.1 to −8.3 °C).
+- `miller2024uav`, `hennenberger2023cloudlab`: the Zeus MK2 flare and the CLOUDLAB hover spread.
+- `gilbert2016alberta`: the ICE pyrotechnic ice-nucleus yield per gram (CSU cloud chamber).
+- `rosenfeld2010hygroscopic`: the hygroscopic flare's particle number and large-particle shares.
+- `roberts2026ccn`: Houston CCN spectra, the background for the CCN increment. The CCN spectrum, not number alone, controls the cloud-borne response.
+- `weisman1982`: the example sounding (checked against eqs. 1–2 and the stated buoyancy), and downshear outflow placement. Added to Oracle from an OCR of a scanned copy, labelled as such.
+- `laroche2017texas`: TITAN cloud lifetimes and the Texas first-half-lifetime timing criterion.
+- `tuftedal2024houston`: 48,773 tracked Houston cells; echo-top life stages used for the life-cycle breakpoints; the early ascent of about 5 m/s is an echo-top rate, not a peak updraft, and is not used as `w_max`.
+- `satrio2026uas`: radar time scales of UAS seeding signatures (median detection 18 min, peak reflectivity 33 min, peak precipitation 36 min, maximum area 42 min, lifetime 51 min), for V3. Winter orographic, expert-judgement attribution.
+- `zhang2021houston`: Morrison versus spectral-bin microphysics for a Houston storm; a caveat for V2 scheme choice.
+- `papaevangelou2026hail`: severe-cell screen inputs; neither CAPE nor shear alone separates the hail response, so there is no default threshold.
+- `curic2006dispersion`: the shear-dependent flank loss; a V2 check. Its Oracle full text has column-scramble artifacts.
+- `chen2010highplains`: model downdraft maxima, for scale only.
+
+### 11.3 Further reading added for later layers
+
+`chen2020parceldns` and `chen2018bridging` (parcel–DNS droplet growth; bulk schemes miss spectrum width), `fuchs2025growth` (in-situ ice growth rates, −5.1 to −8.3 °C), `chen2025snowy` (ensemble design; convective versus stratiform response), `zhang2026selflofting` (seeded plumes self-loft after nucleation, so V0/V1 delivery holds only up to nucleation), `zhang2026aggregation` and `karrer2021aggregation` (aggregation, for V2).
+
+### 11.4 What the literature changed
+
+- `omanovic2024wbf` and `miller2025agi` disagree by one to two orders of magnitude on the activated fraction, so any dose carries a scheme choice; the map carries both.
+- `zhang2026selflofting` supports stopping at nucleation.
+- `papaevangelou2026hail` turned the severe-cell rule into a CAPE and shear screen with user-set thresholds.
+- `hennenberger2023cloudlab` shows the constant-K default is too diffusive near the source, so near-source concentrations are likely underestimated.
+
+## 12. Open decisions
+
+- **Hosting.** Threads need COOP/COEP headers. Local dev and preview servers send them. A static host without those headers (for example GitHub Pages) still works, single-threaded; a host that can set headers, or a service-worker shim, gives threads.
+- **Whether V2 is in scope** for the first release, or deferred behind WP 8.
+- **Licence** for exported response maps. The engine carries an MIT licence.
+- Decided: the code lives in this repository; Weisman and Klemp (1982) was added to Oracle from a scanned copy (2026-12-19).
+
+## 13. Change log
+
+| PR | What |
+|---|---|
+| #1 | V0 transport checks; V1 thermodynamics and AgI activation under two schemes |
+| #2 | Response-map sweep runner and file format (WP 4); CAPE and shear severe screen |
+| #3 | Response-map view (WP 7) |
+| #4 | Weisman–Klemp sounding checked against the paper |
+| #5 | Ice nuclei from the ICE yield (a formulation transfer) |
+| #6 | Flare catalogue (WP 5) |
+| #7 | Hygroscopic CCN increment against `roberts2026ccn` |
+| #8 | CLOUDLAB near-source spread |
+| #9 | Particle budget measured (WP 3) |
+| #10 | Prescribed updraft life cycle; cloud-age map axis |
+| #11 | Prescribed downdraft and outflow pool; the sink partition |
+| #12 | Threaded WebAssembly, the simulation worker, the browser golden check; this plan moved here from Oracle |

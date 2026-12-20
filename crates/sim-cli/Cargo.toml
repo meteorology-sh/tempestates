@@ -17,5 +17,10 @@ path = "src/main.rs"
 sim-core = { path = "../sim-core" }
 serde_json.workspace = true
 
+[features]
+# Step one run's particles on several threads (`run`). Sweeps already run points in
+# parallel, so this only helps single large runs. Results are identical either way.
+parallel = ["sim-core/parallel"]
+
 [lints]
 workspace = true

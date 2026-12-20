@@ -1,4 +1,4 @@
-//! Release-position response map (proposal §4, WP 4).
+//! Release-position response map (plan §4, WP 4).
 //!
 //! A sweep runs the same storm and sounding for release points on a storm-relative grid,
 //! with an ensemble of members at every point, and stores per-point statistics of the
@@ -79,7 +79,7 @@ impl Perturbations {
     }
 }
 
-/// Optional screen for severe or hail-capable environments (proposal §9). There are no
+/// Optional screen for severe or hail-capable environments (plan §9). There are no
 /// default thresholds: `papaevangelou2026hail` found that neither CAPE nor 0–6 km shear
 /// alone separates the hail response, so a threshold is a user input.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -108,7 +108,7 @@ pub struct SweepSpec {
     pub perturb: Perturbations,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub severe_screen: Option<SevereScreen>,
-    /// Cloud ages at release start, s (proposal §4: "at a few cloud-age times"). Each
+    /// Cloud ages at release start, s (plan §4: "at a few cloud-age times"). Each
     /// replaces `base.storm.lifecycle.age_at_start_s`, which must be set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud_age_s: Option<Vec<f64>>,
