@@ -19,6 +19,27 @@ Status of the checks in the proposal's validation table (§6). None of them uses
 
 The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.635, 0.642, 0.646, 0.646, 0.646 and reached-window fraction 0.373, 0.382, 0.386, 0.389, 0.388. Across three seeds the reached-window fraction spreads by 0.008 at 5000 particles, 0.003 at 20 000, and 0.001 at 80 000.
 
+## Near-source spread against CLOUDLAB (V0)
+
+`hennenberger2023cloudlab` describes a clear-sky dispersion experiment on 25 March 2022:
+- The seeding UAV hovered 500 m above the main site while two flares burned one after the other, 6 min each, in a 7 m/s wind.
+- At 350 m downwind (50 s after emission), "the mean horizontal dispersion of the plume was around 50 m ..., though in single transects, the plume widths were smaller (20–30 m)".
+
+The paper gives no particle number per gram, so its 10⁴ cm⁻³ peak cannot be compared; only the spread can. `examples/v0-cloudlab-hover.json` reproduces the setup with no updraft and the default, unsourced diffusivity.
+
+| Check | Test | Result |
+|---|---|---|
+| Example matches the experiment's release | `cloudlab::hover_release_matches_the_cloudlab_setup` | `zeus-mk2`, 400 g over 720 s, hovering at 500 m, uniform 7 m/s, no updraft |
+| Crosswind spread at 50 s | `cloudlab::default_diffusivity_spreads_wider_than_measured` | σ_y = 71.5 m (analytic √(2K_h t) = 70.7 m); full width at half maximum 168 m |
+
+**Result: the default spreads wider than measured.** The measured "dispersion" can be read two ways:
+- As a standard deviation of 50 m, the engine is 1.4 times too wide.
+- As a full width (50 m mean; 20–30 m in single transects, so σ ≈ 9–21 m), it is 3.4 times too wide against the mean and 6–8 times against single transects.
+
+The constant diffusivity each reading implies at 50 s (`cloudlab::implied_diffusivities_are_documented`) is 25, 4.5, or 0.7–1.6 m²/s, against the default 50. No single constant K fits both the near field and the far field. Close to the source the spread grows linearly with time (Taylor's short-time limit), not as √t. The default is therefore not changed to match this experiment, which was a clear-sky boundary layer over the Swiss Plateau in March, not a convective inflow.
+
+The consequence is that near-source concentrations are too low, so the CCN increment of a release just below cloud base is likely underestimated, and the response map's best points with it.
+
 ## Flare types and aerosol number (WP 5)
 
 | Check | Test | Result |
@@ -120,6 +141,6 @@ At 30 min: 65 % of the agent was ingested; 39 % reached the −5 to −15 °C wi
 
 ## Not started
 
-- Plume concentration against `miller2024uav` peaks (up to 1.5 orders of magnitude above a 1000 cm⁻³ background): needs a particle number yield.
+- Plume concentration against `miller2024uav` peaks (up to 1.5 orders of magnitude above a 1000 cm⁻³ background): needs a particle number yield. The spread alone is compared against CLOUDLAB above.
 - Footprint and arrival time against a B2 seed/no-seed run (attribution epic WP 9).
 - Replay of recorded Texas burns against radar (V3). `satrio2026uas` gives the radar time scales such a replay would be read against: median first detection 18 min after seeding, peak reflectivity 33 min, peak precipitation rate 36 min, maximum area 42 min, lifetime 51 min (full text; winter orographic UAS seeding, not Texas convection).

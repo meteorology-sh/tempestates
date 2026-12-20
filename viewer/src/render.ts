@@ -170,9 +170,12 @@ export class Renderer {
       seg([i, -half, 0], [i, half, 0]);
       seg([-half, i, 0], [half, i, 0]);
     }
-    seg([0, 0, 0], [0, 0, g.topKm]);
-    ring(g.cloudBaseKm, g.radiusKm);
-    ring(g.topKm, g.radiusKm);
+    // No updraft (radius 0): no column to draw.
+    if (g.radiusKm > 0) {
+      seg([0, 0, 0], [0, 0, g.topKm]);
+      ring(g.cloudBaseKm, g.radiusKm);
+      ring(g.topKm, g.radiusKm);
+    }
     end(first, [0.35, 0.4, 0.5, 0.7]);
 
     if (g.windowKm) {

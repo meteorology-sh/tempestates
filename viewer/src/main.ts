@@ -1,5 +1,6 @@
 import init, { Simulation } from "./wasm/sim_wasm.js";
 import v0Baseline from "../../examples/v0-baseline.json?raw";
+import v0Cloudlab from "../../examples/v0-cloudlab-hover.json?raw";
 import v1Wk82 from "../../examples/v1-wk82.json?raw";
 import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import { RAMP, Renderer } from "./render";
@@ -11,6 +12,7 @@ const EXAMPLES: Record<string, string> = {
   "v1-wk82": v1Wk82,
   "v1-wk82-hygroscopic": v1Wk82Hygro,
   "v0-baseline": v0Baseline,
+  "v0-cloudlab-hover": v0Cloudlab,
 };
 
 // The badge is always visible: every picture carries its fidelity layer and what it leaves out.
@@ -177,7 +179,7 @@ async function main() {
       if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
       const v1 = JSON.parse(sim.summary_json()).v1;
       renderer.setStorm({
-        radiusKm: cfg.storm.updraft_radius / 1000,
+        radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
         cloudBaseKm: sim.cloud_base() / 1000,
         topKm: cfg.storm.top / 1000,
         windowKm: v1 ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
