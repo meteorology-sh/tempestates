@@ -107,7 +107,7 @@ Status as of 2026-12-20 (PRs #1–#17).
 | 2 | V0: kinematic storm, sounding wind, Lagrangian plume | 1 | Analytic, conservation, and convergence checks pass | Done |
 | 3 | Viewer: renderer, scene, badge, configuration export | 1 | Runs a V0 case in a browser at the particle budget on the reference machine | Done. Budget measured (BUDGET.md); the engine steps 10⁶ particles in 95 ms on 8 threads; display on the reference machine is limited by software rendering |
 | 4 | Native sweep runner and response-map file format | 2 | A map for one storm and sounding with ensemble spread | Done. Now with a cloud-age axis (map format version 2) and the sink fractions |
-| 5 | Source term: burn-time profile, size distribution, active fraction, `G` and `H` flare types | 2, 0 | Reproduces the cited per-flare numbers | Partly: a catalogue of three cited flares, checked against their sources. No source gives a burn-time profile or an AgI size distribution; `G` and `H` not catalogued |
+| 5 | Source term: burn-time profile, size distribution, active fraction, `G` and `H` flare types | 2, 0 | Reproduces the cited per-flare numbers | Partly: a catalogue of five cited flares, checked against their sources, including the two Texas flares (`laroche2017texas`) taken as `G` and `H` until the ledger confirms them. No source gives a burn-time profile, an AgI size distribution, or the Texas flares' burn times and particle numbers |
 | 6 | V1: parcel thermodynamics, window times, AgI activation, hygroscopic CCN increment | 2, 5 | `miller2025agi` and `miller2024uav` checks reported | Partly: all built; the `miller2025agi` check is reported; the `miller2024uav` check is blocked on a particle number yield |
 | 7 | Response-map viewer: plan, slice, spread, side by side | 3, 4, 6 | A user can read ingestion and window time for any point and see the badge | Done |
 | 8 | Comparison with a B2 run and a decision on V2 | 6, attribution-epic WP 9 | Comparison table; V2 go/no-go with reasons | Blocked on B2 output |
@@ -144,7 +144,7 @@ Status as of 2026-12-20 (PRs #1–#17).
 - A parcel-model and microphysics reference for droplet activation and ice nucleation by mode (for example Pruppacher and Klett, a book): cited only.
 - The `xue2017les` full text: closed publisher; note only.
 - **A flare particle number yield**: ice-active nuclei per gram of mixture as a function of temperature, or a measured AgI flare size distribution with its AgI mass fraction. Without it the engine gives activated fractions and an ICE-yield transfer, but no AgI particle concentration, and the `miller2024uav` plume check stays blocked.
-- A burn-time emission profile for a flare.
+- A burn-time emission profile for a flare, and the burn time and particle output of the two Texas flares (`laroche2017texas` gives only their masses and makers).
 
 ### 11.2 Used, and what each contributes
 
@@ -155,7 +155,7 @@ Status as of 2026-12-20 (PRs #1–#17).
 - `rosenfeld2010hygroscopic`: the hygroscopic flare's particle number and large-particle shares.
 - `roberts2026ccn`: Houston CCN spectra, the background for the CCN increment. The CCN spectrum, not number alone, controls the cloud-borne response.
 - `weisman1982`: the example sounding (checked against eqs. 1–2 and the stated buoyancy), and downshear outflow placement. Added to Oracle from an OCR of a scanned copy, labelled as such.
-- `laroche2017texas`: TITAN cloud lifetimes and the Texas first-half-lifetime timing criterion.
+- `laroche2017texas`: TITAN cloud lifetimes, the Texas first-half-lifetime timing criterion, and Texas practice: cloud-base seeding only, the 27 g TWMA AgI and 1 kg ICE hygroscopic flares, lit in updrafts of at least 300 ft/min along the leading edge.
 - `tuftedal2024houston`: 48,773 tracked Houston cells; echo-top life stages used for the life-cycle breakpoints; the early ascent of about 5 m/s is an echo-top rate, not a peak updraft, and is not used as `w_max`.
 - `satrio2026uas`: radar time scales of UAS seeding signatures (median detection 18 min, peak reflectivity 33 min, peak precipitation 36 min, maximum area 42 min, lifetime 51 min), for V3. Winter orographic, expert-judgement attribution.
 - `zhang2021houston`: Morrison versus spectral-bin microphysics for a Houston storm; a caveat for V2 scheme choice.
@@ -202,3 +202,4 @@ Status as of 2026-12-20 (PRs #1–#17).
 | #15 | Time scrubber; ground-frame toggle |
 | #16 | Viewer redesign (another agent): layout, type, the question panel, the headline readout |
 | #17 | Draggable release marker and release inputs; the readout shows the full sink partition |
+| #18 | The two Texas flares from `laroche2017texas`; `G` and `H` mapped to them pending the ledger |

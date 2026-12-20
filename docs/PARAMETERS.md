@@ -105,7 +105,11 @@ A config names its flare with `source.flare`. Validation then requires the agent
 |---|---|---|---|---|---|
 | `zeus-mk2` | AgI | 200 g | 5–6 min | Around 20 g (10 %) ice-active | `miller2024uav`; `hennenberger2023cloudlab` |
 | `ice-bip-150` | AgI | 150 g | Not given | The ICE ice-nucleus yield was measured on this formulation, so no transfer is flagged | `gilbert2016alberta` |
+| `twma-agi-27` | AgI | 27 g | Not given | Burn-in-place on wing racks. Texas practice: cloud-base seeding only, a flare lit when the pilot meets an updraft of at least 300 ft/min (1.5 m/s), along the updraft's leading edge | `laroche2017texas` (the 2016 Texas programs) |
+| `ice-hygroscopic-1kg` | Hygroscopic | 1000 g | Not given | Made by Ice Crystal Engineering. No particle number: the `sa-hygroscopic-1kg` numbers are for another flare, so a run with this flare reports no concentrations and cannot carry a `background_ccn` comparison | `laroche2017texas` (the 2016 Texas programs) |
 | `sa-hygroscopic-1kg` | Hygroscopic | 1000 g | 5 min | 6.4 × 10¹⁵ particles per flare (6.4 × 10¹² g⁻¹); 0.5 % of particles larger than 1 µm | `rosenfeld2010hygroscopic`, integrating the measured size distribution of Cooper et al. (1997). The lognormal fit in Cooper et al. gives 8 × 10¹⁴, a factor of 8 fewer |
+
+**The `G` and `H` columns of the WTWMA tables** count glaciogenic and hygroscopic flares (attribution epic §1). In the 2016 Texas programs those were `twma-agi-27` and `ice-hygroscopic-1kg` (`laroche2017texas`). That the 2025 WTWMA season burned the same two flares is an assumption until the treatment ledger (attribution epic WP 2) confirms it. With it, a `G` count converts to AgI mass at 27 g per flare and an `H` count to hygroscopic mass at 1 kg per flare.
 
 Not in the catalogue, and why:
 - **The ICE 20 g ejectable flare** (`gilbert2016alberta`): it falls while burning, and the engine has no falling source.
