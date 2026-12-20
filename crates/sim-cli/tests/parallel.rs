@@ -12,6 +12,12 @@ fn thread_count_does_not_change_the_map() {
     let mut base = Config::from_json(include_str!("../../../examples/v1-wk82.json")).unwrap();
     base.particles = 150;
     base.duration = 400.0;
+    base.storm.lifecycle = Some(sim_core::Lifecycle {
+        lifetime_s: 2562.0,
+        age_at_start_s: 0.0,
+        growth_end: 0.4,
+        decay_start: 0.8,
+    });
     let spec = SweepSpec {
         base,
         x: Axis {
@@ -35,6 +41,7 @@ fn thread_count_does_not_change_the_map() {
             ..Perturbations::default()
         },
         severe_screen: None,
+        cloud_age_s: Some(vec![0.0, 900.0]),
     };
     let reference = spec.run_all().unwrap();
     for threads in [1, 3, 8] {

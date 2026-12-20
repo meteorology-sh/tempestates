@@ -24,6 +24,8 @@ export interface ResponseMap {
   x: number[];
   y: number[];
   z: number[];
+  /** Cloud ages at release start, s (map version 2). */
+  cloud_age_s?: number[];
   below_uav_ignition_limit: boolean[];
   metrics: Record<string, MetricField>;
 }
@@ -59,6 +61,8 @@ export const METRIC_INFO: Record<string, MetricInfo> = {
   "ccn.frac_entered_cloud": FRACTION("flare particles entering cloud base in the updraft"),
   "ccn.at_entry_p50_per_cm3": { label: "flare particles at cloud-base entry, median", unit: "/cm³", k: 1, digits: 2 },
   "ccn.at_entry_p90_per_cm3": { label: "flare particles at cloud-base entry, p90", unit: "/cm³", k: 1, digits: 2 },
+  "lifecycle.frac_ingested_first_half_life": FRACTION("ingested in the cloud's first half-life (of emitted)"),
+  "lifecycle.share_of_ingested_in_first_half_life": FRACTION("share of ingested taken in the first half-life"),
   "agi.ice_nuclei.per_gram_emitted": { label: "ice nuclei per gram emitted (ICE yield)", unit: "/g", k: 1, digits: 2, sci: true },
   "fate.in_updraft": FRACTION("fate at end: in updraft"),
   "fate.detrained_aloft": FRACTION("fate at end: detrained aloft"),
@@ -90,8 +94,22 @@ export function rangeOf(map: ResponseMap, name: string): [number, number] {
   return [0, hi > 0 ? hi : 1];
 }
 
-export const pointIndex = (map: ResponseMap, ix: number, iy: number, iz: number) =>
-  (iz * map.y.length + iy) * map.x.length + ix;
+export const pointIndex = (map: ResponseMap, ix: number, iy: number, iz: number, ia = 0) =>
+  ((ia * map.z.length + iz) * map.y.length + iy) * map.x.length + ix;
+
+/** Grid indices of point `i`: [ix, iy, iz, ia]. */
+export function pointAxes(map: ResponseMap, i: number): [number, number, number, number] {
+  const [nx, ny, nz] = [map.x.length, map.y.length, map.z.length];
+  return [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny)) % nz, Math.floor(i / (nx * ny * nz))];
+}
+
+/** Label for a cloud age, with its share of the lifetime when the map has a life cycle. */
+export function ageLabel(map: ResponseMap, ia: number): string {
+  const a = map.cloud_age_s?.[ia];
+  if (a === undefined) return "";
+  const life = map.spec?.base?.storm?.lifecycle?.lifetime_s;
+  return `${(a / 60).toFixed(1)} min${life ? ` (${Math.round((100 * a) / life)} % of the cloud's life)` : ""}`;
+}
 
 export function severeExceeded(map: ResponseMap): boolean {
   return map.environment.severe_screen.startsWith("exceeded");
@@ -112,6 +130,8 @@ export interface PanelSpec {
   /** Plan view at height index `iz`, or vertical slice at northing index `iy`. */
   kind: "plan" | "slice";
   index: number;
+  /** Cloud-age index (0 for a map without an age axis). */
+  age: number;
   title: string;
   /** Draw the fields; false when the severe screen withholds them. */
   showValues: boolean;
@@ -198,8 +218,8 @@ export class MapView {
   }
 
   private indexOf(b: PanelBox, col: number, row: number): number {
-    const { map, kind, index } = b.spec;
-    return kind === "plan" ? pointIndex(map, col, row, index) : pointIndex(map, col, index, row);
+    const { map, kind, index, age } = b.spec;
+    return kind === "plan" ? pointIndex(map, col, row, index, age) : pointIndex(map, col, index, row, age);
   }
 
   private drawPanel(b: PanelBox) {
@@ -295,12 +315,9 @@ export class MapView {
   }
 
   private locate(b: PanelBox, i: number) {
-    const { map, kind, index } = b.spec;
-    const nx = map.x.length;
-    const ny = map.y.length;
-    const ix = i % nx;
-    const iy = Math.floor(i / nx) % ny;
-    const iz = Math.floor(i / (nx * ny));
+    const { map, kind, index, age } = b.spec;
+    const [ix, iy, iz, ia] = pointAxes(map, i);
+    if (ia !== age) return null;
     if (kind === "plan" && iz === index) return this.cellRect(b, ix, iy);
     if (kind === "slice" && iy === index) return this.cellRect(b, ix, iz);
     return null;

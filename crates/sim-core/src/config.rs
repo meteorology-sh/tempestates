@@ -50,6 +50,44 @@ pub struct StormParams {
     /// A particle counts as ingested once it has felt at least this updraft speed, m/s.
     /// Above cloud base the same threshold marks a particle as in cloud (V1).
     pub ingest_w_threshold: f64,
+    /// Updraft life cycle. Absent: a steady updraft at `w_max` for the whole run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lifecycle: Option<Lifecycle>,
+}
+
+/// The updraft's strength over the cloud's life: `w_max` (and the inflow that feeds it)
+/// is scaled by a trapezoid in cloud age that rises linearly from zero at birth to full
+/// strength at `growth_end × lifetime`, holds, and falls linearly from
+/// `decay_start × lifetime` to zero at the end of life. Scaling the whole field by one
+/// factor keeps it non-divergent at every instant. The trapezoid shape is an assumption;
+/// the defaults behind its breakpoints are in docs/PARAMETERS.md.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lifecycle {
+    /// Cloud lifetime, s.
+    pub lifetime_s: f64,
+    /// Cloud age when the run starts (release start), s. Negative: the cloud forms later.
+    pub age_at_start_s: f64,
+    /// Fraction of the lifetime at which the updraft reaches full strength.
+    pub growth_end: f64,
+    /// Fraction of the lifetime at which the updraft starts to decay.
+    pub decay_start: f64,
+}
+
+impl Lifecycle {
+    /// Updraft strength factor in [0, 1] at cloud age `age` s.
+    pub fn strength(&self, age: f64) -> f64 {
+        let a = age / self.lifetime_s;
+        if !(0.0..1.0).contains(&a) {
+            0.0
+        } else if a < self.growth_end {
+            a / self.growth_end
+        } else if a <= self.decay_start {
+            1.0
+        } else {
+            (1.0 - a) / (1.0 - self.decay_start)
+        }
+    }
 }
 
 /// One level of a vertical eddy-diffusivity profile.
@@ -247,6 +285,14 @@ impl Config {
         }
         if s.top <= 0.0 {
             return bad("storm top must be positive");
+        }
+        if let Some(l) = &s.lifecycle {
+            if !(l.lifetime_s.is_finite() && l.lifetime_s > 0.0 && l.age_at_start_s.is_finite()) {
+                return bad("lifecycle.lifetime_s must be positive and age_at_start_s finite");
+            }
+            if !(0.0 < l.growth_end && l.growth_end <= l.decay_start && l.decay_start < 1.0) {
+                return bad("lifecycle needs 0 < growth_end <= decay_start < 1");
+            }
         }
         match (s.cloud_base, &self.thermo) {
             (Some(_), Some(_)) => {

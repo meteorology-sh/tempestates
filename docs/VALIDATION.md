@@ -111,13 +111,30 @@ In `v1-wk82` (20 000 particles, release at 4 km west and 1 km south, 700 m), the
 | Near and far releases separate | `sweep::v0_sweep_has_no_v1_metrics_and_separates_near_from_far` | A release 2 km from the axis is mostly ingested; one 40 km away never is |
 | WK82 sounding against the paper's stated buoyancy | `v1::wk82_sounding_matches_the_papers_stated_buoyancy` | `weisman1982` p. 506 gives, for q_v0 = 11–16 g/kg, 0.5–3 °C negative buoyancy at cloud base, 4–10 °C at 500 mb, and a positive area of about 1000–3500 m²/s². With q_v0 = 14 g/kg the engine gives −1.86 K at cloud base (999 m), +7.19 K at 500 hPa (5687 m), and CAPE 2042 J/kg (temperature-based, no virtual-temperature correction). All three inside |
 
-| Committed example map is current | `sweep::committed_example_map_is_current` | Spec and environment equal; three points recomputed match the stored mean and sd |
+| Committed example maps are current | `sweep::committed_example_maps_are_current` | For each of the three maps: spec, environment, and notes equal; four points recomputed (one on the last plane, so the last cloud age is covered) match the stored mean and sd |
 | Release points are storm-relative; exported configs read back equal | `sweep::release_points_are_relative_to_the_storm_centre` | Pass |
 | Run seeds survive JavaScript | `sweep::run_seeds_survive_javascript` | Every derived seed ≤ 2^53 − 1; larger input seeds refused |
-| Map runs rebuild in WASM from the embedded spec | `scripts/check-wasm-golden.mjs` | Mean ingestion over the six members at point 42 equals the native map value |
+| Map runs rebuild in WASM from the embedded spec | `scripts/check-wasm-golden.mjs` | Mean ingestion over the six members at point 42 equals the native map value, for every map; for the life-cycle map also at the same position at the last cloud age |
 | Map view in a browser | headless Chrome, driven over the DevTools protocol | Plan and slice render with spread dots; a click selects a point; "Open this release in 3D" runs the exact config (position and seed checked); a map with an exceeded severe screen is withheld until the inspection switch, then stamped |
 
 The example sweep (405 points × 6 members × 1000 particles) takes 95 s on 8 threads and gives a 277 kB map. In it, releases on the east side of the storm are ingested and releases on the west side are not, because the prescribed storm moves faster than the low-level wind, so storm-relative inflow comes from the east. That is a property of the prescribed fields, not a finding.
+
+## Storm life cycle
+
+| Check | Test | Result |
+|---|---|---|
+| The factor is the documented trapezoid | `lifecycle::strength_is_a_trapezoid_in_cloud_age` | Exact at 0, ramp midpoints, breakpoints, end, before birth and after death |
+| Invalid life cycles are refused | `lifecycle::bad_lifecycles_are_refused` | Zero lifetime, `growth_end` 0 or past `decay_start`, `decay_start` 1, non-finite age |
+| Updraft and inflow scale together; the field stays non-divergent | `lifecycle::the_flow_scales_and_stays_non_divergent` | At strength 0.25 the vertical and storm-induced horizontal components are exactly 0.25 of the steady ones; centred-difference divergence < 10⁻⁶ s⁻¹ at three times on the growth ramp |
+| On the plateau the run equals the steady storm | `lifecycle::a_run_on_the_plateau_matches_the_steady_storm` | Ingestion, fates, mean position, and every V1 output bit-identical; first-half-life fraction equals the ingested fraction |
+| A dead cloud ingests nothing | `lifecycle::no_cloud_no_ingestion` | 0 ingested, no ingestion ages |
+| Example reports timing within bounds | `lifecycle::example_reports_first_half_life_timing` | First-half-life fraction ≤ ingested fraction; ingestion ages between release and end of life |
+| Cloud-age axis | `sweep::cloud_age_axis_sets_each_runs_age`, `sweep::a_map_with_ages_is_version_2_and_carries_the_axis` | Each age sets its runs' `age_at_start_s` at unchanged positions; an age axis without a life cycle is refused; a map with ages is version 2 and released at half the life nothing is ingested in the first half |
+| Thread count with an age axis | `sim-cli/tests/parallel.rs` | The determinism test now sweeps two cloud ages |
+| Golden file, native and WASM | `golden`, `scripts/check-wasm-golden.mjs` | `v1-wk82-lifecycle` matches, including the life-cycle summary |
+| Viewer | headless Chrome over the DevTools protocol | The age selector appears only for a version 2 map; changing age keeps the selected position; "Open in 3D" runs the selected age (checked: 1281 s); the badge and plume metrics show the prescribed life cycle |
+
+The life-cycle sweep (243 positions × 3 cloud ages × 6 members × 1000 particles) takes 3.1 min on 8 threads and gives a 577 kB map. It is downscaled from the steady map's grid (3 release heights instead of 5) to keep that time on this laptop.
 
 ## V0/V1: storm-structure checks
 

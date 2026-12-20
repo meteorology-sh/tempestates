@@ -13,6 +13,7 @@ const cases = [
   ["examples/v0-baseline.json", "crates/sim-core/tests/golden/v0_baseline.json"],
   ["examples/v1-wk82.json", "crates/sim-core/tests/golden/v1_wk82.json"],
   ["examples/v1-wk82-hygroscopic.json", "crates/sim-core/tests/golden/v1_wk82_hygroscopic.json"],
+  ["examples/v1-wk82-lifecycle.json", "crates/sim-core/tests/golden/v1_wk82_lifecycle.json"],
 ];
 
 const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(b), 1);
@@ -59,6 +60,14 @@ for (const [configPath, goldenPath] of cases) {
       ["aerosol.mean_per_cm3", close(got.aerosol.mean_per_cm3, golden.aerosol.mean_per_cm3)],
     );
   }
+  const gl = got.lifecycle, wl = golden.lifecycle;
+  checks.push(["lifecycle presence", (gl === undefined) === (wl === undefined)]);
+  if (wl) {
+    checks.push(
+      ["lifecycle.frac_ingested_first_half_life", close(gl.frac_ingested_first_half_life, wl.frac_ingested_first_half_life)],
+      ["lifecycle.age_at_ingestion_s.p50", close(gl.age_at_ingestion_s.p50, wl.age_at_ingestion_s.p50)],
+    );
+  }
   const gc = got.ccn_increment, wc = golden.ccn_increment;
   checks.push(["ccn_increment presence", (gc === undefined) === (wc === undefined)]);
   if (wc) {
@@ -77,22 +86,30 @@ for (const [configPath, goldenPath] of cases) {
 }
 // The viewer's "open in 3D" path: rebuild a map's runs in WebAssembly from the spec
 // embedded in the committed map, and check they reproduce the native per-point mean.
-for (const mapPath of ["examples/maps/sweep-v1-wk82.map.json", "examples/maps/sweep-v1-wk82-hygroscopic.map.json"]) {
+for (const mapPath of [
+  "examples/maps/sweep-v1-wk82.map.json",
+  "examples/maps/sweep-v1-wk82-hygroscopic.map.json",
+  "examples/maps/sweep-v1-wk82-lifecycle.map.json",
+]) {
   const map = JSON.parse(readFileSync(path.join(root, mapPath), "utf8"));
   const spec = JSON.stringify(map.spec);
-  const point = 4 * 9 + 6; // z = 200 m, y = 0, x = +4 km
-  const vals = [];
-  for (let m = 0; m < map.spec.members; m++) {
-    const sim = new Simulation(sweep_run_config(spec, point, m));
-    while (!sim.finished()) sim.step(100);
-    vals.push(JSON.parse(sim.summary_json()).frac_ingested);
-    sim.free();
-  }
-  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-  const ok = close(mean, map.metrics.frac_ingested.mean[point]);
+  const perAge = map.x.length * map.y.length * map.z.length;
+  const nAges = map.cloud_age_s ? map.cloud_age_s.length : 1;
   console.log(`${mapPath} (runs rebuilt from the embedded spec)`);
-  console.log(`  ${ok ? "ok  " : "FAIL"} frac_ingested mean at point ${point}`);
-  if (!ok) failures++;
+  // z = 200 m, y = 0, x = +4 km, at the first and the last cloud age.
+  for (const point of new Set([4 * 9 + 6, (nAges - 1) * perAge + 4 * 9 + 6])) {
+    const vals = [];
+    for (let m = 0; m < map.spec.members; m++) {
+      const sim = new Simulation(sweep_run_config(spec, point, m));
+      while (!sim.finished()) sim.step(100);
+      vals.push(JSON.parse(sim.summary_json()).frac_ingested);
+      sim.free();
+    }
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const ok = close(mean, map.metrics.frac_ingested.mean[point]);
+    console.log(`  ${ok ? "ok  " : "FAIL"} frac_ingested mean at point ${point}`);
+    if (!ok) failures++;
+  }
 }
 
 if (failures) {
