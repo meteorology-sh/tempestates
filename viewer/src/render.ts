@@ -197,6 +197,18 @@ export class Renderer {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
   }
 
+  /** The GPU (or software rasterizer) WebGL reports, for stating where a budget was measured. */
+  glRenderer(): string {
+    const gl = this.gl;
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  }
+
+  /** Block until the GPU has finished, so a timing includes the draw (benchmark only). */
+  finish() {
+    this.gl.finish();
+  }
+
   /** Storm-relative particle positions in metres (flat x,y,z) and one value per particle. */
   setParticles(posM: Float32Array, values: Float32Array, range: [number, number]) {
     const gl = this.gl;

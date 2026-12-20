@@ -38,7 +38,7 @@ scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs   # WASM matc
 cd viewer && npm install && npm run dev      # builds the WASM, serves the viewer
 ```
 
-The viewer takes URL parameters to open a view directly, e.g. `?example=v1-wk82&colour=temperature&t=1500`, or `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3` for a response map (`z` is a level index).
+The viewer takes URL parameters to open a view directly, e.g. `?example=v1-wk82&colour=temperature&t=1500`, or `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3` for a response map (`z` is a level index). `?particles=N` overrides an example's particle count, and `&bench=12` times the frames (docs/BUDGET.md has the particle budget measured on the reference machine).
 
 ## Rules
 

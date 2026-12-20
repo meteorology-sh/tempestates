@@ -73,5 +73,5 @@ Seeds are capped at 2^53 − 1 (`config::MAX_SEED`), and derived run seeds are s
 - Image export from the views (configuration export exists).
 - `data-prep` (offline sounding and cell extraction) and V3 replay.
 - Burn-time profile and flare size distributions (no source gives them), and the `G` and `H` flare types of the WTWMA tables (not yet catalogued).
-- Threads and SIMD for WASM. The Vite dev and preview servers already send the COOP/COEP headers so the constraint is exercised, but the engine is single-threaded.
+- Threads and SIMD for WASM. The Vite dev and preview servers already send the COOP/COEP headers so the constraint is exercised, but the engine is single-threaded. The measured budget (docs/BUDGET.md) is 3 × 10⁴ particles at 30 frames/s and 10⁵ at 10 frames/s on the reference machine; 10⁶ needs this.
 - WebGPU. The viewer renders with WebGL2; whether it moves to WebGPU (or to `wgpu` in Rust) is open.

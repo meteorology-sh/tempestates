@@ -118,6 +118,13 @@ async function main() {
   if (params.get("example") && EXAMPLES[params.get("example")!]) exampleSel.value = params.get("example")!;
   if (params.get("colour") && MODES[params.get("colour")!]) colourSel.value = params.get("colour")!;
   configBox.value = EXAMPLES[exampleSel.value];
+  // ?particles=N overrides the example's particle count (used to measure the budget).
+  const nParam = Number(params.get("particles"));
+  if (nParam > 0) {
+    const c = JSON.parse(configBox.value);
+    c.particles = Math.round(nParam);
+    configBox.value = JSON.stringify(c, null, 2);
+  }
 
   let sim: Simulation | null = null;
   let cfg: any = null;
@@ -229,24 +236,87 @@ async function main() {
 
   const speed = $<HTMLInputElement>("speed");
   let lastSummary = 0;
+
+  // ?bench=SECONDS measures the particle budget (docs/BUDGET.md): skip to the end of the
+  // burn untimed, then play one step per frame (or ?steps=N) and time each part of every
+  // frame for that many seconds after 1.5 s of warm-up. The result goes to
+  // window.__bench and the page.
+  const benchSeconds = Number(params.get("bench"));
+  type Bench = { until: number; last: number; frame: number[]; step: number[]; upload: number[]; draw: number[]; summary: number[] };
+  let bench: Bench | null = null;
+  let benchShown = false;
+  if (benchSeconds > 0 && sim) {
+    const s = sim as Simulation;
+    while (!s.finished() && s.time() < cfg.source.burn_duration + cfg.dt) s.step(1);
+    speed.value = String(Number(params.get("steps")) || 1);
+    playing = true;
+    bench = { until: 0, last: 0, frame: [], step: [], upload: [], draw: [], summary: [] };
+  }
+  const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? NaN;
+  function benchDone(b: Bench) {
+    const canvas = $("view") as HTMLCanvasElement;
+    const result = {
+      particles: cfg.particles,
+      fidelity: sim?.fidelity(),
+      steps_per_frame: Number(speed.value),
+      frames: b.frame.length,
+      frame_ms: median(b.frame),
+      step_ms: median(b.step),
+      upload_ms: median(b.upload),
+      draw_ms: median(b.draw),
+      summary_ms: median(b.summary),
+      renderer: renderer.glRenderer(),
+      user_agent: navigator.userAgent,
+      device_pixel_ratio: window.devicePixelRatio,
+      canvas: [canvas.width, canvas.height],
+    };
+    (window as any).__bench = result;
+    benchShown = true;
+    $("metrics").textContent = `benchmark\n${JSON.stringify(result, null, 2)}`;
+  }
+
   function frame(now: number) {
     if (mode === "map") {
       requestAnimationFrame(frame);
       return;
     }
+    const t0 = performance.now();
+    let t1 = t0, t2 = t0, tSummary = 0;
     if (sim) {
       if (playing && !sim.finished()) sim.step(Number(speed.value));
+      t1 = performance.now();
       const mode = MODES[colourSel.value];
       renderer.setParticles(sim.positions(), sim.attribute(colourSel.value), mode.range(cfg));
+      t2 = performance.now();
       $("clock").textContent = `t = ${sim.time().toFixed(0)} s${sim.finished() ? " (finished)" : ""}`;
       if (now - lastSummary > 250 || sim.finished()) {
+        const ts = performance.now();
         const json = sim.summary_json();
-        $("metrics").textContent = metrics(JSON.parse(json));
+        if (!bench && !benchShown) $("metrics").textContent = metrics(JSON.parse(json));
         $("summary").textContent = json;
+        tSummary = performance.now() - ts;
         lastSummary = now;
       }
     }
     renderer.draw();
+    if (bench) {
+      renderer.finish();
+      const t3 = performance.now();
+      // The first 1.5 s are not timed: the untimed skip-ahead leaves garbage and caches cold.
+      if (bench.until === 0) bench.until = now + 1500 + benchSeconds * 1000;
+      else if (now > bench.until - benchSeconds * 1000) {
+        bench.frame.push(now - bench.last);
+        bench.step.push(t1 - t0);
+        bench.upload.push(t2 - t1);
+        bench.draw.push(t3 - t2 - tSummary);
+        if (tSummary > 0) bench.summary.push(tSummary);
+        if (now >= bench.until || sim?.finished()) {
+          benchDone(bench);
+          bench = null;
+        }
+      }
+      if (bench) bench.last = now;
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
