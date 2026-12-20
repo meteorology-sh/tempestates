@@ -80,6 +80,38 @@ pub const FLARES: &[FlareType] = &[
                  lognormal fit gives 8e14), 0.5% of particles exceed 1 um, about 0.05% \
                  exceed 2 um (GCCN)",
     },
+    FlareType {
+        id: "twma-agi-27",
+        label: "TWMA 27 g burn-in-place glaciogenic (AgI) flare, Texas programs",
+        agent: Agent::Agi,
+        mass_g: 27.0,
+        burn_s: None,
+        active_mass_fraction: None,
+        particles_per_g: None,
+        frac_larger_than_1um: None,
+        frac_larger_than_2um: None,
+        ice_yield_formulation: false,
+        source: "laroche2017texas: individual 27 gram flares with glaciogenic (AgI) material \
+                 developed by the Texas Weather Modification Association, burn-in-place on wing \
+                 racks; cloud base seeding only, ignited in an updraft of at least 300 ft/min \
+                 along its leading edge (2016 programs). No burn time, active fraction, or \
+                 particle number given",
+    },
+    FlareType {
+        id: "ice-hygroscopic-1kg",
+        label: "ICE 1 kg hygroscopic flare (Ice Crystal Engineering), Texas programs",
+        agent: Agent::Hygroscopic,
+        mass_g: 1000.0,
+        burn_s: None,
+        active_mass_fraction: None,
+        particles_per_g: None,
+        frac_larger_than_1um: None,
+        frac_larger_than_2um: None,
+        ice_yield_formulation: false,
+        source: "laroche2017texas: 1 kilogram flares with hygroscopic material made by Ice \
+                 Crystal Engineering LLC (2016 programs). No burn time or particle numbers \
+                 given; the sa-hygroscopic-1kg numbers are for another flare",
+    },
 ];
 
 pub fn find(id: &str) -> Option<&'static FlareType> {

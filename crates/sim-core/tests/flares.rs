@@ -38,7 +38,28 @@ fn catalogue_reproduces_the_cited_numbers() {
     // "About 0.05% of the particles produced by the flare are GCCN (i.e., >2 um)".
     assert_eq!(sa.frac_larger_than_2um, Some(0.0005));
 
+    // laroche2017texas: "Flares used by each project include individual 27 gram flares with
+    // glaciogenic (AgI) material developed by the Texas Weather Modification Association,
+    // and 1 kilogram flares with hygroscopic material made by Ice Crystal Engineering LLC."
+    // No burn time, active fraction, or particle number: all None.
+    let tx = flares::find("twma-agi-27").unwrap();
+    assert_eq!((tx.agent, tx.mass_g, tx.burn_s), (Agent::Agi, 27.0, None));
+    let txh = flares::find("ice-hygroscopic-1kg").unwrap();
+    assert_eq!(
+        (txh.agent, txh.mass_g, txh.burn_s),
+        (Agent::Hygroscopic, 1000.0, None)
+    );
+    for f in [tx, txh] {
+        assert!(
+            f.active_mass_fraction.is_none()
+                && f.particles_per_g.is_none()
+                && !f.ice_yield_formulation
+        );
+        assert!(f.source.starts_with("laroche2017texas"));
+    }
+
     let mut ids: Vec<_> = flares::FLARES.iter().map(|f| f.id).collect();
+    ids.sort_unstable();
     ids.dedup();
     assert_eq!(ids.len(), flares::FLARES.len(), "ids are unique");
 }
