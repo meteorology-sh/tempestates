@@ -53,6 +53,9 @@ jobs:
           npm run build
           test -f src/wasm-threads/sim_wasm.js
       - name: Browser runs, threaded and single-threaded, match the golden files
+        timeout-minutes: 30
+        env:
+          CHROME_FLAGS: --use-angle=swiftshader --enable-unsafe-swiftshader
         run: |
           (cd viewer && npx vite preview --port 4173 --strictPort &)
           sleep 3
