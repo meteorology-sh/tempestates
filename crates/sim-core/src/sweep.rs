@@ -23,7 +23,10 @@ use crate::{
 
 /// Format name and version written into every map file.
 pub const MAP_FORMAT: &str = "tempestates-response-map";
+/// Version 1: an (x, y, z) grid. Version 2 adds a cloud-age axis (`cloud_age_s`); a map
+/// without one is still written as version 1.
 pub const MAP_VERSION: u32 = 1;
+pub const MAP_VERSION_WITH_AGES: u32 = 2;
 
 /// Release height below which a point is under the 105 m UAV ignition limit of
 /// `miller2024uav` (a platform safety rule, not a Texas rule). Points are flagged, not removed.
@@ -105,6 +108,10 @@ pub struct SweepSpec {
     pub perturb: Perturbations,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub severe_screen: Option<SevereScreen>,
+    /// Cloud ages at release start, s (proposal §4: "at a few cloud-age times"). Each
+    /// replaces `base.storm.lifecycle.age_at_start_s`, which must be set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud_age_s: Option<Vec<f64>>,
 }
 
 /// One scalar per metric for one run. `None` where a metric is undefined (for example
@@ -149,10 +156,14 @@ pub struct ResponseMap {
     pub notes: Vec<String>,
     pub spec: SweepSpec,
     pub environment: Environment,
-    /// Axis values, m. Point `i = (iz * ny + iy) * nx + ix`.
+    /// Axis values, m. Point `i = ((ia * nz + iz) * ny + iy) * nx + ix`, with `ia` the
+    /// cloud-age index (always 0 without a cloud-age axis).
     pub x: Vec<f64>,
     pub y: Vec<f64>,
     pub z: Vec<f64>,
+    /// Cloud ages at release start, s (version 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud_age_s: Option<Vec<f64>>,
     /// Per point: release height below the `miller2024uav` 105 m UAV ignition limit.
     pub below_uav_ignition_limit: Vec<bool>,
     pub metrics: BTreeMap<String, MetricField>,
@@ -190,6 +201,8 @@ pub const METRICS: &[&str] = &[
     "ccn.frac_entered_cloud",
     "ccn.at_entry_p50_per_cm3",
     "ccn.at_entry_p90_per_cm3",
+    "lifecycle.frac_ingested_first_half_life",
+    "lifecycle.share_of_ingested_in_first_half_life",
 ];
 
 /// The metrics of one run, in the order of [`METRICS`].
@@ -224,6 +237,12 @@ pub fn metrics_of(s: &Summary) -> RunMetrics {
         s.ccn_increment
             .as_ref()
             .and_then(|c| c.at_entry_per_cm3.map(|q| q.p90)),
+        s.lifecycle
+            .as_ref()
+            .map(|l| l.frac_ingested_first_half_life),
+        s.lifecycle
+            .as_ref()
+            .map(|l| l.share_of_ingested_in_first_half_life),
     ]
 }
 
@@ -232,9 +251,13 @@ impl SweepSpec {
     fn notes(&self) -> Vec<String> {
         let mut notes: Vec<String> = vec![
             "Model output from a prescribed storm: delivery and activation only; no rain, not a release recommendation.".into(),
-            "The storm is steady, so release time and cloud age are not dimensions of this map.".into(),
             "Positions are relative to the storm centre at release start (t = 0).".into(),
         ];
+        notes.insert(1, if self.base.storm.lifecycle.is_some() {
+            "The updraft follows a prescribed life cycle (a trapezoid in cloud age whose shape is assumed); cloud age at release start is the map's age axis.".into()
+        } else {
+            "The storm is steady, so release time and cloud age are not dimensions of this map.".into()
+        });
         let flare = self
             .base
             .source
@@ -277,6 +300,14 @@ impl SweepSpec {
         if self.members == 0 {
             return bad("members must be at least 1");
         }
+        if let Some(ages) = &self.cloud_age_s {
+            if ages.is_empty() || ages.iter().any(|a| !a.is_finite()) {
+                return bad("cloud_age_s needs at least one finite age");
+            }
+            if self.base.storm.lifecycle.is_none() {
+                return bad("cloud_age_s needs base.storm.lifecycle");
+            }
+        }
         let p = &self.perturb;
         for (name, r) in [
             ("w_max", p.w_max),
@@ -304,13 +335,25 @@ impl SweepSpec {
         [self.x.count, self.y.count, self.z.count]
     }
 
-    pub fn n_points(&self) -> usize {
-        self.x.count * self.y.count * self.z.count
+    /// Cloud ages on the age axis (1 without one).
+    pub fn n_ages(&self) -> usize {
+        self.cloud_age_s.as_ref().map_or(1, Vec::len)
     }
 
-    /// Release point `i`, storm-relative, in the order `i = (iz * ny + iy) * nx + ix`.
+    pub fn n_points(&self) -> usize {
+        self.x.count * self.y.count * self.z.count * self.n_ages()
+    }
+
+    /// Cloud age at release start for point `i`, when the spec has an age axis.
+    pub fn age(&self, i: usize) -> Option<f64> {
+        let per_age = self.x.count * self.y.count * self.z.count;
+        self.cloud_age_s.as_ref().map(|a| a[i / per_age])
+    }
+
+    /// Release point `i`, storm-relative, in the order `i = ((ia * nz + iz) * ny + iy) * nx + ix`.
     pub fn point(&self, i: usize) -> Vec3 {
-        let [nx, ny, _] = self.shape();
+        let [nx, ny, nz] = self.shape();
+        let i = i % (nx * ny * nz);
         let (ix, iy, iz) = (i % nx, (i / nx) % ny, i / (nx * ny));
         [
             self.x.values()[ix],
@@ -371,6 +414,9 @@ impl SweepSpec {
         let [px, py, pz] = self.point(i);
         let c = cfg.storm.center;
         cfg.source.position = [c[0] + px, c[1] + py, pz];
+        if let (Some(age), Some(l)) = (self.age(i), cfg.storm.lifecycle.as_mut()) {
+            l.age_at_start_s = age;
+        }
         cfg.seed = mix(self.base.seed ^ mix((m as u64) << 32 | i as u64)) >> 11; // < 2^53
         cfg
     }
@@ -476,7 +522,11 @@ impl SweepSpec {
         };
         Ok(ResponseMap {
             format: MAP_FORMAT.to_string(),
-            version: MAP_VERSION,
+            version: if self.cloud_age_s.is_some() {
+                MAP_VERSION_WITH_AGES
+            } else {
+                MAP_VERSION
+            },
             engine_version: env!("CARGO_PKG_VERSION").to_string(),
             fidelity: self.base.fidelity().to_string(),
             spread: spread.to_string(),
@@ -486,6 +536,7 @@ impl SweepSpec {
             x: self.x.values(),
             y: self.y.values(),
             z: self.z.values(),
+            cloud_age_s: self.cloud_age_s.clone(),
             below_uav_ignition_limit: (0..np)
                 .map(|i| self.point(i)[2] < UAV_IGNITION_LIMIT_M)
                 .collect(),

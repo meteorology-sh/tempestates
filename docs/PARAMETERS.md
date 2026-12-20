@@ -27,6 +27,22 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `wind` | three levels | Unsourced placeholder; to be replaced by a sounding (HRRR, V3) |
 | `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`hennenberger2023cloudlab`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
 
+## Storm life cycle (`storm.lifecycle`, examples `v1-wk82-lifecycle` and `sweep-v1-wk82-lifecycle`)
+
+Optional. Without it the updraft is steady. With it, the whole updraft field (`w` and the inflow that feeds it) is multiplied by a factor of cloud age, so the flow stays non-divergent at every instant. The factor is a trapezoid: 0 at birth, rising linearly to 1 at `growth_end × lifetime`, 1 until `decay_start × lifetime`, then falling linearly to 0 at the end of life.
+
+| Parameter | Value | Source |
+|---|---|---|
+| shape (trapezoid, linear ramps) | — | Assumption. No source in Oracle gives the time course of peak updraft speed over a convective cell's life |
+| `lifetime_s` | 2562 s (42.7 min) | Mean lifetime of the 179 unseeded small control clouds in the 2016 TITAN evaluation (`laroche2017texas` Table 2, from Ruiz-Columbie 2016; the 179 seeded small clouds lived 65.4 min). This is a radar-echo lifetime, not an updraft lifetime |
+| `growth_end` | 0.4 | `tuftedal2024houston` (Houston, 4 years of tracked cells): deep cells' echo tops ascend at about 5 m/s "in the early stage (normalized lifetime < 0.4)"; vigorous deep cells reach their maximum echo-top height within the first 15–35 % of their lives and modest deep cells within 35–55 %. Echo-top behaviour, not updraft speed |
+| `decay_start` | 0.8 | Same source: echo-top ascent is negative "for the later stage (normalized lifetime > 0.8)" for deep cells. The paper reads those late descents as orphan anvils falling out as virga, so the core updraft may decay earlier than this |
+| `age_at_start_s` | 640 s in `v1-wk82-lifecycle` (a quarter of the life); 0, 640.5, 1281 s on the sweep's age axis (0, ¼, ½) | Unsourced inputs. For scale only: Texas large clouds were "generally 23 minutes old when seeding operations took place" and type B clouds 118 min (`laroche2017texas`), in clouds of other lifetimes |
+
+**Timing metric.** `lifecycle.frac_ingested_first_half_life` is the fraction of emitted agent first ingested while the cloud is at most half its lifetime old. It follows the Texas operational criterion: `laroche2017texas` rates 2016 timing by it, with 95 % for seeded small clouds ("excellent"), 100 % for large clouds, and 87 % for type B clouds, from TITAN. Those are radar-tracked operational numbers in other clouds, so they are a scale, not a check.
+
+**What the example says.** `v1-wk82-lifecycle` is `v1-wk82` with the life cycle, released at a quarter of the cloud's life, with 10 000 particles. By the end (cloud age 40.7 min, updraft at 24 % of peak), 51.1 % is ingested (64.6 % in the steady storm), 25.8 % reaches the window (38.6 %), and activation is 22.4 % on O24 and 0.97 % on M25 (35.3 % and 1.95 %). Only 15.2 % of the emitted agent, 29.6 % of what is ingested, enters in the first half-life: the median cloud age at ingestion is 24.5 min, past the 21.4 min half-life, because this placeholder release takes about 14 min to reach the updraft. In the sweep, the grid-mean first-half-life fraction is 0.33 for releases at birth, 0.25 at a quarter of the life, and 0 at half the life (by construction). Every input is a placeholder: these numbers exercise the engine.
+
 ## Thermodynamics and activation (V1, `v1-wk82`)
 
 | Parameter | Value | Source |

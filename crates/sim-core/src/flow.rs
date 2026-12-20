@@ -3,10 +3,15 @@
 //! The updraft is axisymmetric about the moving storm centre:
 //! `w = w_max · exp(-(r/R)²) · sin(πz/top)`. The horizontal inflow and outflow follow
 //! from mass continuity with constant density (`∂w/∂z + (1/r)∂(r·u_r)/∂r = 0`), so the
-//! field is non-divergent. There is no downdraft, outflow pool, or storm-generated
-//! shear structure: those are prescribed-or-absent in V0 and must not be read as results.
+//! field is non-divergent. With a `storm.lifecycle`, the whole updraft field is scaled by
+//! the life-cycle factor of the cloud's age, which keeps it non-divergent. There is no
+//! downdraft, outflow pool, or storm-generated shear structure: those are
+//! prescribed-or-absent in V0 and must not be read as results.
 
-use crate::{config::Config, Vec3};
+use crate::{
+    config::{Config, Lifecycle},
+    Vec3,
+};
 
 /// Velocity of the air at a point and time (ground frame).
 pub trait Flow {
@@ -37,6 +42,7 @@ pub struct KinematicStorm {
     radius: f64,
     w_max: f64,
     wind: Vec<(f64, f64, f64)>,
+    lifecycle: Option<Lifecycle>,
 }
 
 impl KinematicStorm {
@@ -48,6 +54,15 @@ impl KinematicStorm {
             radius: cfg.storm.updraft_radius,
             w_max: cfg.storm.w_max,
             wind: cfg.wind.iter().map(|l| (l.z, l.u, l.v)).collect(),
+            lifecycle: cfg.storm.lifecycle.clone(),
+        }
+    }
+
+    /// Peak updraft speed at time `t`: `w_max` times the life-cycle factor.
+    pub fn w_peak(&self, t: f64) -> f64 {
+        match &self.lifecycle {
+            None => self.w_max,
+            Some(l) => self.w_max * l.strength(l.age_at_start_s + t),
         }
     }
 
@@ -86,10 +101,11 @@ impl Flow for KinematicStorm {
         let r_over_big_r2 = r2 / (self.radius * self.radius);
         let g = libm::exp(-r_over_big_r2);
         let (mut w, mut dwdz) = (0.0, 0.0);
+        let w_peak = self.w_peak(t);
         if (0.0..=self.top).contains(&p[2]) {
             let k = core::f64::consts::PI / self.top;
-            w = self.w_max * g * libm::sin(k * p[2]);
-            dwdz = self.w_max * k * libm::cos(k * p[2]);
+            w = w_peak * g * libm::sin(k * p[2]);
+            dwdz = w_peak * k * libm::cos(k * p[2]);
         }
         // u_r = -(dW/dz) · R²/(2r) · (1 - e^{-r²/R²}); the r -> 0 limit is -(dW/dz) r / 2.
         let radial = if r2 < 1e-12 {
@@ -116,7 +132,7 @@ impl Flow for KinematicStorm {
         let c = self.center_at(t);
         let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
         let g = libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius));
-        self.w_max * g * libm::sin(core::f64::consts::PI / self.top * p[2])
+        self.w_peak(t) * g * libm::sin(core::f64::consts::PI / self.top * p[2])
     }
 
     fn core_weight(&self, p: Vec3, t: f64) -> f64 {

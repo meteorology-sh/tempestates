@@ -56,6 +56,8 @@ pub struct Sim<F: Flow = KinematicStorm> {
     z: Vec<f64>,
     t_emit: Vec<f64>,
     ingested: Vec<bool>,
+    /// Time of first ingestion, s; NaN until ingested.
+    t_ingest: Vec<f64>,
     v1: Option<V1State>,
     entry: Option<EntryState>,
 }
@@ -212,6 +214,29 @@ pub struct Summary {
     /// particles per gram.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ccn_increment: Option<CcnIncrement>,
+    /// Release timing against the cloud's life, when `storm.lifecycle` is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lifecycle: Option<LifecycleSummary>,
+}
+
+/// Release timing against the updraft life cycle. Texas operations judge timing by the
+/// share of agent ingested during the cloud's first half-lifetime (`laroche2017texas`:
+/// 95 % for seeded small clouds and 100 % for large clouds in 2016, from TITAN).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LifecycleSummary {
+    pub lifetime_s: f64,
+    /// Cloud age at the start of the run and at `time_s`, s.
+    pub age_at_start_s: f64,
+    pub age_now_s: f64,
+    /// Updraft strength factor at `time_s`.
+    pub strength_now: f64,
+    /// Fraction of emitted particles first ingested while the cloud was at most half
+    /// its lifetime old.
+    pub frac_ingested_first_half_life: f64,
+    /// The same as a share of the particles ingested at all.
+    pub share_of_ingested_in_first_half_life: f64,
+    /// Cloud age at first ingestion, over ingested particles, s.
+    pub age_at_ingestion_s: Option<Quantiles>,
 }
 
 /// The hygroscopic CCN increment (proposal §3: "delivery to cloud base and ingestion into
@@ -464,6 +489,7 @@ impl<F: Flow> Sim<F> {
             z,
             t_emit,
             ingested: vec![false; n],
+            t_ingest: vec![f64::NAN; n],
             v1,
             entry,
         })
@@ -533,8 +559,9 @@ impl<F: Flow> Sim<F> {
             self.y[i] = p[1];
             self.z[i] = p[2];
             let w = self.flow.updraft(p, t1);
-            if w >= threshold {
+            if w >= threshold && !self.ingested[i] {
                 self.ingested[i] = true;
+                self.t_ingest[i] = t1;
             }
             if let Some(e) = &self.entry {
                 if p[2] >= self.cloud_base && w >= threshold && e.t_entry[i].is_nan() {
@@ -709,7 +736,35 @@ impl<F: Flow> Sim<F> {
             v1: self.v1_summary(emitted),
             aerosol: self.aerosol(),
             ccn_increment: self.ccn_increment(emitted),
+            lifecycle: self.lifecycle_summary(emitted),
         }
+    }
+
+    fn lifecycle_summary(&self, emitted: usize) -> Option<LifecycleSummary> {
+        let l = self.cfg.storm.lifecycle.as_ref()?;
+        let half = 0.5 * l.lifetime_s;
+        let mut ages = Vec::new();
+        let mut first_half = 0usize;
+        for i in 0..self.x.len() {
+            if self.emitted(i) && self.ingested[i] {
+                let age = l.age_at_start_s + self.t_ingest[i];
+                ages.push(age);
+                if age <= half {
+                    first_half += 1;
+                }
+            }
+        }
+        let ingested = ages.len();
+        let age_now = l.age_at_start_s + self.t;
+        Some(LifecycleSummary {
+            lifetime_s: l.lifetime_s,
+            age_at_start_s: l.age_at_start_s,
+            age_now_s: age_now,
+            strength_now: l.strength(age_now),
+            frac_ingested_first_half_life: first_half as f64 / emitted.max(1) as f64,
+            share_of_ingested_in_first_half_life: first_half as f64 / ingested.max(1) as f64,
+            age_at_ingestion_s: quantiles(ages),
+        })
     }
 
     fn ccn_increment(&self, emitted: usize) -> Option<CcnIncrement> {

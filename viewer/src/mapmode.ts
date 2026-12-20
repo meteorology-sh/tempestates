@@ -3,13 +3,15 @@
 import { sweep_run_config } from "./wasm/sim_wasm.js";
 import exampleMapUrl from "../../examples/maps/sweep-v1-wk82.map.json?url";
 import hygroMapUrl from "../../examples/maps/sweep-v1-wk82-hygroscopic.map.json?url";
-import { fmt, info, MapView, METRIC_INFO, num, PanelSpec, rangeOf, rampCss, ResponseMap, severeExceeded } from "./mapview";
+import lifecycleMapUrl from "../../examples/maps/sweep-v1-wk82-lifecycle.map.json?url";
+import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, rampCss, ResponseMap, severeExceeded } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export const MAP_EXAMPLES: Record<string, string> = {
   "sweep-v1-wk82": exampleMapUrl,
   "sweep-v1-wk82-hygroscopic": hygroMapUrl,
+  "sweep-v1-wk82-lifecycle": lifecycleMapUrl,
 };
 
 /** Metrics shown in the readout for every point, when the map has them. */
@@ -28,19 +30,21 @@ const READOUT = [
   "ccn.frac_entered_cloud",
   "ccn.at_entry_p50_per_cm3",
   "ccn.at_entry_p90_per_cm3",
+  "lifecycle.frac_ingested_first_half_life",
   "fate.missed_below_base",
   "fate.missed_aloft",
 ];
 
 export interface MapModeHost {
-  badgeFor: (fidelity: string, agent: string) => string;
+  badgeFor: (fidelity: string, agent: string, lifecycle: boolean) => string;
   setBadge: (text: string) => void;
   openInPlume: (configJson: string, label: string) => void;
 }
 
 function check(map: any): ResponseMap {
   if (map?.format !== "tempestates-response-map") throw new Error("not a tempestates response map");
-  if (map.version !== 1) throw new Error(`map format version ${map.version} is not supported (this viewer reads 1)`);
+  if (map.version !== 1 && map.version !== 2) throw new Error(`map format version ${map.version} is not supported (this viewer reads 1 and 2)`);
+  if (map.version === 2 && !map.cloud_age_s) throw new Error("map format version 2 needs cloud_age_s");
   return map as ResponseMap;
 }
 
@@ -50,6 +54,7 @@ export class MapMode {
   private b: ResponseMap | null = null;
   private metricSel = $<HTMLSelectElement>("map-metric");
   private zSel = $<HTMLSelectElement>("map-z");
+  private ageSel = $<HTMLSelectElement>("map-age");
   private ySel = $<HTMLSelectElement>("map-y");
   private compareSel = $<HTMLSelectElement>("map-compare");
   private memberSel = $<HTMLSelectElement>("map-member");
@@ -67,6 +72,16 @@ export class MapMode {
     for (const el of [this.metricSel, this.zSel, this.ySel, this.compareSel, this.inspect, this.shared]) {
       el.addEventListener("change", () => this.redraw());
     }
+    // A new cloud age keeps the selected release position and moves the selection to it.
+    this.ageSel.addEventListener("change", () => {
+      const sel = this.view.selected;
+      if (sel?.map.cloud_age_s) {
+        const [ix, iy, iz] = pointAxes(sel.map, sel.i);
+        const ia = Math.min(Number(this.ageSel.value), sel.map.cloud_age_s.length - 1);
+        this.view.selected = { map: sel.map, i: pointIndex(sel.map, ix, iy, iz, ia) };
+      }
+      this.redraw();
+    });
     const canvas = $("mapview");
     canvas.addEventListener("mousemove", (e) => {
       this.view.hover = this.view.pick(e.clientX, e.clientY);
@@ -136,6 +151,9 @@ export class MapMode {
     map.z.forEach((z, k) => this.zSel.add(new Option(`${z.toFixed(0)} m`, String(k))));
     this.ySel.innerHTML = "";
     map.y.forEach((y, k) => this.ySel.add(new Option(`${(y / 1000).toFixed(1)} km`, String(k))));
+    this.ageSel.innerHTML = "";
+    (map.cloud_age_s ?? []).forEach((_, k) => this.ageSel.add(new Option(ageLabel(map, k), String(k))));
+    $("map-age-row").hidden = !map.cloud_age_s;
     this.memberSel.innerHTML = "";
     for (let m = 0; m < map.spec.members; m++) this.memberSel.add(new Option(`${m + 1} of ${map.spec.members}`, String(m)));
     const p = this.initial;
@@ -143,6 +161,8 @@ export class MapMode {
     this.metricSel.value = p?.get("metric") && map.metrics[p.get("metric")!] ? p.get("metric")! : map.metrics[keep] ? keep : names[0];
     this.zSel.value = p?.get("z") ?? "0";
     if (!this.zSel.value) this.zSel.value = "0";
+    this.ageSel.value = p?.get("age") ?? "0";
+    if (map.cloud_age_s && !this.ageSel.value) this.ageSel.value = "0";
     this.ySel.value = p?.get("y") ?? String(Math.floor(map.y.length / 2));
     if (!this.ySel.value) this.ySel.value = String(Math.floor(map.y.length / 2));
     this.fillCompare(p?.get("compare") ?? "");
@@ -178,7 +198,8 @@ export class MapMode {
     const a = this.a!;
     const env = a.environment;
     const lines = [
-      `${a.spec.members} members per point · ${a.spec.base.particles} particles per run · ${a.x.length}×${a.y.length}×${a.z.length} release points`,
+      `${a.spec.members} members per point · ${a.spec.base.particles} particles per run · ${a.x.length}×${a.y.length}×${a.z.length} release points` +
+        (a.cloud_age_s ? ` × ${a.cloud_age_s.length} cloud ages` : ""),
       `spread: ${a.spread}`,
       `0–6 km bulk shear ${env.bulk_shear_0_6km_m_s.toFixed(1)} m/s` +
         (env.cape_j_kg !== null ? ` · CAPE ${env.cape_j_kg.toFixed(0)} J/kg (surface parcel, no virtual-temperature correction)` : "") +
@@ -215,6 +236,9 @@ export class MapMode {
     const metric = this.metricSel.value;
     const iz = Number(this.zSel.value);
     const iy = Number(this.ySel.value);
+    const ia = Number(this.ageSel.value) || 0;
+    // A map without an age axis (or with fewer ages) shows its only, or last, age.
+    const ageOf = (map: ResponseMap) => (map.cloud_age_s ? Math.min(ia, map.cloud_age_s.length - 1) : 0);
     const stamp = severeExceeded(a)
       ? !this.inspect.checked
         ? "Severe screen exceeded: release positions are not presented"
@@ -234,9 +258,11 @@ export class MapMode {
     const make = (map: ResponseMap, m: string, r: [number, number], tag: string): PanelSpec[] => {
       const screen = severeExceeded(map);
       const hide = screen && !this.inspect.checked;
+      const age = ageOf(map);
+      const at = map.cloud_age_s ? `, cloud ${ageLabel(map, age)} old at release` : "";
       return [
-        { map, metric: m, range: r, kind: "plan", index: iz, title: `${tag}${info(m).label} · plan view, release at ${zLabel}`, showValues: !hide, stamp: screen ? stamp : undefined },
-        { map, metric: m, range: r, kind: "slice", index: iy, title: `${tag}${info(m).label} · vertical slice at ${yLabel}`, showValues: !hide, stamp: screen ? stamp : undefined },
+        { map, metric: m, range: r, kind: "plan", index: iz, age, title: `${tag}${info(m).label} · plan view, release at ${zLabel}${at}`, showValues: !hide, stamp: screen ? stamp : undefined },
+        { map, metric: m, range: r, kind: "slice", index: iy, age, title: `${tag}${info(m).label} · vertical slice at ${yLabel}${at}`, showValues: !hide, stamp: screen ? stamp : undefined },
       ];
     };
     const left = make(a, metric, rA, second ? "A: " : "");
@@ -267,7 +293,7 @@ export class MapMode {
     this.legend("map-ramp", rows[0][0].range, this.metricSel.value, true);
     if (rows[0].length === 1) this.legend("map-ramp-b", [0, 1], this.metricSel.value, false);
     this.view.draw(rows);
-    this.host.setBadge(`${this.host.badgeFor(a.fidelity, a.spec.base.source.agent)} · response map · spread shown as dots`);
+    this.host.setBadge(`${this.host.badgeFor(a.fidelity, a.spec.base.source.agent, !!a.spec.base.storm.lifecycle)} · response map · spread shown as dots`);
     this.readout();
   }
 
@@ -286,12 +312,11 @@ export class MapMode {
     if (!hit) return say("Point at a cell to read it; click to select it.");
     const map = hit.map;
     if (severeExceeded(map) && !this.inspect.checked) return say("Withheld: the severe screen is exceeded.");
-    const nx = map.x.length;
-    const ny = map.y.length;
     const i = hit.i;
-    const [ix, iy, iz] = [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))];
+    const [ix, iy, iz, ia] = pointAxes(map, i);
     say(
       `${hit === this.view.selected ? "Selected" : "Pointer"}${map === this.b ? " (map B)" : ""}: ${(map.x[ix] / 1000).toFixed(1)} km east, ${(map.y[iy] / 1000).toFixed(1)} km north, ${map.z[iz].toFixed(0)} m` +
+        (map.cloud_age_s ? `, cloud ${ageLabel(map, ia)} old` : "") +
         (map.below_uav_ignition_limit[i] ? " (below the 105 m UAV ignition limit)" : ""),
     );
     const table = document.createElement("table");

@@ -20,6 +20,11 @@ const CASES: &[(&str, &str, &str)] = &[
         include_str!("../../../examples/v1-wk82-hygroscopic.json"),
         "v1_wk82_hygroscopic.json",
     ),
+    (
+        "v1-wk82-lifecycle",
+        include_str!("../../../examples/v1-wk82-lifecycle.json"),
+        "v1_wk82_lifecycle.json",
+    ),
 ];
 
 fn close(a: f64, b: f64) -> bool {
@@ -101,6 +106,26 @@ fn check(name: &str, got: &Summary, want: &Summary) {
             close(g.mean_per_cm3, w.mean_per_cm3),
             "{name}: aerosol mean"
         );
+    }
+    assert_eq!(
+        got.lifecycle.is_some(),
+        want.lifecycle.is_some(),
+        "{name}: lifecycle presence"
+    );
+    if let (Some(g), Some(w)) = (&got.lifecycle, &want.lifecycle) {
+        assert!(
+            close(
+                g.frac_ingested_first_half_life,
+                w.frac_ingested_first_half_life
+            ),
+            "{name}: first half-life"
+        );
+        assert!(
+            close(g.strength_now, w.strength_now),
+            "{name}: strength_now"
+        );
+        let (gq, wq) = (g.age_at_ingestion_s.unwrap(), w.age_at_ingestion_s.unwrap());
+        assert!(close(gq.p50, wq.p50), "{name}: age at ingestion p50");
     }
     assert_eq!(
         got.ccn_increment.is_some(),

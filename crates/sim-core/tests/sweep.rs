@@ -33,6 +33,7 @@ fn tiny(base: &str) -> SweepSpec {
         members: 2,
         perturb: Perturbations::default(),
         severe_screen: None,
+        cloud_age_s: None,
     }
 }
 
@@ -206,6 +207,10 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/sweep-v1-wk82-hygroscopic.json"),
         include_str!("../../../examples/maps/sweep-v1-wk82-hygroscopic.map.json"),
     );
+    check_map(
+        include_str!("../../../examples/sweep-v1-wk82-lifecycle.json"),
+        include_str!("../../../examples/maps/sweep-v1-wk82-lifecycle.map.json"),
+    );
 }
 
 fn check_map(spec_json: &str, map_json: &str) {
@@ -220,8 +225,9 @@ fn check_map(spec_json: &str, map_json: &str) {
     assert_eq!(map.environment, spec.environment().unwrap());
     let nm = spec.members;
     let rel = |a: f64, b: f64| (a - b).abs() <= 1e-12 * a.abs().max(1.0);
-    // A point near the updraft, one far upstream, and one at another height.
-    for i in [4 * 9 + 6, 0, 3 * 81 + 4 * 9 + 5] {
+    // A point near the updraft, one far upstream, one at another height (or, with an age
+    // axis, another age), and one on the last plane of the grid.
+    for i in [4 * 9 + 6, 0, 3 * 81 + 4 * 9 + 5, spec.n_points() - 40] {
         let runs: Vec<_> = (0..nm).map(|m| spec.run(i, m).unwrap()).collect();
         let fresh = spec.assemble(&{
             let mut all = vec![vec![None; METRICS.len()]; spec.n_points() * nm];
@@ -245,4 +251,52 @@ fn check_map(spec_json: &str, map_json: &str) {
             }
         }
     }
+}
+
+#[test]
+fn cloud_age_axis_sets_each_runs_age() {
+    let spec = SweepSpec::from_json(include_str!(
+        "../../../examples/sweep-v1-wk82-lifecycle.json"
+    ))
+    .unwrap();
+    let per_age = 9 * 9 * 3;
+    assert_eq!(spec.n_ages(), 3);
+    assert_eq!(spec.n_points(), 3 * per_age);
+    for (k, want) in [0.0, 640.5, 1281.0].into_iter().enumerate() {
+        let i = k * per_age + 7;
+        assert_eq!(spec.age(i), Some(want));
+        assert_eq!(spec.point(i), spec.point(7), "same position on every age");
+        let cfg = spec.run_config(i, 0);
+        assert_eq!(cfg.storm.lifecycle.unwrap().age_at_start_s, want);
+    }
+    // Without a life cycle in the base, an age axis is refused.
+    let mut bad = spec.clone();
+    bad.base.storm.lifecycle = None;
+    assert!(bad.validate().is_err());
+}
+
+#[test]
+fn a_map_with_ages_is_version_2_and_carries_the_axis() {
+    use sim_core::sweep::{MAP_VERSION, MAP_VERSION_WITH_AGES};
+    let mut spec = tiny(V1);
+    spec.base.storm.lifecycle = Some(sim_core::Lifecycle {
+        lifetime_s: 2562.0,
+        age_at_start_s: 0.0,
+        growth_end: 0.4,
+        decay_start: 0.8,
+    });
+    spec.base.particles = 50;
+    spec.cloud_age_s = Some(vec![0.0, 1281.0]);
+    let map = spec.run_all().unwrap();
+    assert_eq!(map.version, MAP_VERSION_WITH_AGES);
+    assert_eq!(map.cloud_age_s, Some(vec![0.0, 1281.0]));
+    assert_eq!(map.metrics["frac_ingested"].mean.len(), 2 * 3 * 2);
+    assert_eq!(map.below_uav_ignition_limit.len(), 2 * 3 * 2);
+    let late = &map.metrics["lifecycle.frac_ingested_first_half_life"].mean;
+    // Released at half the lifetime, nothing can be ingested in the first half.
+    assert!(late[6..].iter().all(|v| *v == Some(0.0)));
+    assert!(map.notes[1].contains("life cycle"));
+    spec.cloud_age_s = None;
+    spec.base.storm.lifecycle = None;
+    assert_eq!(spec.run_all().unwrap().version, MAP_VERSION);
 }

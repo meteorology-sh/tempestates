@@ -3,6 +3,7 @@ import v0Baseline from "../../examples/v0-baseline.json?raw";
 import v0Cloudlab from "../../examples/v0-cloudlab-hover.json?raw";
 import v1Wk82 from "../../examples/v1-wk82.json?raw";
 import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
+import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
 import { RAMP, Renderer } from "./render";
 import { MapMode } from "./mapmode";
 
@@ -11,16 +12,21 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const EXAMPLES: Record<string, string> = {
   "v1-wk82": v1Wk82,
   "v1-wk82-hygroscopic": v1Wk82Hygro,
+  "v1-wk82-lifecycle": v1Wk82Lifecycle,
   "v0-baseline": v0Baseline,
   "v0-cloudlab-hover": v0Cloudlab,
 };
 
 // The badge is always visible: every picture carries its fidelity layer and what it leaves out.
 // What the layer claims depends on the agent: a hygroscopic run has no AgI activation.
-function badge(fid: string, agent: string): string {
-  if (fid === "V1" && agent === "hygroscopic")
-    return "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · no droplet activation, no rain";
-  return BADGE[fid] ?? fid;
+function badge(fid: string, agent: string, lifecycle = false): string {
+  let b =
+    fid === "V1" && agent === "hygroscopic"
+      ? "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · no droplet activation, no rain"
+      : (BADGE[fid] ?? fid);
+  // The life cycle is prescribed too: say so, so it is not read as a simulated storm.
+  if (lifecycle) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm with an assumed life cycle");
+  return b;
 }
 
 const BADGE: Record<string, string> = {
@@ -85,6 +91,12 @@ function metrics(s: any): string {
     if (ae.peak_larger_than_1um_per_cm3 !== undefined && ae.peak_larger_than_1um_per_cm3 !== null)
       lines.push(`  larger than 1 µm: peak ${ae.peak_larger_than_1um_per_cm3.toFixed(3)} /cm³, mean ${ae.mean_larger_than_1um_per_cm3.toFixed(3)} /cm³`);
   }
+  const lc = s.lifecycle;
+  if (lc) {
+    lines.push(`cloud age ${min(lc.age_now_s)} of a ${min(lc.lifetime_s)} life (prescribed); updraft at ${pct(lc.strength_now)} of peak`);
+    lines.push(`ingested in the cloud's first half-life: ${pct(lc.frac_ingested_first_half_life)} of emitted, ${pct(lc.share_of_ingested_in_first_half_life)} of ingested`);
+    if (lc.age_at_ingestion_s) lines.push(`  cloud age at ingestion: median ${min(lc.age_at_ingestion_s.p50)} (p10 ${min(lc.age_at_ingestion_s.p10)}, p90 ${min(lc.age_at_ingestion_s.p90)})`);
+  }
   const cc = s.ccn_increment;
   if (cc) {
     lines.push(`entering cloud base in the updraft: ${(cc.frac_entered_cloud * 100).toFixed(1)} %`);
@@ -135,7 +147,7 @@ async function main() {
 
   const mapMode = new MapMode(
     {
-      badgeFor: (fid, agent) => badge(fid, agent),
+      badgeFor: (fid, agent, lifecycle) => badge(fid, agent, lifecycle),
       setBadge,
       openInPlume: (configJson, label) => {
         let opt = Array.from(exampleSel.options).find((o) => o.value === "(from map)");
@@ -180,7 +192,7 @@ async function main() {
       sim = new Simulation(configBox.value);
       cfg = JSON.parse(configBox.value);
       const fid = sim.fidelity();
-      plumeBadge = badge(fid, cfg.source.agent);
+      plumeBadge = badge(fid, cfg.source.agent, !!cfg.storm.lifecycle);
       if (mode === "plume") setBadge(plumeBadge);
       for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && fid !== "V1";
       if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
@@ -288,7 +300,9 @@ async function main() {
       const mode = MODES[colourSel.value];
       renderer.setParticles(sim.positions(), sim.attribute(colourSel.value), mode.range(cfg));
       t2 = performance.now();
-      $("clock").textContent = `t = ${sim.time().toFixed(0)} s${sim.finished() ? " (finished)" : ""}`;
+      const lc = cfg.storm.lifecycle;
+      const age = lc ? ` · cloud ${min(lc.age_at_start_s + sim.time())} old` : "";
+      $("clock").textContent = `t = ${sim.time().toFixed(0)} s${age}${sim.finished() ? " (finished)" : ""}`;
       if (now - lastSummary > 250 || sim.finished()) {
         const ts = performance.now();
         const json = sim.summary_json();
