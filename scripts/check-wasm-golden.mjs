@@ -16,6 +16,7 @@ const cases = [
   ["examples/v1-wk82-lifecycle.json", "crates/sim-core/tests/golden/v1_wk82_lifecycle.json"],
   ["examples/v1-wk82-downdraft.json", "crates/sim-core/tests/golden/v1_wk82_downdraft.json"],
   ["examples/v1-maf-20250804.json", "crates/sim-core/tests/golden/v1_maf_20250804.json"],
+  ["examples/v1-maf-20250804-hrrr.json", "crates/sim-core/tests/golden/v1_maf_20250804_hrrr.json"],
 ];
 
 const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(b), 1);
@@ -113,6 +114,7 @@ for (const mapPath of [
   "examples/maps/sweep-v1-wk82-lifecycle.map.json",
   "examples/maps/sweep-v1-wk82-downdraft.map.json",
   "examples/maps/sweep-v1-maf-20250804.map.json",
+  "examples/maps/sweep-v1-maf-20250804-hrrr.map.json",
 ]) {
   const map = JSON.parse(readFileSync(path.join(root, mapPath), "utf8"));
   const spec = JSON.stringify(map.spec);

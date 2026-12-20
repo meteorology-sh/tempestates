@@ -6,6 +6,7 @@
 //! runs offline and writes small JSON files.
 
 pub mod environment;
+pub mod hrrr;
 pub mod igra2;
 
 use environment::{compact_json, Environment};

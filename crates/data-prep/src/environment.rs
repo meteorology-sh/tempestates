@@ -33,6 +33,9 @@ pub struct Environment {
     pub not_rising: usize,
     /// Height-only (non-pressure) levels, not used.
     pub height_only: usize,
+    /// Pressure levels below the surface (listed by a few radiosonde files; extrapolated
+    /// by a model), not used.
+    pub below_surface: usize,
 }
 
 /// Virtual temperature, K, at temperature `t_c` and dew point `td_c` (°C), pressure `p` hPa.
@@ -114,6 +117,7 @@ pub fn environment(s: &Sounding, max_z_agl: f64) -> Result<Environment, String> 
         no_wind: 0,
         not_rising: 0,
         height_only: s.levels.iter().filter(|l| !l.is_pressure_level()).count(),
+        below_surface: 0,
     };
     let pressure_levels = s.levels.iter().filter(|l| l.is_pressure_level());
     // Levels below the surface (a few files list them) are skipped.
@@ -121,6 +125,7 @@ pub fn environment(s: &Sounding, max_z_agl: f64) -> Result<Environment, String> 
     for ((l, z), had) in pressure_levels.zip(heights).zip(reported) {
         seen_surface |= l.is_surface();
         if !seen_surface {
+            env.below_surface += 1;
             continue;
         }
         let Some(z) = z else { continue };

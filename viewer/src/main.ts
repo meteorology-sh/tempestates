@@ -7,9 +7,11 @@ import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
 import v1Wk82Downdraft from "../../examples/v1-wk82-downdraft.json?raw";
 import v1Maf20250804 from "../../examples/v1-maf-20250804.json?raw";
+import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
 import { Orbit, RAMP, Renderer } from "./render";
 import { compose, downloadPng } from "./snapshot";
 import { MapMode } from "./mapmode";
+import { soundingKind } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -19,6 +21,7 @@ const EXAMPLES: Record<string, string> = {
   "v1-wk82-lifecycle": v1Wk82Lifecycle,
   "v1-wk82-downdraft": v1Wk82Downdraft,
   "v1-maf-20250804": v1Maf20250804,
+  "v1-maf-20250804-hrrr": v1Maf20250804Hrrr,
   "v0-baseline": v0Baseline,
   "v0-cloudlab-hover": v0Cloudlab,
 };
@@ -29,6 +32,7 @@ const EXAMPLE_LABELS: Record<string, string> = {
   "v1-wk82-lifecycle": "V1 · storm life cycle",
   "v1-wk82-downdraft": "V1 · downdraft and outflow",
   "v1-maf-20250804": "V1 · observed sounding, Midland",
+  "v1-maf-20250804-hrrr": "V1 · HRRR model sounding, Midland",
   "v0-baseline": "V0 · plume transport only",
   "v0-cloudlab-hover": "V0 · hovering platform",
 };
@@ -43,13 +47,15 @@ const EXAMPLE_NOTES: Record<string, string> = {
     "V1 · prescribed storm with a downdraft and outflow pool · AgI activation.",
   "v1-maf-20250804":
     "V1 · the observed Midland, Texas sounding of 2025-08-04 00 UTC (IGRA v2) with a prescribed storm · one 27 g Texas AgI flare lit at cloud base on the updraft's leading edge.",
+  "v1-maf-20250804-hrrr":
+    "V1 · the same storm and flare as the observed Midland example, on HRRR's analysis for that place and hour instead of the radiosonde · compare with it as B.",
   "v0-baseline": "V0 · plume transport only · no nucleation.",
   "v0-cloudlab-hover": "V0 · plume transport only · hovering platform.",
 };
 
 // The badge is always visible: every picture carries its fidelity layer and what it leaves out.
 // What the layer claims depends on the agent: a hygroscopic run has no AgI activation.
-function badge(fid: string, agent: string, lifecycle = false, downdraft = false, observed = false): string {
+function badge(fid: string, agent: string, lifecycle = false, downdraft = false, sounding: string | null = null): string {
   let b =
     fid === "V1" && agent === "hygroscopic"
       ? "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · no droplet activation, no rain"
@@ -57,8 +63,8 @@ function badge(fid: string, agent: string, lifecycle = false, downdraft = false,
   // The life cycle is prescribed too: say so, so it is not read as a simulated storm.
   if (lifecycle) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm with an assumed life cycle");
   if (downdraft) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm and downdraft");
-  // The sounding can be observed while the storm stays prescribed: say which is which.
-  if (observed) b = b.replace("sounding parcel", "parcel from an observed sounding");
+  // The sounding can be observed or modelled while the storm stays prescribed: say which is which.
+  if (sounding) b = b.replace("sounding parcel", `parcel from ${sounding === "observed" ? "an observed" : sounding === "HRRR model" ? "an HRRR model" : "an external"} sounding`);
   return b;
 }
 
@@ -326,7 +332,7 @@ async function main() {
 
   const mapMode = new MapMode(
     {
-      badgeFor: (fid, agent, lifecycle, downdraft, observed) => badge(fid, agent, lifecycle, downdraft, observed),
+      badgeFor: (fid, agent, lifecycle, downdraft, sounding) => badge(fid, agent, lifecycle, downdraft, sounding),
       setBadge,
       openInPlume: (configJson, label, slot) => {
         const sel = slot === "a" ? exampleSel : compareSel;
@@ -501,7 +507,7 @@ async function main() {
     }
     const cfg = r.cfg;
     r.cur = { fidelity: m.fidelity, time: 0, finished: false, summary: m.summary };
-    r.badge = badge(m.fidelity, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft, !!cfg.thermo?.source);
+    r.badge = badge(m.fidelity, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft, soundingKind(cfg.thermo?.source));
     const v1 = JSON.parse(m.summary).v1;
     r.renderer.setStorm({
       radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
