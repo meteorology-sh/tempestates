@@ -28,7 +28,7 @@ The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.635
 | A member's storm is shared by every point; members differ; factors stay in range | `sweep::members_share_perturbations_across_points_and_stay_in_range` | Pass |
 | Statistics with undefined values | `sweep::statistics_handle_missing_values` | Mean, sample sd, min, max, and `n` correct; all-undefined metrics omitted |
 | Near and far releases separate | `sweep::v0_sweep_has_no_v1_metrics_and_separates_near_from_far` | A release 2 km from the axis is mostly ingested; one 40 km away never is |
-| CAPE of the WK82 sounding | `sweep::v1_sweep_reports_activation_and_the_environment` | 2042 J/kg with q_v0 = 14 g/kg (temperature-based); the commonly quoted value for this sounding is about 2200 J/kg with virtual temperature, from memory |
+| WK82 sounding against the paper's stated buoyancy | `v1::wk82_sounding_matches_the_papers_stated_buoyancy` | `weisman1982` p. 506 gives, for q_v0 = 11–16 g/kg, 0.5–3 °C negative buoyancy at cloud base, 4–10 °C at 500 mb, and a positive area of about 1000–3500 m²/s². With q_v0 = 14 g/kg the engine gives −1.86 K at cloud base (999 m), +7.19 K at 500 hPa (5687 m), and CAPE 2042 J/kg (temperature-based, no virtual-temperature correction). All three inside |
 
 | Committed example map is current | `sweep::committed_example_map_is_current` | Spec and environment equal; three points recomputed match the stored mean and sd |
 | Release points are storm-relative; exported configs read back equal | `sweep::release_points_are_relative_to_the_storm_centre` | Pass |
