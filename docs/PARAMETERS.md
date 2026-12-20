@@ -25,7 +25,7 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `storm.w_max` | 20 m/s | Unsourced input. `tuftedal2024houston` reports early-stage echo-top ascent of about 5 m/s in Houston cells (full text); that is an ascent rate of the echo top, not a peak updraft, so it is not used here |
 | `storm.ingest_w_threshold` | 1 m/s | Unsourced input. Defines "ingested", and in V1 "in cloud" above cloud base. Provisional |
 | `wind` | three levels | Unsourced placeholder; to be replaced by a sounding (HRRR, V3) |
-| `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples |
+| `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`hennenberger2023cloudlab`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
 
 ## Thermodynamics and activation (V1, `v1-wk82`)
 
