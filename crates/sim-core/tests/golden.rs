@@ -25,6 +25,11 @@ const CASES: &[(&str, &str, &str)] = &[
         include_str!("../../../examples/v1-wk82-lifecycle.json"),
         "v1_wk82_lifecycle.json",
     ),
+    (
+        "v1-wk82-downdraft",
+        include_str!("../../../examples/v1-wk82-downdraft.json"),
+        "v1_wk82_downdraft.json",
+    ),
 ];
 
 fn close(a: f64, b: f64) -> bool {
@@ -105,6 +110,27 @@ fn check(name: &str, got: &Summary, want: &Summary) {
         assert!(
             close(g.mean_per_cm3, w.mean_per_cm3),
             "{name}: aerosol mean"
+        );
+    }
+    let (gs, ws) = (&got.sinks, &want.sinks);
+    for (k, g, w) in [
+        ("anvil", gs.anvil, ws.anvil),
+        ("flank", gs.flank, ws.flank),
+        ("in_updraft", gs.in_updraft, ws.in_updraft),
+        (
+            "not_ingested_below_base",
+            gs.not_ingested_below_base,
+            ws.not_ingested_below_base,
+        ),
+    ] {
+        assert!(close(g, w), "{name}: sinks.{k}");
+    }
+    assert_eq!(gs.downdraft.is_some(), ws.downdraft.is_some(), "{name}");
+    if let (Some(g), Some(w)) = (gs.ever_in_downdraft, ws.ever_in_downdraft) {
+        assert!(close(g, w), "{name}: sinks.ever_in_downdraft");
+        assert!(
+            close(gs.outflow.unwrap(), ws.outflow.unwrap()),
+            "{name}: sinks.outflow"
         );
     }
     assert_eq!(

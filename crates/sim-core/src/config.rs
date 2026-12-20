@@ -53,6 +53,27 @@ pub struct StormParams {
     /// Updraft life cycle. Absent: a steady updraft at `w_max` for the whole run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifecycle: Option<Lifecycle>,
+    /// A prescribed downdraft, whose low-level divergence is the outflow pool. Absent: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downdraft: Option<Downdraft>,
+}
+
+/// A prescribed downdraft column moving with the storm:
+/// `w = -w_max · exp(-(r/R)²) · sin(πz/top)` about a centre offset from the storm centre.
+/// Mass continuity gives it the same kind of radial flow as the updraft: convergence
+/// aloft and, below `top/2`, divergence near the ground, which is the outflow pool. It is
+/// steady (it does not follow `lifecycle`), and every value is an explicit input.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Downdraft {
+    /// Centre relative to the storm centre (east, north), m.
+    pub offset: [f64; 2],
+    /// Horizontal e-folding radius, m.
+    pub radius: f64,
+    /// Peak downward speed, m/s (positive).
+    pub w_max: f64,
+    /// The downdraft spans the ground to this height, m.
+    pub top: f64,
 }
 
 /// The updraft's strength over the cloud's life: `w_max` (and the inflow that feeds it)
@@ -285,6 +306,14 @@ impl Config {
         }
         if s.top <= 0.0 {
             return bad("storm top must be positive");
+        }
+        if let Some(d) = &s.downdraft {
+            if !(finite(&d.offset) && finite(&[d.radius, d.w_max, d.top])) {
+                return bad("downdraft values must be finite");
+            }
+            if !(d.radius > 0.0 && d.w_max >= 0.0 && d.top > 0.0) {
+                return bad("downdraft needs radius > 0, w_max >= 0, and top > 0");
+            }
         }
         if let Some(l) = &s.lifecycle {
             if !(l.lifetime_s.is_finite() && l.lifetime_s > 0.0 && l.age_at_start_s.is_finite()) {

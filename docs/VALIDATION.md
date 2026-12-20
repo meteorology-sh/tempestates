@@ -111,13 +111,25 @@ In `v1-wk82` (20 000 particles, release at 4 km west and 1 km south, 700 m), the
 | Near and far releases separate | `sweep::v0_sweep_has_no_v1_metrics_and_separates_near_from_far` | A release 2 km from the axis is mostly ingested; one 40 km away never is |
 | WK82 sounding against the paper's stated buoyancy | `v1::wk82_sounding_matches_the_papers_stated_buoyancy` | `weisman1982` p. 506 gives, for q_v0 = 11–16 g/kg, 0.5–3 °C negative buoyancy at cloud base, 4–10 °C at 500 mb, and a positive area of about 1000–3500 m²/s². With q_v0 = 14 g/kg the engine gives −1.86 K at cloud base (999 m), +7.19 K at 500 hPa (5687 m), and CAPE 2042 J/kg (temperature-based, no virtual-temperature correction). All three inside |
 
-| Committed example maps are current | `sweep::committed_example_maps_are_current` | For each of the three maps: spec, environment, and notes equal; four points recomputed (one on the last plane, so the last cloud age is covered) match the stored mean and sd |
+| Committed example maps are current | `sweep::committed_example_maps_are_current` | For each of the four maps: spec, environment, and notes equal; five points recomputed (one on the last plane, so the last cloud age is covered, and one at the east edge) match the stored mean and sd |
 | Release points are storm-relative; exported configs read back equal | `sweep::release_points_are_relative_to_the_storm_centre` | Pass |
 | Run seeds survive JavaScript | `sweep::run_seeds_survive_javascript` | Every derived seed ≤ 2^53 − 1; larger input seeds refused |
 | Map runs rebuild in WASM from the embedded spec | `scripts/check-wasm-golden.mjs` | Mean ingestion over the six members at point 42 equals the native map value, for every map; for the life-cycle map also at the same position at the last cloud age |
 | Map view in a browser | headless Chrome, driven over the DevTools protocol | Plan and slice render with spread dots; a click selects a point; "Open this release in 3D" runs the exact config (position and seed checked); a map with an exceeded severe screen is withheld until the inspection switch, then stamped |
 
 The example sweep (405 points × 6 members × 1000 particles) takes 95 s on 8 threads and gives a 277 kB map. In it, releases on the east side of the storm are ingested and releases on the west side are not, because the prescribed storm moves faster than the low-level wind, so storm-relative inflow comes from the east. That is a property of the prescribed fields, not a finding.
+
+## Downdraft, outflow pool, and sinks
+
+| Check | Test | Result |
+|---|---|---|
+| Invalid downdrafts are refused | `downdraft::bad_downdrafts_are_refused` | Zero radius, negative speed, zero top, non-finite offset |
+| Profile, outflow, and continuity | `downdraft::downdraft_sinks_spreads_at_the_ground_and_is_non_divergent` | On the axis at mid-depth the downdraft adds exactly −8 m/s; 3 km out the added flow is outward near the ground and inward aloft (> 0.5 m/s each way); nothing above its top; centred-difference divergence of the superposed field < 10⁻⁶ s⁻¹ at three points |
+| The downdraft moves with the storm | `downdraft::downdraft_moves_with_the_storm` | Exact at 600 s |
+| Without a downdraft, sinks refine the fates | `downdraft::without_a_downdraft_sinks_refine_the_fates` | For V0 and V1: downdraft classes absent; anvil + mid-level equals detrained aloft; the other classes equal their fates; the classes sum to 1 |
+| A release into the downdraft ends in the outflow | `downdraft::a_release_into_the_downdraft_reaches_the_outflow` | With no updraft, wind, or storm motion, an instantaneous release at 3 km on the axis is first more than half in the downdraft, then more than half in the outflow class; mean height < 1 km and mean distance from the axis > 1 km after 20 min (diffusion alone gives about 430 m); classes sum to 1 at every step |
+| Golden file, native and WASM | `golden`, `scripts/check-wasm-golden.mjs` | `v1-wk82-downdraft` matches, including the sinks; every golden file now carries the sinks |
+| Downdraft map | `sweep::committed_example_maps_are_current` | Includes a point at the east edge that reaches the downdraft |
 
 ## Storm life cycle
 

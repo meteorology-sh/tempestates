@@ -58,6 +58,8 @@ pub struct Sim<F: Flow = KinematicStorm> {
     ingested: Vec<bool>,
     /// Time of first ingestion, s; NaN until ingested.
     t_ingest: Vec<f64>,
+    /// Has felt the prescribed downdraft at the ingestion threshold or more.
+    downdrafted: Vec<bool>,
     v1: Option<V1State>,
     entry: Option<EntryState>,
 }
@@ -214,9 +216,44 @@ pub struct Summary {
     /// particles per gram.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ccn_increment: Option<CcnIncrement>,
+    /// Where the agent is now, by the proposal's sinks (§1, §4).
+    pub sinks: Sinks,
     /// Release timing against the cloud's life, when `storm.lifecycle` is set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifecycle: Option<LifecycleSummary>,
+}
+
+/// Where each emitted particle is now, by the proposal's sinks (§1: flanks, outflow,
+/// downdraft; §4 adds the anvil). Every emitted particle is in exactly one class, taken
+/// in this order: in the updraft; in the downdraft; outflow; then by ingestion and height.
+/// All are defined on the prescribed fields, so they partition the agent by where the
+/// prescribed flow put it, not by a simulated storm's structure.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sinks {
+    /// In the updraft (updraft speed at least the ingestion threshold).
+    pub in_updraft: f64,
+    /// In the prescribed downdraft (downward speed at least the threshold). `None`
+    /// without a downdraft.
+    pub downdraft: Option<f64>,
+    /// Has been in the downdraft, now in neither draft and below cloud base: carried out
+    /// in the outflow pool. `None` without a downdraft.
+    pub outflow: Option<f64>,
+    /// Ingested, now out of the updraft at or above `anvil_base_m`, where the prescribed
+    /// updraft diverges (half its depth).
+    pub anvil: f64,
+    /// Ingested, now out of the updraft between cloud base and `anvil_base_m`.
+    pub detrained_mid_level: f64,
+    /// Ingested, now out of the updraft below cloud base.
+    pub detrained_below_base: f64,
+    /// Never ingested, now above cloud base: passed the updraft on the flank.
+    pub flank: f64,
+    /// Never ingested, below cloud base: still on its way in, or passed underneath.
+    pub not_ingested_below_base: f64,
+    /// Height above which detrained agent counts as anvil, m.
+    pub anvil_base_m: f64,
+    /// Has passed through the downdraft at any time, whatever its class now. `None`
+    /// without a downdraft.
+    pub ever_in_downdraft: Option<f64>,
 }
 
 /// Release timing against the updraft life cycle. Texas operations judge timing by the
@@ -490,6 +527,7 @@ impl<F: Flow> Sim<F> {
             t_emit,
             ingested: vec![false; n],
             t_ingest: vec![f64::NAN; n],
+            downdrafted: vec![false; n],
             v1,
             entry,
         })
@@ -537,6 +575,7 @@ impl<F: Flow> Sim<F> {
         let t1 = t + dt;
         let sh = libm::sqrt(2.0 * self.cfg.diffusion.k_h * dt);
         let threshold = self.cfg.storm.ingest_w_threshold;
+        let has_downdraft = self.flow.has_downdraft();
         let top = self.flow.column_top();
         let mut entering = Vec::new();
         for i in 0..self.x.len() {
@@ -562,6 +601,9 @@ impl<F: Flow> Sim<F> {
             if w >= threshold && !self.ingested[i] {
                 self.ingested[i] = true;
                 self.t_ingest[i] = t1;
+            }
+            if has_downdraft && !self.downdrafted[i] && self.flow.downdraft(p, t1) >= threshold {
+                self.downdrafted[i] = true;
             }
             if let Some(e) = &self.entry {
                 if p[2] >= self.cloud_base && w >= threshold && e.t_entry[i].is_nan() {
@@ -680,6 +722,10 @@ impl<F: Flow> Sim<F> {
         let threshold = self.cfg.storm.ingest_w_threshold;
         let (mut emitted, mut above, mut ingested) = (0usize, 0usize, 0usize);
         let mut fate = [0usize; 5];
+        // in updraft, downdraft, outflow, anvil, mid-level, below base, flank, not ingested.
+        let mut sink = [0usize; 8];
+        let mut ever_down = 0usize;
+        let anvil_base = 0.5 * self.cfg.storm.top;
         let (mut sx, mut sy, mut sz, mut zmax) = (0.0, 0.0, 0.0, 0.0_f64);
         for i in 0..n {
             if !self.emitted(i) {
@@ -698,7 +744,31 @@ impl<F: Flow> Sim<F> {
                 ingested += 1;
             }
             let p = [self.x[i], self.y[i], self.z[i]];
-            let k = if self.flow.updraft(p, self.t) >= threshold {
+            let in_up = self.flow.updraft(p, self.t) >= threshold;
+            let j = if in_up {
+                0
+            } else if self.flow.downdraft(p, self.t) >= threshold {
+                1
+            } else if self.downdrafted[i] && !aloft {
+                2
+            } else if self.ingested[i] {
+                if self.z[i] >= anvil_base {
+                    3
+                } else if aloft {
+                    4
+                } else {
+                    5
+                }
+            } else if aloft {
+                6
+            } else {
+                7
+            };
+            sink[j] += 1;
+            if self.downdrafted[i] {
+                ever_down += 1;
+            }
+            let k = if in_up {
                 0
             } else {
                 match (self.ingested[i], aloft) {
@@ -736,6 +806,22 @@ impl<F: Flow> Sim<F> {
             v1: self.v1_summary(emitted),
             aerosol: self.aerosol(),
             ccn_increment: self.ccn_increment(emitted),
+            sinks: {
+                let f = |k: usize| sink[k] as f64 / m;
+                let dd = self.flow.has_downdraft();
+                Sinks {
+                    in_updraft: f(0),
+                    downdraft: dd.then(|| f(1)),
+                    outflow: dd.then(|| f(2)),
+                    anvil: f(3),
+                    detrained_mid_level: f(4),
+                    detrained_below_base: f(5),
+                    flank: f(6),
+                    not_ingested_below_base: f(7),
+                    anvil_base_m: anvil_base,
+                    ever_in_downdraft: dd.then(|| ever_down as f64 / m),
+                }
+            },
             lifecycle: self.lifecycle_summary(emitted),
         }
     }

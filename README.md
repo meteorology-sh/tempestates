@@ -31,9 +31,11 @@ cargo run --release -p sim-cli -- run examples/v1-wk82.json      # V1: sounding,
 cargo run --release -p sim-cli -- run examples/v1-wk82-hygroscopic.json   # V1: two hygroscopic flares, particle concentrations
 cargo run --release -p sim-cli -- run examples/v0-cloudlab-hover.json     # V0: the CLOUDLAB hover dispersion experiment, no updraft
 cargo run --release -p sim-cli -- run examples/v1-wk82-lifecycle.json     # V1 with a prescribed updraft life cycle
+cargo run --release -p sim-cli -- run examples/v1-wk82-downdraft.json     # V1 with a prescribed downdraft and outflow pool
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82.json -o examples/maps/sweep-v1-wk82.map.json   # regenerate the example map (~1.5 min on 8 cores)
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-hygroscopic.json -o examples/maps/sweep-v1-wk82-hygroscopic.map.json   # the hygroscopic map
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-lifecycle.json -o examples/maps/sweep-v1-wk82-lifecycle.map.json   # three cloud ages (~3 min on 8 cores)
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-downdraft.json -o examples/maps/sweep-v1-wk82-downdraft.map.json   # with the downdraft; same grid as sweep-v1-wk82, so the two compare side by side
 
 scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs   # WASM matches native
 

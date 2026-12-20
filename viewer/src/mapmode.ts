@@ -4,6 +4,7 @@ import { sweep_run_config } from "./wasm/sim_wasm.js";
 import exampleMapUrl from "../../examples/maps/sweep-v1-wk82.map.json?url";
 import hygroMapUrl from "../../examples/maps/sweep-v1-wk82-hygroscopic.map.json?url";
 import lifecycleMapUrl from "../../examples/maps/sweep-v1-wk82-lifecycle.map.json?url";
+import downdraftMapUrl from "../../examples/maps/sweep-v1-wk82-downdraft.map.json?url";
 import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, rampCss, ResponseMap, severeExceeded } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -12,6 +13,7 @@ export const MAP_EXAMPLES: Record<string, string> = {
   "sweep-v1-wk82": exampleMapUrl,
   "sweep-v1-wk82-hygroscopic": hygroMapUrl,
   "sweep-v1-wk82-lifecycle": lifecycleMapUrl,
+  "sweep-v1-wk82-downdraft": downdraftMapUrl,
 };
 
 /** Metrics shown in the readout for every point, when the map has them. */
@@ -31,12 +33,16 @@ const READOUT = [
   "ccn.at_entry_p50_per_cm3",
   "ccn.at_entry_p90_per_cm3",
   "lifecycle.frac_ingested_first_half_life",
+  "sinks.anvil",
+  "sinks.flank",
+  "sinks.ever_in_downdraft",
+  "sinks.outflow",
   "fate.missed_below_base",
   "fate.missed_aloft",
 ];
 
 export interface MapModeHost {
-  badgeFor: (fidelity: string, agent: string, lifecycle: boolean) => string;
+  badgeFor: (fidelity: string, agent: string, lifecycle: boolean, downdraft: boolean) => string;
   setBadge: (text: string) => void;
   openInPlume: (configJson: string, label: string) => void;
 }
@@ -293,7 +299,7 @@ export class MapMode {
     this.legend("map-ramp", rows[0][0].range, this.metricSel.value, true);
     if (rows[0].length === 1) this.legend("map-ramp-b", [0, 1], this.metricSel.value, false);
     this.view.draw(rows);
-    this.host.setBadge(`${this.host.badgeFor(a.fidelity, a.spec.base.source.agent, !!a.spec.base.storm.lifecycle)} · response map · spread shown as dots`);
+    this.host.setBadge(`${this.host.badgeFor(a.fidelity, a.spec.base.source.agent, !!a.spec.base.storm.lifecycle, !!a.spec.base.storm.downdraft)} · response map · spread shown as dots`);
     this.readout();
   }
 

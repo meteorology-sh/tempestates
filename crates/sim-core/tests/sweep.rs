@@ -211,6 +211,10 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/sweep-v1-wk82-lifecycle.json"),
         include_str!("../../../examples/maps/sweep-v1-wk82-lifecycle.map.json"),
     );
+    check_map(
+        include_str!("../../../examples/sweep-v1-wk82-downdraft.json"),
+        include_str!("../../../examples/maps/sweep-v1-wk82-downdraft.map.json"),
+    );
 }
 
 fn check_map(spec_json: &str, map_json: &str) {
@@ -226,8 +230,15 @@ fn check_map(spec_json: &str, map_json: &str) {
     let nm = spec.members;
     let rel = |a: f64, b: f64| (a - b).abs() <= 1e-12 * a.abs().max(1.0);
     // A point near the updraft, one far upstream, one at another height (or, with an age
-    // axis, another age), and one on the last plane of the grid.
-    for i in [4 * 9 + 6, 0, 3 * 81 + 4 * 9 + 5, spec.n_points() - 40] {
+    // axis, another age), one on the last plane of the grid, and one at the east edge
+    // (x = +8 km, y = +2 km, the lowest level), which reaches the downdraft in its map.
+    for i in [
+        4 * 9 + 6,
+        0,
+        3 * 81 + 4 * 9 + 5,
+        spec.n_points() - 40,
+        5 * 9 + 8,
+    ] {
         let runs: Vec<_> = (0..nm).map(|m| spec.run(i, m).unwrap()).collect();
         let fresh = spec.assemble(&{
             let mut all = vec![vec![None; METRICS.len()]; spec.n_points() * nm];

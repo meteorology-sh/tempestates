@@ -91,6 +91,18 @@
       }
     }
   },
+  "sinks": {
+    "in_updraft": 0.3563,
+    "downdraft": null,
+    "outflow": null,
+    "anvil": 0.0551,
+    "detrained_mid_level": 0.0989,
+    "detrained_below_base": 0.0007,
+    "flank": 0.1591,
+    "not_ingested_below_base": 0.3299,
+    "anvil_base_m": 6000.0,
+    "ever_in_downdraft": null
+  },
   "lifecycle": {
     "lifetime_s": 2562.0,
     "age_at_start_s": 640.0,

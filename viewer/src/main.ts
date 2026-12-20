@@ -4,6 +4,7 @@ import v0Cloudlab from "../../examples/v0-cloudlab-hover.json?raw";
 import v1Wk82 from "../../examples/v1-wk82.json?raw";
 import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
+import v1Wk82Downdraft from "../../examples/v1-wk82-downdraft.json?raw";
 import { RAMP, Renderer } from "./render";
 import { MapMode } from "./mapmode";
 
@@ -13,19 +14,21 @@ const EXAMPLES: Record<string, string> = {
   "v1-wk82": v1Wk82,
   "v1-wk82-hygroscopic": v1Wk82Hygro,
   "v1-wk82-lifecycle": v1Wk82Lifecycle,
+  "v1-wk82-downdraft": v1Wk82Downdraft,
   "v0-baseline": v0Baseline,
   "v0-cloudlab-hover": v0Cloudlab,
 };
 
 // The badge is always visible: every picture carries its fidelity layer and what it leaves out.
 // What the layer claims depends on the agent: a hygroscopic run has no AgI activation.
-function badge(fid: string, agent: string, lifecycle = false): string {
+function badge(fid: string, agent: string, lifecycle = false, downdraft = false): string {
   let b =
     fid === "V1" && agent === "hygroscopic"
       ? "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · no droplet activation, no rain"
       : (BADGE[fid] ?? fid);
   // The life cycle is prescribed too: say so, so it is not read as a simulated storm.
   if (lifecycle) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm with an assumed life cycle");
+  if (downdraft) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm and downdraft");
   return b;
 }
 
@@ -62,6 +65,12 @@ function metrics(s: any): string {
     `fate now: in updraft ${pct(f.in_updraft)}, detrained aloft ${pct(f.detrained_aloft)},`,
     `  missed below base ${pct(f.missed_below_base)}, missed aloft ${pct(f.missed_aloft)}`,
   ];
+  const k = s.sinks;
+  if (k) {
+    lines.push(`sinks now: anvil ${pct(k.anvil)} (above ${(k.anvil_base_m / 1000).toFixed(1)} km), flank ${pct(k.flank)}` + (k.downdraft !== undefined && k.downdraft !== null ? `,` : ""));
+    if (k.downdraft !== undefined && k.downdraft !== null)
+      lines.push(`  downdraft ${pct(k.downdraft)}, outflow ${pct(k.outflow)}; ever in the downdraft ${pct(k.ever_in_downdraft)}`);
+  }
   const v = s.v1;
   if (v) {
     lines.push(`reached window      ${pct(v.frac_reached_window)}`);
@@ -147,7 +156,7 @@ async function main() {
 
   const mapMode = new MapMode(
     {
-      badgeFor: (fid, agent, lifecycle) => badge(fid, agent, lifecycle),
+      badgeFor: (fid, agent, lifecycle, downdraft) => badge(fid, agent, lifecycle, downdraft),
       setBadge,
       openInPlume: (configJson, label) => {
         let opt = Array.from(exampleSel.options).find((o) => o.value === "(from map)");
@@ -192,7 +201,7 @@ async function main() {
       sim = new Simulation(configBox.value);
       cfg = JSON.parse(configBox.value);
       const fid = sim.fidelity();
-      plumeBadge = badge(fid, cfg.source.agent, !!cfg.storm.lifecycle);
+      plumeBadge = badge(fid, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft);
       if (mode === "plume") setBadge(plumeBadge);
       for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && fid !== "V1";
       if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
@@ -202,6 +211,13 @@ async function main() {
         cloudBaseKm: sim.cloud_base() / 1000,
         topKm: cfg.storm.top / 1000,
         windowKm: v1 ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
+        downdraft: cfg.storm.downdraft
+          ? {
+              offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000],
+              radiusKm: cfg.storm.downdraft.radius / 1000,
+              topKm: cfg.storm.downdraft.top / 1000,
+            }
+          : undefined,
       });
       $("window-note").textContent = v1
         ? `Cyan rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`

@@ -4,20 +4,58 @@
 //! `w = w_max · exp(-(r/R)²) · sin(πz/top)`. The horizontal inflow and outflow follow
 //! from mass continuity with constant density (`∂w/∂z + (1/r)∂(r·u_r)/∂r = 0`), so the
 //! field is non-divergent. With a `storm.lifecycle`, the whole updraft field is scaled by
-//! the life-cycle factor of the cloud's age, which keeps it non-divergent. There is no
-//! downdraft, outflow pool, or storm-generated shear structure: those are
-//! prescribed-or-absent in V0 and must not be read as results.
+//! the life-cycle factor of the cloud's age, which keeps it non-divergent. An optional
+//! `storm.downdraft` is a second column of the same form with the opposite sign; its
+//! low-level divergence is the outflow pool. The superposition stays non-divergent.
+//! There is no storm-generated shear structure or vorticity: what is not prescribed is
+//! absent and must not be read as a result.
 
 use crate::{
     config::{Config, Lifecycle},
     Vec3,
 };
 
+/// Velocity of an axisymmetric column `w = w_peak · exp(-(r/R)²) · sin(πz/top)` and its
+/// mass-continuity radial flow, at offset `(dx, dy)` from the column axis.
+fn column(dx: f64, dy: f64, z: f64, radius: f64, top: f64, w_peak: f64) -> Vec3 {
+    let r2 = dx * dx + dy * dy;
+    let r_over_big_r2 = r2 / (radius * radius);
+    let g = libm::exp(-r_over_big_r2);
+    let (mut w, mut dwdz) = (0.0, 0.0);
+    if (0.0..=top).contains(&z) {
+        let k = core::f64::consts::PI / top;
+        w = w_peak * g * libm::sin(k * z);
+        dwdz = w_peak * k * libm::cos(k * z);
+    }
+    // u_r = -(dW/dz) · R²/(2r) · (1 - e^{-r²/R²}); the r -> 0 limit is -(dW/dz) r / 2.
+    let radial = if r2 < 1e-12 {
+        0.0
+    } else {
+        let r = libm::sqrt(r2);
+        let shape = if r_over_big_r2 < 1e-8 {
+            r / 2.0
+        } else {
+            radius * radius / (2.0 * r) * (1.0 - g)
+        };
+        -dwdz * shape / r
+    };
+    // `radial` is u_r / r, so the Cartesian components are radial · (dx, dy).
+    [radial * dx, radial * dy, w]
+}
+
 /// Velocity of the air at a point and time (ground frame).
 pub trait Flow {
     fn velocity(&self, p: Vec3, t: f64) -> Vec3;
     /// Updraft speed felt at a point, for the ingestion flag.
     fn updraft(&self, p: Vec3, t: f64) -> f64;
+    /// Downward speed of the prescribed downdraft at a point (positive down), for the
+    /// downdraft and outflow sinks. Zero without one.
+    fn downdraft(&self, _p: Vec3, _t: f64) -> f64 {
+        0.0
+    }
+    fn has_downdraft(&self) -> bool {
+        false
+    }
     /// Horizontal updraft-core weight in [0, 1] (1 on the axis); used to blend the
     /// particle temperature from the environment to the parcel (V1).
     fn core_weight(&self, _p: Vec3, _t: f64) -> f64 {
@@ -43,6 +81,8 @@ pub struct KinematicStorm {
     w_max: f64,
     wind: Vec<(f64, f64, f64)>,
     lifecycle: Option<Lifecycle>,
+    /// (offset, radius, peak downward speed, top).
+    downdraft: Option<([f64; 2], f64, f64, f64)>,
 }
 
 impl KinematicStorm {
@@ -55,6 +95,11 @@ impl KinematicStorm {
             w_max: cfg.storm.w_max,
             wind: cfg.wind.iter().map(|l| (l.z, l.u, l.v)).collect(),
             lifecycle: cfg.storm.lifecycle.clone(),
+            downdraft: cfg
+                .storm
+                .downdraft
+                .as_ref()
+                .map(|d| (d.offset, d.radius, d.w_max, d.top)),
         }
     }
 
@@ -94,35 +139,48 @@ impl KinematicStorm {
 
 impl Flow for KinematicStorm {
     fn velocity(&self, p: Vec3, t: f64) -> Vec3 {
-        let (mut u, mut v) = self.env_wind(p[2]);
+        let (u, v) = self.env_wind(p[2]);
         let c = self.center_at(t);
-        let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
-        let r2 = dx * dx + dy * dy;
-        let r_over_big_r2 = r2 / (self.radius * self.radius);
-        let g = libm::exp(-r_over_big_r2);
-        let (mut w, mut dwdz) = (0.0, 0.0);
-        let w_peak = self.w_peak(t);
-        if (0.0..=self.top).contains(&p[2]) {
-            let k = core::f64::consts::PI / self.top;
-            w = w_peak * g * libm::sin(k * p[2]);
-            dwdz = w_peak * k * libm::cos(k * p[2]);
+        let up = column(
+            p[0] - c[0],
+            p[1] - c[1],
+            p[2],
+            self.radius,
+            self.top,
+            self.w_peak(t),
+        );
+        let mut out = [u + up[0], v + up[1], up[2]];
+        if let Some((off, radius, w_d, top)) = self.downdraft {
+            let d = column(
+                p[0] - c[0] - off[0],
+                p[1] - c[1] - off[1],
+                p[2],
+                radius,
+                top,
+                -w_d,
+            );
+            for k in 0..3 {
+                out[k] += d[k];
+            }
         }
-        // u_r = -(dW/dz) · R²/(2r) · (1 - e^{-r²/R²}); the r -> 0 limit is -(dW/dz) r / 2.
-        let radial = if r2 < 1e-12 {
-            0.0
-        } else {
-            let r = libm::sqrt(r2);
-            let shape = if r_over_big_r2 < 1e-8 {
-                r / 2.0
-            } else {
-                self.radius * self.radius / (2.0 * r) * (1.0 - g)
-            };
-            -dwdz * shape / r // component factor per unit (dx, dy): u_r · (dx/r)
+        out
+    }
+
+    fn downdraft(&self, p: Vec3, t: f64) -> f64 {
+        let Some((off, radius, w_d, top)) = self.downdraft else {
+            return 0.0;
         };
-        // `radial` is u_r / r, so the Cartesian components are radial · (dx, dy).
-        u += radial * dx;
-        v += radial * dy;
-        [u, v, w]
+        if !(0.0..=top).contains(&p[2]) {
+            return 0.0;
+        }
+        let c = self.center_at(t);
+        let (dx, dy) = (p[0] - c[0] - off[0], p[1] - c[1] - off[1]);
+        let g = libm::exp(-(dx * dx + dy * dy) / (radius * radius));
+        w_d * g * libm::sin(core::f64::consts::PI / top * p[2])
+    }
+
+    fn has_downdraft(&self) -> bool {
+        self.downdraft.is_some()
     }
 
     fn updraft(&self, p: Vec3, t: f64) -> f64 {

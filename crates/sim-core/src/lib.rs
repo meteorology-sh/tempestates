@@ -22,14 +22,14 @@ pub mod thermo;
 pub mod turbulence;
 
 pub use config::{
-    Agent, Config, ConfigError, DiffusionParams, DiffusivityLevel, Lifecycle, SoundingLevel,
-    SourceParams, StormParams, ThermoParams, WindLevel,
+    Agent, Config, ConfigError, DiffusionParams, DiffusivityLevel, Downdraft, Lifecycle,
+    SoundingLevel, SourceParams, StormParams, ThermoParams, WindLevel,
 };
 pub use flares::{FlareType, FLARES};
 pub use flow::{Flow, KinematicStorm};
 pub use sim::{
     Aerosol, AgiSummary, Attribute, BackgroundRatio, CcnIncrement, Fate, IceNuclei,
-    LifecycleSummary, Quantiles, SchemePair, Sim, Summary, V1Summary,
+    LifecycleSummary, Quantiles, SchemePair, Sim, Sinks, Summary, V1Summary,
 };
 pub use sweep::{ResponseMap, SweepSpec};
 pub use thermo::Thermo;

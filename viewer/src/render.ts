@@ -72,6 +72,8 @@ export interface StormGeometry {
   topKm: number;
   /** Seeding-window edges on the updraft axis [warm, cold], km; absent in V0. */
   windowKm?: [number | null, number | null];
+  /** Prescribed downdraft, storm-relative. */
+  downdraft?: { offsetKm: [number, number]; radiusKm: number; topKm: number };
 }
 
 interface LineSet {
@@ -156,11 +158,11 @@ export class Renderer {
     const end = (first: number, color: [number, number, number, number]) =>
       this.lines.push({ first, count: v.length / 3 - first, color });
     const seg = (a: number[], b: number[]) => v.push(...a, ...b);
-    const ring = (z: number, r: number) => {
+    const ring = (z: number, r: number, cx = 0, cy = 0) => {
       const n = 64;
       for (let k = 0; k < n; k++) {
         const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
-        seg([r * Math.cos(a0), r * Math.sin(a0), z], [r * Math.cos(a1), r * Math.sin(a1), z]);
+        seg([cx + r * Math.cos(a0), cy + r * Math.sin(a0), z], [cx + r * Math.cos(a1), cy + r * Math.sin(a1), z]);
       }
     };
 
@@ -177,6 +179,18 @@ export class Renderer {
       ring(g.topKm, g.radiusKm);
     }
     end(first, [0.35, 0.4, 0.5, 0.7]);
+
+    // Prescribed downdraft: its axis, a ring at its top, and a ring near the ground where
+    // its outflow spreads.
+    if (g.downdraft) {
+      const d = g.downdraft;
+      first = begin();
+      seg([d.offsetKm[0], d.offsetKm[1], 0], [d.offsetKm[0], d.offsetKm[1], d.topKm]);
+      ring(d.topKm, d.radiusKm, d.offsetKm[0], d.offsetKm[1]);
+      ring(0.05, d.radiusKm, d.offsetKm[0], d.offsetKm[1]);
+      ring(0.05, 2 * d.radiusKm, d.offsetKm[0], d.offsetKm[1]);
+      end(first, [1.0, 0.55, 0.35, 0.8]);
+    }
 
     if (g.windowKm) {
       first = begin();
