@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 
 // Cross-origin isolation lets WebAssembly threads (SharedArrayBuffer) work: without these
 // headers the simulation worker falls back to the single-threaded build.
@@ -8,6 +9,7 @@ const isolation = {
 };
 
 export default defineConfig({
+  plugins: [tailwindcss()],
   server: { headers: isolation, fs: { allow: [".."] } },
   preview: { headers: isolation },
   build: { target: "es2022" },

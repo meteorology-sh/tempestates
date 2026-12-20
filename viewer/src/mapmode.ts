@@ -16,6 +16,13 @@ export const MAP_EXAMPLES: Record<string, string> = {
   "sweep-v1-wk82-downdraft": downdraftMapUrl,
 };
 
+const MAP_LABELS: Record<string, string> = {
+  "sweep-v1-wk82": "V1 · standard storm",
+  "sweep-v1-wk82-hygroscopic": "V1 · hygroscopic flare",
+  "sweep-v1-wk82-lifecycle": "V1 · storm life cycle",
+  "sweep-v1-wk82-downdraft": "V1 · downdraft and outflow",
+};
+
 /** Metrics shown in the readout for every point, when the map has them. */
 const READOUT = [
   "frac_ingested",
@@ -71,7 +78,7 @@ export class MapMode {
   constructor(private host: MapModeHost, params: URLSearchParams) {
     this.view = new MapView($("mapview") as HTMLCanvasElement);
     const sourceSel = $<HTMLSelectElement>("map-source");
-    for (const name of Object.keys(MAP_EXAMPLES)) sourceSel.add(new Option(name, name));
+    for (const name of Object.keys(MAP_EXAMPLES)) sourceSel.add(new Option(MAP_LABELS[name] ?? name, name));
     sourceSel.addEventListener("change", () => MAP_EXAMPLES[sourceSel.value] && this.loadUrl(MAP_EXAMPLES[sourceSel.value]));
     $<HTMLInputElement>("map-file").addEventListener("change", (e) => this.loadFile(e, "a"));
     $<HTMLInputElement>("map-file-b").addEventListener("change", (e) => this.loadFile(e, "b"));

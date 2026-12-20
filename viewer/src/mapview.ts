@@ -187,7 +187,7 @@ export class MapView {
     ctx.fillStyle = "#0e1116";
     ctx.fillRect(0, 0, W, H);
     this.boxes = [];
-    const top = 56; // room for the badge
+    const top = 8; // the badge is a bar above the canvas
     const pad = { l: 56, r: 16, t: 26, b: 40 };
     // Plan rows get most of the height; slice rows are flatter.
     const weights = rows.map((r) => (r[0]?.kind === "plan" ? 3 : 1.4));

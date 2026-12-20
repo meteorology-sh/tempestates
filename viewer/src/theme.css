@@ -1,0 +1,67 @@
+@import "./fonts.css";
+@import "tailwindcss";
+
+@plugin "daisyui";
+
+/* Petrichor operations theme, mapped onto Tailwind and daisyUI.
+   Source of truth: business/code/meteorology.sh/design/tokens.json. */
+@theme {
+  --color-ground: #000000;
+  --color-ink: #ecf9ff;
+  --color-primary: #365b4e;
+  --color-accent: #74c9a0;
+  --color-secondary: #c8b78f;
+
+  /* Surfaces and text tints are mixtures of the five brand colours, not extra
+     palette entries. */
+  --color-surface: color-mix(in srgb, var(--color-ink) 3%, var(--color-ground));
+  --color-surface-raised: color-mix(in srgb, var(--color-ink) 6%, var(--color-ground));
+  --color-hairline: color-mix(in srgb, var(--color-ink) 12%, var(--color-ground));
+  --color-border: color-mix(in srgb, var(--color-ink) 35%, var(--color-ground));
+  --color-ink-faint: color-mix(in srgb, var(--color-ink) 60%, transparent);
+  --color-ink-muted: color-mix(in srgb, var(--color-ink) 78%, transparent);
+
+  --font-sans: Archivo, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+@plugin "daisyui/theme" {
+  name: "operations";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: #000000;
+  --color-base-200: color-mix(in srgb, #ecf9ff 3%, #000000);
+  --color-base-300: color-mix(in srgb, #ecf9ff 6%, #000000);
+  --color-base-content: #ecf9ff;
+
+  --color-primary: #365b4e;
+  --color-primary-content: #ecf9ff;
+  --color-secondary: #c8b78f;
+  --color-secondary-content: #000000;
+  --color-accent: #74c9a0;
+  --color-accent-content: #000000;
+  --color-neutral: color-mix(in srgb, #ecf9ff 6%, #000000);
+  --color-neutral-content: #ecf9ff;
+
+  /* The palette has no status colour. Status belongs in a word; these slots are
+     filled from the brand so a stray component cannot render off-brand. */
+  --color-info: #74c9a0;
+  --color-info-content: #000000;
+  --color-success: #74c9a0;
+  --color-success-content: #000000;
+  --color-warning: #c8b78f;
+  --color-warning-content: #000000;
+  --color-error: #c8b78f;
+  --color-error-content: #000000;
+
+  --radius-box: 0;
+  --radius-field: 2px;
+  --radius-selector: 999px;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
