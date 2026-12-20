@@ -21,6 +21,7 @@ const cases = [
   ["v1-wk82-hygroscopic", "v1_wk82_hygroscopic.json"],
   ["v1-wk82-lifecycle", "v1_wk82_lifecycle.json"],
   ["v1-wk82-downdraft", "v1_wk82_downdraft.json"],
+  ["v1-maf-20250804", "v1_maf_20250804.json"],
 ];
 const port = 9300 + Math.floor(Math.random() * 600);
 const flags = (process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean);

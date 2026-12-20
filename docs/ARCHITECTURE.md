@@ -51,7 +51,23 @@ JSON. Header: `format`, `version`, `engine_version`, `fidelity`, `spread`, `note
 
 ## Crates
 
-`sim-core` is the only place with logic. It starts no threads itself; its optional `parallel` feature runs a step's chunks on the caller's rayon pool. `sim-cli` adds the parallel sweep runner (`std::thread::scope`) and file I/O. `sim-wasm` is thin; its `threads` feature turns on `parallel` and exports `initThreadPool` (`wasm-bindgen-rayon`). Add new physics to `sim-core` with a native test first. `Sim<F: Flow>` runs any flow; tests use analytic flows (shear, solid-body rotation), the engine uses `KinematicStorm`.
+`sim-core` is the only place with physics. `data-prep` reads archives offline and writes configurations; it uses `sim-core` for the thermodynamics and to validate what it writes. It starts no threads itself; its optional `parallel` feature runs a step's chunks on the caller's rayon pool. `sim-cli` adds the parallel sweep runner (`std::thread::scope`) and file I/O. `sim-wasm` is thin; its `threads` feature turns on `parallel` and exports `initThreadPool` (`wasm-bindgen-rayon`). Add new physics to `sim-core` with a native test first. `Sim<F: Flow>` runs any flow; tests use analytic flows (shear, solid-body rotation), the engine uses `KinematicStorm`.
+
+## Observed soundings (`data-prep`, WP 10)
+
+`data-prep` reads IGRA v2 radiosonde files (NOAA NCEI's Integrated Global Radiosonde Archive; format documents `igra2-data-format.txt` and `igra2-derived-format.txt`, v2.2) and writes a configuration from a template with the observed sounding and wind in place of the template's. It runs offline; the browser only ever sees the small JSON it writes.
+
+- **Levels.** Only pressure levels are used: their temperature, dew point (temperature minus dew-point depression) and wind, at the reported geopotential height minus the station's. A missing height is filled from the level below by the hypsometric equation with virtual temperature (the engine's constants and vapour-pressure formula). Height-only wind levels are left out: they sit on a coarse fixed ladder, and the pressure levels carry wind at fine spacing. Levels go up to 16 km above ground by default; a level that does not rise above the one before is dropped and counted.
+- **Provenance.** `thermo.source` records the archive, station, time, release time, the levels kept, and how many heights were filled. The engine ignores it; exports carry it, and the viewer's badge says "parcel from an observed sounding" and the panel prints it. The storm stays prescribed: the sounding is observed, the updraft is not.
+- **Checks printed with every conversion.** The engine's hydrostatic pressure at each kept level against the reported pressure; with NCEI's derived-parameter file, the engine's cloud base and CAPE beside NCEI's LCL and CAPE (VALIDATION.md).
+- **Texas release rule** (`--release texas-cloud-base`). `laroche2017texas`: cloud-base seeding only, a flare lit when the pilot meets an updraft of at least 300 ft/min, flying back and forth along the updraft's leading edge. The rule puts the release at cloud base (rounded down to 10 m), at the farthest point from the updraft axis along the storm motion where the updraft at t = 0 is at least 1.524 m/s, on a platform moving with the storm (the mean of flying back and forth). Reading "leading edge" as the side the storm moves toward, and the edge of the 300 ft/min region as the release point, are this tool's choices.
+
+```sh
+data-prep igra2-list   <USM00072265-data.txt> --derived <USM00072265-drvd.txt> --hour 0 --months 6,7,8
+data-prep igra2-extract <data.txt> --at 2025-08-04T00
+data-prep igra2-config <data.txt> --at 2025-08-04T00 --template examples/v1-wk82.json \
+  [--top-m 13800] [--motion mean-0-6km|U,V] [--release texas-cloud-base] [--set path=JSON ...] [-o out.json]
+```
 
 ## Viewer
 
@@ -87,7 +103,7 @@ Seeds are capped at 2^53 − 1 (`config::MAX_SEED`), and derived run seeds are s
 
 ## Not yet built (from `docs/PLAN.md`)
 
-- `data-prep` (offline sounding and cell extraction) and V3 replay.
-- Burn-time profile and flare size distributions (no source gives them), and the `G` and `H` flare types of the WTWMA tables (not yet catalogued).
+- Cell extraction in `data-prep` (needs the attribution epic's tracker, WP 1), model soundings (HRRR) for a burn's place and hour, and V3 replay.
+- Burn-time profile and flare size distributions (no source gives them).
 - SIMD for WASM, and a parallel summary (88 ms at 10⁶ particles, in the worker). Threads are built: 10⁶ particles step in 95 ms on the reference machine's 8 threads, but the display there is limited by software rendering (docs/BUDGET.md).
 - WebGPU. The viewer renders with WebGL2; whether it moves to WebGPU (or to `wgpu` in Rust) is open.

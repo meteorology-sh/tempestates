@@ -215,6 +215,10 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/sweep-v1-wk82-downdraft.json"),
         include_str!("../../../examples/maps/sweep-v1-wk82-downdraft.map.json"),
     );
+    check_map(
+        include_str!("../../../examples/sweep-v1-maf-20250804.json"),
+        include_str!("../../../examples/maps/sweep-v1-maf-20250804.map.json"),
+    );
 }
 
 fn check_map(spec_json: &str, map_json: &str) {

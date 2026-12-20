@@ -30,6 +30,11 @@ const CASES: &[(&str, &str, &str)] = &[
         include_str!("../../../examples/v1-wk82-downdraft.json"),
         "v1_wk82_downdraft.json",
     ),
+    (
+        "v1-maf-20250804",
+        include_str!("../../../examples/v1-maf-20250804.json"),
+        "v1_maf_20250804.json",
+    ),
 ];
 
 fn close(a: f64, b: f64) -> bool {
@@ -73,8 +78,15 @@ fn check(name: &str, got: &Summary, want: &Summary) {
             close(g.frac_reached_window, w.frac_reached_window),
             "{name}: reached"
         );
-        let (gt, wt) = (g.time_to_window_s.unwrap(), w.time_to_window_s.unwrap());
-        assert!(close(gt.p50, wt.p50), "{name}: time_to_window p50");
+        // No quantiles when no particle reached the window (v1-maf-20250804).
+        match (g.time_to_window_s, w.time_to_window_s) {
+            (Some(gt), Some(wt)) => assert!(close(gt.p50, wt.p50), "{name}: time_to_window p50"),
+            (gt, wt) => assert_eq!(
+                gt.is_some(),
+                wt.is_some(),
+                "{name}: time_to_window presence"
+            ),
+        }
         assert_eq!(g.agi.is_some(), w.agi.is_some(), "{name}: agi presence");
         if let (Some(ga), Some(wa)) = (&g.agi, &w.agi) {
             assert!(

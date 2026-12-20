@@ -151,6 +151,24 @@ The example sweep (405 points × 6 members × 1000 particles) takes 95 s on 8 th
 
 The life-cycle sweep (243 positions × 3 cloud ages × 6 members × 1000 particles) takes 3.1 min on 8 threads and gives a 577 kB map. It is downscaled from the steady map's grid (3 release heights instead of 5) to keep that time on this laptop.
 
+## Observed soundings (`data-prep`, WP 10)
+
+On the archived Midland, Texas sounding of 2025-08-04 00 UTC (`crates/data-prep/tests/data/`, as NCEI distributes it), and over all 89 Midland 00 UTC soundings of June to August 2025:
+
+| Check | Test | Result |
+|---|---|---|
+| Fixed-column reading of header, levels, missing values, and NCEI's derived parameters | `igra2::reads_the_header_and_every_level`, `reads_ncei_derived_parameters` | Every field of the surface record and the derived header as printed |
+| Hypsometric height fill | `hypsometric_heights_match_the_reported_ones` | Filling every height from the surface up and comparing with the reported ones: worst 1.8 m over 135 levels to 16 km |
+| Engine pressure against reported pressure | `conversion_keeps_pressure_levels_and_is_hydrostatic`; `data-prep igra2-list` | 0.18 hPa at worst on the test sounding; 0.14 hPa median, 0.44 hPa worst over the 89 soundings |
+| Engine cloud base against NCEI's LCL | `engine_diagnostics_against_ncei`; `igra2-list` | 2773 m against 2761 m; over the 89 soundings a median of +3 m (−46 to +27 m) |
+| Engine CAPE against NCEI's CAPE | same | **Lower, as expected, not tuned.** 2194 against 2386 J/kg (0.92). Over the 89 soundings the ratio has a median of 0.91 (0.81 to 1.00 where NCEI's CAPE is at least 1000 J/kg; lower ratios only where CAPE is a few hundred J/kg or less). The engine's CAPE uses temperature, not virtual temperature (thermo.rs); NCEI's parcel definition is in Durre and Yin (2008), not in Oracle |
+| The committed example is what the documented command makes | `committed_example_is_reproduced_from_the_sounding` | Byte-identical |
+| Texas release rule | `texas_release_is_at_cloud_base_on_the_leading_edge` | At cloud base, on the motion line, inside 1.524 m/s and within 20 m of its edge; platform moving with the storm |
+
+### What `v1-maf-20250804` says, and how far to trust it
+
+The sounding is observed; the storm is not. The updraft (20 m/s peak, 3 km radius), the motion (the 0–6 km mean wind, 6.8 m/s toward the south-east), the top (NCEI's level of neutral buoyancy, 13.8 km), and the 60 s burn are inputs (PARAMETERS.md). With the release placed by the Texas rule, at cloud base 4.3 km from the axis on the leading edge, every particle starts inside the updraft, so 100 % is ingested by construction. None reaches the −5 to −15 °C window in cloud: the storm-relative wind above cloud base blows toward the south-south-east, along the motion, and carries the plume out of the updraft's edge; its highest particle is at 4.9 km, below the window's 5.8 km on the axis, and outside the updraft the model counts no cloud. The response map for the same sounding shows how much that depends on the release point: at cloud base, points within 2 km east or west of the axis, from the axis northward, put 93 % to 100 % into the window (ensemble means); points 4 km or more south of the axis put none. Nothing here is a statement about the storm that occurred that evening; it shows what the prescribed updraft does in that day's observed wind and temperature.
+
 ## V0/V1: storm-structure checks
 
 **`curic2006dispersion` shear dependence: recorded as a structural limit, not run.** In ARPS (600 m horizontal, 300 m vertical grid), strong low-level directional shear produced a flank vortex pair that carried agent released below cloud base to the rear and periphery of the cloud; without directional shear almost all agent entered the main updraft (full text). The V0/V1 updraft is axisymmetric and has no vertical vorticity, so it cannot generate that vortex pair under any hodograph; changing the wind profile only changes where the plume is advected. A V0 run that "found no shear effect" would be the prescribed storm answering the question it assumes. The check stays with V2, as the plan's table says.

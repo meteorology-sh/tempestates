@@ -178,6 +178,11 @@ pub struct ThermoParams {
     pub sounding: Vec<SoundingLevel>,
     /// Seeding temperature window `[cold, warm]`, °C.
     pub window_c: [f64; 2],
+    /// Where the sounding came from, as free text: for an observed sounding, the archive,
+    /// station, and time (`data-prep` writes it). Carried in exports and shown by the
+    /// viewer; not used by the physics. Absent for a constructed sounding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 /// A complete run description.

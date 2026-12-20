@@ -343,6 +343,7 @@ mod tests {
                 },
             ],
             window_c: [-15.0, -5.0],
+            source: None,
         }
     }
 

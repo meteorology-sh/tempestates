@@ -43,6 +43,7 @@ cargo run --release -p sim-cli -- run examples/v1-wk82-hygroscopic.json   # V1: 
 cargo run --release -p sim-cli -- run examples/v0-cloudlab-hover.json     # V0: the CLOUDLAB hover dispersion experiment, no updraft
 cargo run --release -p sim-cli -- run examples/v1-wk82-lifecycle.json     # V1 with a prescribed updraft life cycle
 cargo run --release -p sim-cli -- run examples/v1-wk82-downdraft.json     # V1 with a prescribed downdraft and outflow pool
+cargo run --release -p sim-cli -- run examples/v1-maf-20250804.json       # V1 on an observed Midland, Texas sounding
 cargo run --release -p sim-cli --features parallel -- run examples/v1-wk82.json   # one run on all cores; same output
 ```
 
@@ -53,7 +54,17 @@ cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82.json -o examples/
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-hygroscopic.json -o examples/maps/sweep-v1-wk82-hygroscopic.map.json
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-lifecycle.json -o examples/maps/sweep-v1-wk82-lifecycle.map.json       # three cloud ages, ~3 min
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-downdraft.json -o examples/maps/sweep-v1-wk82-downdraft.map.json       # same grid as sweep-v1-wk82, to compare
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804.json -o examples/maps/sweep-v1-maf-20250804.map.json           # observed Midland sounding, ~3 min
 ```
+
+Observed soundings (`data-prep`, offline): download a station's IGRA v2 file from NOAA NCEI (`https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/access/data-por/`, for example `USM00072265-data.txt.zip` for Midland, Texas), unzip it, and build a configuration from a template:
+
+```sh
+cargo run --release -p data-prep -- igra2-list USM00072265-data.txt --hour 0 --months 6,7,8    # what each sounding gives
+cargo run --release -p data-prep -- igra2-config USM00072265-data.txt --at 2025-08-04T00 --template examples/v1-wk82.json -o my-run.json
+```
+
+`docs/PARAMETERS.md` has the exact command behind `examples/v1-maf-20250804.json`.
 
 Checks that WebAssembly matches native:
 
@@ -70,6 +81,7 @@ node scripts/check-browser.mjs http://localhost:4173/                  # headles
 | `crates/sim-core` | Pure Rust engine: config, flow, RNG, simulation loop, sweeps. No I/O, deterministic. Feature `parallel` steps particle chunks on a rayon pool |
 | `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json` |
 | `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core`; feature `threads` for the browser thread pool |
+| `crates/data-prep` | Offline: observed IGRA v2 radiosonde soundings into configurations, with checks. Fixture: one Midland sounding |
 | `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2) and response-map views (plan, slice, spread, side by side). The engine runs in a Web Worker |
 | `examples/` | Run and sweep configurations (JSON) and the example maps |
 | `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator |
