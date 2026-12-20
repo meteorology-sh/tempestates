@@ -51,6 +51,7 @@ The consequence is that near-source concentrations are too low, so the CCN incre
 | Releases are checked against the flare | `flares::releases_are_checked_against_the_flare` | Wrong agent, a fractional number of flares, and burns outside one-to-all-in-sequence are refused; unknown ids list the catalogue |
 | Point release by hand | `flares::aerosol_from_a_point_release_matches_by_hand` | Total = mass × particles per gram; all in one cell; the >1 µm share is 0.5 % |
 | Transfer flag follows the flare type | `flares::ice_yield_transfer_is_flagged_by_flare_type` | `zeus-mk2` and no flare: transfer; `ice-bip-150`: none |
+| The ICE yield table against the fuller CSU table for the same flare | `flares::three_point_yield_against_the_full_chamber_table` | The engine's three values are rows of `slocounty2020cloudseeding` Table 3-2. At its other rows from −4.0 to −10.5 °C, interpolation reads 0.64 to 1.06 of the measured yield (lowest at −6.1 °C). The −3.8 °C row (4.18 × 10¹⁰ g⁻¹) is not counted |
 | Native and WASM agree for the hygroscopic example | `golden.rs`, `scripts/check-wasm-golden.mjs` | `aerosol.total`, `peak_per_cm3`, `mean_per_cm3` match the golden file |
 
 ## Hygroscopic CCN increment (V0/V1)

@@ -19,8 +19,10 @@ pub struct FlareType {
     pub mass_g: f64,
     /// Burn time of one flare, s, as a range. `None` when the source gives none.
     pub burn_s: Option<[f64; 2]>,
-    /// Share of the mass that is ice-active (glaciogenic flares).
+    /// Share of the mass that is ice-active (glaciogenic flares), as the source words it.
     pub active_mass_fraction: Option<f64>,
+    /// Silver iodide in one flare, g, where the source gives the AgI content itself.
+    pub agi_g: Option<f64>,
     /// Aerosol particles produced per gram burned.
     pub particles_per_g: Option<f64>,
     /// Share of those particles larger than 1 µm diameter.
@@ -43,6 +45,7 @@ pub const FLARES: &[FlareType] = &[
         mass_g: 200.0,
         burn_s: Some([300.0, 360.0]),
         active_mass_fraction: Some(0.1),
+        agi_g: None,
         particles_per_g: None,
         frac_larger_than_1um: None,
         frac_larger_than_2um: None,
@@ -55,14 +58,18 @@ pub const FLARES: &[FlareType] = &[
         label: "ICE 150 g burn-in-place glaciogenic pyrotechnic (Ice Crystal Engineering)",
         agent: Agent::Agi,
         mass_g: 150.0,
-        burn_s: None,
+        burn_s: Some([240.0, 240.0]),
         active_mass_fraction: None,
+        agi_g: Some(16.2),
         particles_per_g: None,
         frac_larger_than_1um: None,
         frac_larger_than_2um: None,
         ice_yield_formulation: true,
         source: "gilbert2016alberta: 150 gram glaciogenic pyrotechnics burned on the wings; \
-                 ice-nucleus yield per gram in its Table 2 (DeMott 1999). No burn time given",
+                 ice-nucleus yield per gram in its Table 2 (DeMott 1999). \
+                 slocounty2020cloudseeding: the ICE 150 g flare burns for approximately four \
+                 minutes (at ground sites); the 150 g includes all components, of which 16.2 g \
+                 is silver iodide; the same CSU chamber yields in its Table 3-2",
     },
     FlareType {
         id: "sa-hygroscopic-1kg",
@@ -74,6 +81,7 @@ pub const FLARES: &[FlareType] = &[
         frac_larger_than_1um: Some(0.005),
         frac_larger_than_2um: Some(0.0005),
         active_mass_fraction: None,
+        agi_g: None,
         ice_yield_formulation: false,
         source: "rosenfeld2010hygroscopic: 1-kg flares, burning time 5 min, 6.4e15 particles per \
                  flare from the measured size distribution (Cooper et al. 1997 Fig. 1; the \
@@ -87,6 +95,7 @@ pub const FLARES: &[FlareType] = &[
         mass_g: 27.0,
         burn_s: None,
         active_mass_fraction: None,
+        agi_g: None,
         particles_per_g: None,
         frac_larger_than_1um: None,
         frac_larger_than_2um: None,
@@ -104,13 +113,16 @@ pub const FLARES: &[FlareType] = &[
         mass_g: 1000.0,
         burn_s: None,
         active_mass_fraction: None,
+        agi_g: None,
         particles_per_g: None,
         frac_larger_than_1um: None,
         frac_larger_than_2um: None,
         ice_yield_formulation: false,
         source: "laroche2017texas: 1 kilogram flares with hygroscopic material made by Ice \
-                 Crystal Engineering LLC (2016 programs). No burn time or particle numbers \
-                 given; the sa-hygroscopic-1kg numbers are for another flare",
+                 Crystal Engineering LLC (2016 programs). slocounty2020cloudseeding lists the \
+                 product (a burn in place 1000-gram hygroscopic flare). No burn time, salt \
+                 content, or particle numbers given; the sa-hygroscopic-1kg numbers are for \
+                 another flare",
     },
 ];
 

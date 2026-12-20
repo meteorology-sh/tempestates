@@ -98,7 +98,7 @@ All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring 
 
 ## 8. Work packages and status
 
-Status as of 2026-12-20 (PRs #1–#20).
+Status as of 2026-12-20 (PRs #1–#21).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -107,7 +107,7 @@ Status as of 2026-12-20 (PRs #1–#20).
 | 2 | V0: kinematic storm, sounding wind, Lagrangian plume | 1 | Analytic, conservation, and convergence checks pass | Done |
 | 3 | Viewer: renderer, scene, badge, configuration export | 1 | Runs a V0 case in a browser at the particle budget on the reference machine | Done. Budget measured (BUDGET.md); the engine steps 10⁶ particles in 95 ms on 8 threads; display on the reference machine is limited by software rendering |
 | 4 | Native sweep runner and response-map file format | 2 | A map for one storm and sounding with ensemble spread | Done. Now with a cloud-age axis (map format version 2) and the sink fractions |
-| 5 | Source term: burn-time profile, size distribution, active fraction, `G` and `H` flare types | 2, 0 | Reproduces the cited per-flare numbers | Partly: a catalogue of five cited flares, checked against their sources, including the two Texas flares (`laroche2017texas`) taken as `G` and `H` until the ledger confirms them. No source gives a burn-time profile, an AgI size distribution, or the Texas flares' burn times and particle numbers |
+| 5 | Source term: burn-time profile, size distribution, active fraction, `G` and `H` flare types | 2, 0 | Reproduces the cited per-flare numbers | Partly: a catalogue of five cited flares, checked against their sources, including the two Texas flares (`laroche2017texas`) taken as `G` and `H` until the ledger confirms them. The ICE 150 g flare now has a burn time and AgI content (`slocounty2020cloudseeding`), and a Texas report confirms the G/H notation with agent per flare (`stwma2025operations`). No source gives a burn-time profile, an AgI size distribution, or the Texas flares' burn times and particle numbers |
 | 6 | V1: parcel thermodynamics, window times, AgI activation, hygroscopic CCN increment | 2, 5 | `miller2025agi` and `miller2024uav` checks reported | Partly: all built; the `miller2025agi` check is reported; the `miller2024uav` check is blocked on a particle number yield |
 | 7 | Response-map viewer: plan, slice, spread, side by side | 3, 4, 6 | A user can read ingestion and window time for any point and see the badge | Done |
 | 8 | Comparison with a B2 run and a decision on V2 | 6, attribution-epic WP 9 | Comparison table; V2 go/no-go with reasons | Blocked on B2 output |
@@ -144,7 +144,7 @@ Status as of 2026-12-20 (PRs #1–#20).
 - A parcel-model and microphysics reference for droplet activation and ice nucleation by mode (for example Pruppacher and Klett, a book): cited only.
 - The `xue2017les` full text: closed publisher; note only.
 - **A flare particle number yield**: ice-active nuclei per gram of mixture as a function of temperature, or a measured AgI flare size distribution with its AgI mass fraction. Without it the engine gives activated fractions and an ICE-yield transfer, but no AgI particle concentration, and the `miller2024uav` plume check stays blocked.
-- A burn-time emission profile for a flare, and the burn time and particle output of the two Texas flares (`laroche2017texas` gives only their masses and makers).
+- A burn-time emission profile for a flare, and the burn time and particle output of the two Texas flares. `laroche2017texas` gives only their masses and makers. `stwma2025operations` gives the agent per flare for the South Texas program (5.5 g AgI, 500 g NaCl), but not the total mass or burn time. Texas program reports and the ICE product test reports are listed in Oracle FUTURE_WORK as not obtainable.
 
 ### 11.2 Used, and what each contributes
 
@@ -162,6 +162,9 @@ Status as of 2026-12-20 (PRs #1–#20).
 - `papaevangelou2026hail`: severe-cell screen inputs; neither CAPE nor shear alone separates the hail response, so there is no default threshold.
 - `curic2006dispersion`: the shear-dependent flank loss; a V2 check. Its Oracle full text has column-scramble artifacts.
 - `chen2010highplains`: model downdraft maxima, for scale only.
+- `slocounty2020cloudseeding`: the ICE 150 g flare's burn time (about 4 min) and AgI content (16.2 g), and the fuller CSU chamber table its three-point yield comes from.
+- `stwma2025operations`: Texas daily G/H flare counts, and the agent per flare in the South Texas program (5.5 g AgI; 500 g NaCl).
+- `twdc2000woodley`: Texas program-level flare classes and an order-of-magnitude yield (about 10¹⁴ per gram at −10 °C).
 - `bolton1980epth`: saturation vapour pressure (eq. 10) and LCL temperature (eq. 15), as the engine uses them.
 - IGRA v2.2 product description supplement (Oracle note `igra2-product-description-supplement`, no full text): NCEI's surface-parcel LCL (Bolton), LFC, equilibrium level and layer CAPE with temperature, not virtual temperature. It shows the engine's CAPE gap against NCEI is not a virtual-temperature effect.
 
@@ -207,3 +210,4 @@ Status as of 2026-12-20 (PRs #1–#20).
 | #18 | The two Texas flares from `laroche2017texas`; `G` and `H` mapped to them pending the ledger |
 | #19 | `data-prep`: observed IGRA v2 soundings into configurations; the Midland 2025-08-04 example and map; the Texas cloud-base release rule; map copy that does not read as release advice |
 | #20 | HRRR model columns (`scripts/hrrr-column.mjs`, `data-prep hrrr-config`), checked against the Midland radiosonde; the same case on HRRR, with a map on the observed grid; the badge names the sounding's source |
+| #21 | Flare sources from Hermes's search: the ICE 150 g flare's burn time and AgI content; its yield table checked against the fuller CSU table; the Texas G/H notation and agent per flare |
