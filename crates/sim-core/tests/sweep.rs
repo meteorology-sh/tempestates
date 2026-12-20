@@ -193,17 +193,25 @@ fn invalid_specs_are_rejected() {
     assert!(spec.validate().is_err());
 }
 
-/// The committed example map must come from the committed spec and the current engine:
-/// recompute a few points and compare. Regenerate with
-/// `tempestates sweep examples/sweep-v1-wk82.json -o examples/maps/sweep-v1-wk82.map.json`.
+/// The committed example maps must come from the committed specs and the current
+/// engine: recompute a few points and compare. Regenerate with
+/// `tempestates sweep examples/<name>.json -o examples/maps/<name>.map.json`.
 #[test]
-fn committed_example_map_is_current() {
+fn committed_example_maps_are_current() {
+    check_map(
+        EXAMPLE,
+        include_str!("../../../examples/maps/sweep-v1-wk82.map.json"),
+    );
+    check_map(
+        include_str!("../../../examples/sweep-v1-wk82-hygroscopic.json"),
+        include_str!("../../../examples/maps/sweep-v1-wk82-hygroscopic.map.json"),
+    );
+}
+
+fn check_map(spec_json: &str, map_json: &str) {
     use sim_core::{sweep::MAP_FORMAT, ResponseMap};
-    let map: ResponseMap = serde_json::from_str(include_str!(
-        "../../../examples/maps/sweep-v1-wk82.map.json"
-    ))
-    .unwrap();
-    let spec = SweepSpec::from_json(EXAMPLE).unwrap();
+    let map: ResponseMap = serde_json::from_str(map_json).unwrap();
+    let spec = SweepSpec::from_json(spec_json).unwrap();
     assert_eq!(map.format, MAP_FORMAT);
     assert_eq!(
         map.spec, spec,
@@ -223,6 +231,7 @@ fn committed_example_map_is_current() {
             all
         });
         let fresh = fresh.unwrap();
+        assert_eq!(map.notes, fresh.notes, "notes changed: regenerate the map");
         for (name, f) in &fresh.metrics {
             let stored = &map.metrics[name];
             assert_eq!(stored.n[i], f.n[i], "{name} at {i}");

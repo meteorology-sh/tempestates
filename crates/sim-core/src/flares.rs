@@ -25,6 +25,8 @@ pub struct FlareType {
     pub particles_per_g: Option<f64>,
     /// Share of those particles larger than 1 µm diameter.
     pub frac_larger_than_1um: Option<f64>,
+    /// Share larger than 2 µm diameter (giant CCN in `rosenfeld2010hygroscopic`).
+    pub frac_larger_than_2um: Option<f64>,
     /// Whether the ICE cloud-chamber yield (`thermo::agi::ICE_YIELD_TABLE`) was measured
     /// on this formulation.
     pub ice_yield_formulation: bool,
@@ -43,6 +45,7 @@ pub const FLARES: &[FlareType] = &[
         active_mass_fraction: Some(0.1),
         particles_per_g: None,
         frac_larger_than_1um: None,
+        frac_larger_than_2um: None,
         ice_yield_formulation: false,
         source: "miller2024uav: 200 g of material, around 20 g ice-active, burns for 5-6 min; \
                  hennenberger2023cloudlab: 200 g, approximately 10% ice-active, 5-6 min",
@@ -56,6 +59,7 @@ pub const FLARES: &[FlareType] = &[
         active_mass_fraction: None,
         particles_per_g: None,
         frac_larger_than_1um: None,
+        frac_larger_than_2um: None,
         ice_yield_formulation: true,
         source: "gilbert2016alberta: 150 gram glaciogenic pyrotechnics burned on the wings; \
                  ice-nucleus yield per gram in its Table 2 (DeMott 1999). No burn time given",
@@ -68,11 +72,13 @@ pub const FLARES: &[FlareType] = &[
         burn_s: Some([300.0, 300.0]),
         particles_per_g: Some(6.4e12),
         frac_larger_than_1um: Some(0.005),
+        frac_larger_than_2um: Some(0.0005),
         active_mass_fraction: None,
         ice_yield_formulation: false,
         source: "rosenfeld2010hygroscopic: 1-kg flares, burning time 5 min, 6.4e15 particles per \
                  flare from the measured size distribution (Cooper et al. 1997 Fig. 1; the \
-                 lognormal fit gives 8e14), 0.5% of particles exceed 1 um",
+                 lognormal fit gives 8e14), 0.5% of particles exceed 1 um, about 0.05% \
+                 exceed 2 um (GCCN)",
     },
 ];
 

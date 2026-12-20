@@ -145,6 +145,10 @@ pub struct Config {
     /// concentration depends on it, so every output reports it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concentration_cell_m: Option<f64>,
+    /// Background CCN region from [`crate::ccn::ROBERTS2026`] (`roberts2026ccn` Table 3)
+    /// that the hygroscopic CCN increment is compared with. Absent: no comparison.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_ccn: Option<String>,
 }
 
 /// Default concentration cell edge, m: small against a 3 km updraft radius, large
@@ -305,6 +309,23 @@ impl Config {
             })?;
             crate::flares::check_release(f, src.agent, src.mass_g, src.burn_duration)
                 .map_err(ConfigError)?;
+        }
+        if let Some(id) = &self.background_ccn {
+            if crate::ccn::find(id).is_none() {
+                let ids: Vec<_> = crate::ccn::ROBERTS2026.iter().map(|b| b.id).collect();
+                return Err(ConfigError(format!(
+                    "unknown background_ccn {id:?}; known: {}",
+                    ids.join(", ")
+                )));
+            }
+            let numbered = src
+                .flare
+                .as_deref()
+                .and_then(crate::flares::find)
+                .is_some_and(|f| f.particles_per_g.is_some());
+            if !numbered {
+                return bad("background_ccn needs a source.flare that gives particles per gram");
+            }
         }
         if let Some(th) = &self.thermo {
             th.validate(s.top)?;

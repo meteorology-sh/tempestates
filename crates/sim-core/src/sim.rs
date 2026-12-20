@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    ccn,
     config::{Agent, Config, ConfigError, DEFAULT_CONCENTRATION_CELL_M},
     flares::{self, FlareType},
     flow::{Flow, KinematicStorm},
@@ -30,6 +31,16 @@ struct V1State {
     t_min_window: Vec<f64>,
 }
 
+/// Cloud-base entry bookkeeping for the CCN increment: kept only when the flare type
+/// gives a particle number per gram.
+struct EntryState {
+    /// Agent mass concentration in the particle's cell at its entry step, g/m³; NaN
+    /// until it enters.
+    conc_g_m3: Vec<f64>,
+    /// Time from emission to entry, s.
+    t_entry: Vec<f64>,
+}
+
 /// One run in progress. Particles are stored as parallel arrays.
 pub struct Sim<F: Flow = KinematicStorm> {
     cfg: Config,
@@ -46,6 +57,7 @@ pub struct Sim<F: Flow = KinematicStorm> {
     t_emit: Vec<f64>,
     ingested: Vec<bool>,
     v1: Option<V1State>,
+    entry: Option<EntryState>,
 }
 
 /// Where the emitted agent is at the summary time. Fractions of emitted particles; they sum to 1.
@@ -196,6 +208,60 @@ pub struct Summary {
     /// Aerosol number concentrations, when `source.flare` gives particles per gram.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aerosol: Option<Aerosol>,
+    /// Flare particles entering cloud base in the updraft, when `source.flare` gives
+    /// particles per gram.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ccn_increment: Option<CcnIncrement>,
+}
+
+/// The hygroscopic CCN increment (proposal §3: "delivery to cloud base and ingestion into
+/// the updraft, with the CCN increment as the output"). A particle enters the cloud at
+/// its first step at or above cloud base with the updraft at least the ingestion
+/// threshold. At that step the engine counts the flare particles in a cube of edge
+/// `cell_m` centred on it: the concentration of flare particles in the air entering the
+/// cloud there. The
+/// distribution is over entering particles, so it is the concentration a typical flare
+/// particle enters the cloud in. Dry particles, no activation or growth: whether each
+/// one becomes a droplet depends on its size and the cloud-base supersaturation, which
+/// the engine does not compute.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CcnIncrement {
+    pub flare: String,
+    /// Edge of the counting cube, m. A numerical choice the numbers depend on.
+    pub cell_m: f64,
+    /// Fraction of emitted particles that have entered the cloud.
+    pub frac_entered_cloud: f64,
+    /// Time from emission to entry, s.
+    pub time_to_entry_s: Option<Quantiles>,
+    /// Flare particles per cm³ at entry, over entering particles.
+    pub at_entry_per_cm3: Option<Quantiles>,
+    pub at_entry_max_per_cm3: f64,
+    /// One simulated particle alone in the cube, per cm³: the smallest concentration
+    /// the run resolves. An entering particle counts itself.
+    pub one_particle_per_cm3: f64,
+    /// The same for particles larger than 1 µm and 2 µm, where the flare type gives
+    /// their shares (large and giant CCN in `rosenfeld2010hygroscopic`).
+    pub at_entry_larger_than_1um_per_cm3: Option<Quantiles>,
+    pub at_entry_larger_than_2um_per_cm3: Option<Quantiles>,
+    /// Comparison with a measured background, when the config names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<BackgroundRatio>,
+}
+
+/// The CCN increment against a `roberts2026ccn` background region.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BackgroundRatio {
+    /// Region id in [`crate::ccn::ROBERTS2026`].
+    pub id: String,
+    pub source: String,
+    pub supersaturation_pct: [f64; 3],
+    /// Background CCN, cm⁻³: mean and 1 σ.
+    pub ccn_per_cm3: [f64; 3],
+    pub ccn_sd_per_cm3: [f64; 3],
+    /// Median flare particles at entry over background CCN, at each supersaturation.
+    /// Every flare particle is counted as a CCN, as `rosenfeld2010hygroscopic` does, so
+    /// this is an upper bound on the relative increment at that supersaturation.
+    pub upper_bound_ratio_p50: [f64; 3],
 }
 
 /// Aerosol number from a flare type's measured particles per gram
@@ -374,6 +440,16 @@ impl<F: Flow> Sim<F> {
                 t_min_window: vec![f64::INFINITY; n],
             }
         });
+        let numbered = cfg
+            .source
+            .flare
+            .as_deref()
+            .and_then(flares::find)
+            .is_some_and(|f| f.particles_per_g.is_some());
+        let entry = numbered.then(|| EntryState {
+            conc_g_m3: vec![f64::NAN; n],
+            t_entry: vec![f64::NAN; n],
+        });
         Ok(Self {
             kv: VerticalDiffusivity::from_params(&cfg.diffusion),
             cfg,
@@ -389,6 +465,7 @@ impl<F: Flow> Sim<F> {
             t_emit,
             ingested: vec![false; n],
             v1,
+            entry,
         })
     }
 
@@ -435,6 +512,7 @@ impl<F: Flow> Sim<F> {
         let sh = libm::sqrt(2.0 * self.cfg.diffusion.k_h * dt);
         let threshold = self.cfg.storm.ingest_w_threshold;
         let top = self.flow.column_top();
+        let mut entering = Vec::new();
         for i in 0..self.x.len() {
             if self.t_emit[i] > t {
                 continue; // not yet emitted; starts at its emission position next step
@@ -458,6 +536,11 @@ impl<F: Flow> Sim<F> {
             if w >= threshold {
                 self.ingested[i] = true;
             }
+            if let Some(e) = &self.entry {
+                if p[2] >= self.cloud_base && w >= threshold && e.t_entry[i].is_nan() {
+                    entering.push(i);
+                }
+            }
             if let (Some(th), Some(st)) = (&self.thermo, &mut self.v1) {
                 let core = self.flow.core_weight(p, t1);
                 let tc = th.particle_t_c(p[2], core, p[2] <= top);
@@ -474,8 +557,43 @@ impl<F: Flow> Sim<F> {
                 }
             }
         }
+        if !entering.is_empty() {
+            self.record_entries(&entering, t1);
+        }
         self.steps += 1;
         self.t = self.steps as f64 * dt;
+    }
+
+    /// Mass concentration around each particle entering the cloud this step: emitted
+    /// particles in a cube of edge `cell_m` centred on it, itself included. Centring
+    /// avoids a grid edge at cloud base. The cost is one pass over the particles per
+    /// entering particle, and each particle enters once.
+    fn record_entries(&mut self, entering: &[usize], t1: f64) {
+        let half = 0.5 * self.cell_edge();
+        let mut counts = vec![0usize; entering.len()];
+        for j in 0..self.x.len() {
+            if self.t_emit[j] > t1 {
+                continue;
+            }
+            for (k, &i) in entering.iter().enumerate() {
+                if (self.x[j] - self.x[i]).abs() <= half
+                    && (self.y[j] - self.y[i]).abs() <= half
+                    && (self.z[j] - self.z[i]).abs() <= half
+                {
+                    counts[k] += 1;
+                }
+            }
+        }
+        let volume = 8.0 * half * half * half;
+        let w = self.cfg.source.mass_g / self.x.len() as f64;
+        let e = self
+            .entry
+            .as_mut()
+            .expect("entries are recorded only with entry state");
+        for (k, &i) in entering.iter().enumerate() {
+            e.conc_g_m3[i] = counts[k] as f64 * w / volume;
+            e.t_entry[i] = t1 - self.t_emit[i];
+        }
     }
 
     pub fn run(&mut self) {
@@ -590,7 +708,62 @@ impl<F: Flow> Sim<F> {
             },
             v1: self.v1_summary(emitted),
             aerosol: self.aerosol(),
+            ccn_increment: self.ccn_increment(emitted),
         }
+    }
+
+    fn ccn_increment(&self, emitted: usize) -> Option<CcnIncrement> {
+        let e = self.entry.as_ref()?;
+        let flare = self.flare()?;
+        let per_g = flare.particles_per_g?;
+        let h = self.cell_edge();
+        // g/m³ to particles/cm³.
+        let k = per_g * 1e-6;
+        let (mut conc, mut times) = (Vec::new(), Vec::new());
+        for i in 0..self.x.len() {
+            if self.emitted(i) && !e.t_entry[i].is_nan() {
+                conc.push(e.conc_g_m3[i] * k);
+                times.push(e.t_entry[i]);
+            }
+        }
+        let entered = conc.len();
+        let max = conc.iter().copied().fold(0.0, f64::max);
+        let at_entry = quantiles(conc);
+        let scaled = |f: Option<f64>| {
+            f.zip(at_entry).map(|(f, q)| Quantiles {
+                p10: f * q.p10,
+                p50: f * q.p50,
+                p90: f * q.p90,
+            })
+        };
+        let background = self
+            .cfg
+            .background_ccn
+            .as_deref()
+            .and_then(ccn::find)
+            .map(|b| {
+                let p50 = at_entry.map_or(0.0, |q| q.p50);
+                BackgroundRatio {
+                    id: b.id.to_string(),
+                    source: ccn::SOURCE.to_string(),
+                    supersaturation_pct: ccn::SUPERSATURATION_PCT,
+                    ccn_per_cm3: b.ccn,
+                    ccn_sd_per_cm3: b.ccn_sd,
+                    upper_bound_ratio_p50: b.ccn.map(|n| p50 / n),
+                }
+            });
+        Some(CcnIncrement {
+            flare: flare.id.to_string(),
+            cell_m: h,
+            frac_entered_cloud: entered as f64 / emitted.max(1) as f64,
+            time_to_entry_s: quantiles(times),
+            at_entry_per_cm3: at_entry,
+            at_entry_max_per_cm3: max,
+            one_particle_per_cm3: self.cfg.source.mass_g / self.x.len() as f64 * k / (h * h * h),
+            at_entry_larger_than_1um_per_cm3: scaled(flare.frac_larger_than_1um),
+            at_entry_larger_than_2um_per_cm3: scaled(flare.frac_larger_than_2um),
+            background,
+        })
     }
 
     fn cell_edge(&self) -> f64 {
