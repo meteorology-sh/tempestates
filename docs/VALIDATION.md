@@ -143,6 +143,19 @@ The example sweep (405 points × 6 members × 1000 particles) takes 95 s on 8 th
 
 Not yet checked: footprint and arrival against a B2 run (WP 8), and that B1 can read the file (the epic's WP 8 does not exist yet).
 
+## Release ranking
+
+| Check | Test | Result |
+|---|---|---|
+| Near-best within each member and age | `sweep::near_best_ranks_within_each_member_and_age` | A hand-built case: thresholds per member and per age; a member that delivers nothing is undefined |
+| Near-best for a time | `sweep::near_best_for_a_time_prefers_the_fastest` | Within best / 0.9 counts; a point that never delivers does not |
+| Stored ranking follows the stored member values | `sweep::committed_example_maps_are_current` | For all seven maps; member values at five points equal fresh runs exactly |
+| Half-delivery time | `v1::half_delivery_time_is_the_median_over_all_emitted` | Defined exactly when at least half reaches the window, and never earlier than the median over arrivals |
+
+**Is the ranking robust inside the model?** Yes, at the 2 km grids. On the half-delivery time, every member of every map picks the same best point: 2 km east of the axis at cloud base for the WK82 storm (a hover: the storm moves 8 m/s east, so a release started 2 km upstream burns across the axis), with or without the downdraft and at every cloud age of the life-cycle map; and the axis at cloud base for Midland, on the observed sounding and on HRRR alike. Activation is not used to rank: its member means rank points almost as reaching the window does (Spearman 0.975 for WK82 and 0.988 for Midland between O24 and M25), but the near-best sets of the two schemes (on activation over all in-cloud exposure) overlap by only 7 to 25 % per member, because both schemes keep rewarding agent that goes colder than the window.
+
+**What that robustness does not show.** All members share the prescribed Gaussian updraft, so they agree because the shape is the same, not because the shape is right. The ranking is not validated until the checks in PLAN.md §6 that use observations pass.
+
 ## Downdraft, outflow pool, and sinks
 
 | Check | Test | Result |

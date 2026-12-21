@@ -44,7 +44,20 @@ export interface MetricInfo {
 
 const FRACTION = (label: string): MetricInfo => ({ label, unit: "%", k: 100, range: [0, 100], digits: 1 });
 
+const NEAR = (what: string): MetricInfo => ({
+  label: `near the best release for ${what} (share of storm realisations)`,
+  unit: "%",
+  k: 100,
+  range: [0, 100],
+  digits: 0,
+});
+
 export const METRIC_INFO: Record<string, MetricInfo> = {
+  "near_best.time_to_half_in_window_s": NEAR("half the flare in the window soonest"),
+  "near_best.frac_reached_window": NEAR("share reaching the window"),
+  "near_best.frac_ingested": NEAR("ingestion"),
+  "near_best.lifecycle.frac_ingested_first_half_life": NEAR("ingestion in the cloud's first half-life"),
+  time_to_half_in_window_s: { label: "time until half the flare is in the window", unit: "min", k: 1 / 60, digits: 1 },
   frac_ingested: FRACTION("ingested by the updraft"),
   frac_reached_window: FRACTION("reached the window in cloud"),
   time_to_window_p50_s: { label: "time to the window, median", unit: "min", k: 1 / 60, digits: 1 },
@@ -343,7 +356,8 @@ export class MapView {
     });
     ctx.fillText("km east of the storm centre at release start", b.x + b.w / 2, b.y + b.h + 30);
     ctx.textAlign = "right";
-    const rows = kind === "plan" ? map.y.map((v) => `${(v / 1000).toFixed(0)}`) : map.z.map((v) => `${v.toFixed(0)}`);
+    const yDigits = map.y.length > 1 && Math.abs(map.y[1] - map.y[0]) < 1000 ? 1 : 0;
+    const rows = kind === "plan" ? map.y.map((v) => `${(v / 1000).toFixed(yDigits)}`) : map.z.map((v) => `${v.toFixed(0)}`);
     rows.forEach((t, k) => {
       const r = this.cellRect(b, 0, k);
       ctx.fillText(t, b.x - 6, r.y + r.h / 2 + 4);

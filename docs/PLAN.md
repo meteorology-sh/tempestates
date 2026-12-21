@@ -6,6 +6,8 @@ Companion documents in this repository: `ARCHITECTURE.md` (what is built), `PARA
 
 ## 1. Questions (from the description)
 
+The tool exists to answer one question and to show how far the answer can be trusted: **where, relative to a convective cell, should a flare be released so the agent reaches the seeding window in the updraft?** Q1–Q4 are the parts of that answer. Work that does not bring the release ranking closer to being right, or closer to being checked against observations, comes second (decided 2026-12-20).
+
 - **Q1.** For a release at (x, y, z, t) relative to the cell, what fraction of the agent is taken into the updraft, and what fraction is lost to the flanks, the outflow, or the downdraft?
 - **Q2.** How long after release does the agent reach the seeding temperature window (−5 to −15 °C, `bates2002titan`, `ruizcolumbie2012dual`), and how long does it stay in it?
 - **Q3.** What predicted ice-nuclei concentration (silver iodide) or cloud-base CCN increment (hygroscopic) does the plume reach, and where?
@@ -83,6 +85,17 @@ Validation tests whether the model does what it claims, layer by layer. None of 
 | Footprint and arrival time against a B2 seed/no-seed run on the same sounding | V1/V2 | Disagreement reported with a metric; no tuning | Blocked on attribution-epic WP 9 |
 | Replay of recorded Texas burns against radar | V3 | Descriptive overlay; no accept/reject statistic | Not started |
 
+**Validating the release ranking (priority, decided 2026-12-20).** The response map's ranking (`near_best.*`, chiefly the half-delivery time) is robust across members, soundings, schemes, and cloud ages (VALIDATION.md), but every member shares the prescribed updraft, so the ranking is only as right as that shape. In order of what each check tests:
+
+| Check | Tests | Needs | State |
+|---|---|---|---|
+| Cloud-base updraft width, radial profile, and speed against observed warm-season convection | The shape that decides the ranking | Literature (Hermes task, 2026-12-20) | Waiting on literature |
+| Time and dilution from a cloud-base release to the −5 to −15 °C levels, by release position, against tracer experiments | The ranking's quantity itself | Literature (same task) | Waiting on literature |
+| Ranking of release points in a cloud-resolving seed run (B2) | Whether a simulated storm agrees where the prescribed one is sure | Attribution-epic WP 9 | Blocked |
+| Radar response by release position in recorded burns | Whether the ranked positions produce the response | Epic tracker and ledger | Blocked |
+
+Checks of how much (plume concentration against `miller2024uav`, activated fraction against `miller2025agi`) matter less for where: they scale every point alike.
+
 The attribution epic's WP 8 exit criterion (footprint and timing scored against the physical-chain cases) applies if this engine becomes B1. Passing the checks above is necessary and not sufficient for that.
 
 ## 7. Views
@@ -98,7 +111,7 @@ All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring 
 
 ## 8. Work packages and status
 
-Status as of 2026-12-20 (PRs #1–#23).
+Status as of 2026-12-20 (PRs #1–#24).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -106,7 +119,7 @@ Status as of 2026-12-20 (PRs #1–#23).
 | 1 | Workspace, CI, `sim-core` skeleton, seeded RNG, golden files | — | Native and WASM builds match on a trivial case | Done. Native, WebAssembly, and threaded runs are byte-identical for every example |
 | 2 | V0: kinematic storm, sounding wind, Lagrangian plume | 1 | Analytic, conservation, and convergence checks pass | Done |
 | 3 | Viewer: renderer, scene, badge, configuration export | 1 | Runs a V0 case in a browser at the particle budget on the reference machine | Done. Budget measured (BUDGET.md); the engine steps 10⁶ particles in 95 ms on 8 threads; display on the reference machine is limited by software rendering |
-| 4 | Native sweep runner and response-map file format | 2 | A map for one storm and sounding with ensemble spread | Done. Now with a cloud-age axis (map format version 2) and the sink fractions |
+| 4 | Native sweep runner and response-map file format | 2 | A map for one storm and sounding with ensemble spread | Done. Now with a cloud-age axis (map format version 2), the sink fractions, and the release ranking (`near_best.*`, member values) |
 | 5 | Source term: burn-time profile, size distribution, active fraction, `G` and `H` flare types | 2, 0 | Reproduces the cited per-flare numbers | Partly: a catalogue of five cited flares, checked against their sources, including the two Texas flares (`laroche2017texas`) taken as `G` and `H` until the ledger confirms them. The ICE 150 g flare now has a burn time and AgI content (`slocounty2020cloudseeding`), and a Texas report confirms the G/H notation with agent per flare (`stwma2025operations`). No source gives a burn-time profile, an AgI size distribution, or the Texas flares' burn times and particle numbers |
 | 6 | V1: parcel thermodynamics, window times, AgI activation, hygroscopic CCN increment | 2, 5 | `miller2025agi` and `miller2024uav` checks reported | Partly: all built; the `miller2025agi` check is reported; the `miller2024uav` check is blocked on a particle number yield |
 | 7 | Response-map viewer: plan, slice, spread, side by side | 3, 4, 6 | A user can read ingestion and window time for any point and see the badge | Done |
@@ -124,7 +137,7 @@ Status as of 2026-12-20 (PRs #1–#23).
 - **Reproducible runs.** A configuration plus a seed regenerates the run and the export.
 - **Two agents only.** Silver iodide and hygroscopic salt. Adding an agent needs citations for effectiveness and environmental safety.
 - **Severe and hail-capable cells.** The attribution epic excludes them from the burn pool (`papaevangelou2026hail`). The tool does not present release positions in such a cell as candidates.
-- **Not an operational aid.** The tool explores a model. It does not decide a release; Weatherman targeting and its evaluation are separate.
+- **A model ranking until validated.** The response map ranks release points (`near_best.*`) within a model of the cell. Until the checks in §6 that test the ranking against observations pass, every view says the ranking is not yet validated, and it does not drive operations. Weatherman targeting and its evaluation stay separate until then.
 - **Heavy compute on the evaluation box.** Large sweeps do not run on a laptop. Until a box is available, example maps are downscaled and say so.
 
 ## 10. Risks
@@ -214,3 +227,4 @@ Status as of 2026-12-20 (PRs #1–#23).
 | #21 | Flare sources from Hermes's search: the ICE 150 g flare's burn time and AgI content; its yield table checked against the fuller CSU table; the Texas G/H notation and agent per flare |
 | #22 | Dose field for the attribution epic (WP 11): `tempestates dose`, the file format, wind and release offsets in the ensemble; a fix to the sweep, which offset release points by the storm's starting centre twice (no example affected) |
 | #23 | Dose-field view: a tab that draws a dose file by field, time, and member, with the spread and the badge; the browser check reads a cell against the file. A dose example on the HRRR Midland case with three Texas G flares (the epic's B1 path). Peak ice-nucleus and particle concentrations over layers in each cell |
+| #24 | Release ranking: the half-delivery time, per-member values in maps, `near_best.*` shares, the map opening on the ranking; a 500 m Midland map around the best point; the plan refocused on validating where to release |

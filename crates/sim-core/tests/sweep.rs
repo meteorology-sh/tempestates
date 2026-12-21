@@ -224,6 +224,10 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/sweep-v1-maf-20250804-hrrr.json"),
         include_str!("../../../examples/maps/sweep-v1-maf-20250804-hrrr.map.json"),
     );
+    check_map(
+        include_str!("../../../examples/sweep-v1-maf-20250804-fine.json"),
+        include_str!("../../../examples/maps/sweep-v1-maf-20250804-fine.map.json"),
+    );
 }
 
 fn check_map(spec_json: &str, map_json: &str) {
@@ -258,7 +262,18 @@ fn check_map(spec_json: &str, map_json: &str) {
         });
         let fresh = fresh.unwrap();
         assert_eq!(map.notes, fresh.notes, "notes changed: regenerate the map");
+        // Member values of the objectives at this point equal the fresh runs'.
+        for (name, values) in &fresh.member_values {
+            assert_eq!(
+                map.member_values[name][i], values[i],
+                "{name} member values at {i}; regenerate the map"
+            );
+        }
         for (name, f) in &fresh.metrics {
+            // Near-best shares depend on every point; checked from the stored values below.
+            if name.starts_with("near_best.") {
+                continue;
+            }
             let stored = &map.metrics[name];
             assert_eq!(stored.n[i], f.n[i], "{name} at {i}");
             for (a, b) in [(stored.mean[i], f.mean[i]), (stored.sd[i], f.sd[i])] {
@@ -271,6 +286,34 @@ fn check_map(spec_json: &str, map_json: &str) {
             }
         }
     }
+    // The stored near-best shares follow from the stored member values.
+    let per_age = spec.n_points() / spec.cloud_age_s.as_ref().map_or(1, Vec::len);
+    for (name, values) in &map.member_values {
+        let smaller = sim_core::sweep::OBJECTIVES
+            .iter()
+            .find(|o| o.0 == name)
+            .unwrap()
+            .1;
+        let near =
+            sim_core::sweep::near_best(values, per_age, nm, sim_core::sweep::NEAR_BEST, smaller);
+        let f = &map.metrics[&format!("near_best.{name}")];
+        for (i, row) in near.iter().enumerate() {
+            let hits: Vec<f64> = row
+                .iter()
+                .flatten()
+                .map(|&b| f64::from(u8::from(b)))
+                .collect();
+            assert_eq!(f.n[i] as usize, hits.len(), "near_best.{name} at {i}");
+            if !hits.is_empty() {
+                let mean = hits.iter().sum::<f64>() / hits.len() as f64;
+                assert!(rel(f.mean[i].unwrap(), mean), "near_best.{name} at {i}");
+            }
+        }
+    }
+    assert!(
+        !map.member_values.is_empty(),
+        "map has no member values: regenerate it"
+    );
 }
 
 #[test]
@@ -342,4 +385,56 @@ fn a_storm_that_starts_elsewhere_gives_the_same_map_point() {
             _ => assert_eq!(x.is_some(), y.is_some(), "metric {k}"),
         }
     }
+}
+
+#[test]
+fn near_best_ranks_within_each_member_and_age() {
+    use sim_core::sweep::near_best;
+    // Two ages of three points, two members.
+    let v = |a: f32, b: f32| vec![Some(a), Some(b)];
+    let values = vec![
+        v(0.5, 0.0),
+        v(0.46, 0.0),
+        v(0.44, 0.0),
+        v(0.1, 0.8),
+        v(0.0, 0.9),
+        vec![None, Some(0.72)],
+    ];
+    let near = near_best(&values, 3, 2, 0.9, false);
+    // Age 0, member 0: best 0.5, threshold 0.45.
+    assert_eq!(
+        near[..3].iter().map(|r| r[0]).collect::<Vec<_>>(),
+        [Some(true), Some(true), Some(false)]
+    );
+    // Age 0, member 1 delivers nothing anywhere: undefined.
+    assert!(near[..3].iter().all(|r| r[1].is_none()));
+    // Age 1 is ranked on its own: member 0 best 0.1; member 1 best 0.9, threshold 0.81.
+    assert_eq!(near[3][0], Some(true));
+    assert_eq!(near[5][0], Some(false));
+    assert_eq!(
+        near[3..].iter().map(|r| r[1]).collect::<Vec<_>>(),
+        [Some(false), Some(true), Some(false)]
+    );
+}
+
+#[test]
+fn near_best_for_a_time_prefers_the_fastest() {
+    use sim_core::sweep::near_best;
+    // One age of four points, one member: times 100, 110, 120 s, and never.
+    let values = vec![
+        vec![Some(100.0)],
+        vec![Some(110.0)],
+        vec![Some(120.0)],
+        vec![None],
+    ];
+    let near = near_best(&values, 4, 1, 0.9, true);
+    // Threshold 100 / 0.9 = 111.1 s.
+    assert_eq!(
+        near.iter().map(|r| r[0]).collect::<Vec<_>>(),
+        [Some(true), Some(true), Some(false), Some(false)]
+    );
+    // Nothing delivered anywhere: undefined.
+    assert!(near_best(&[vec![None], vec![None]], 2, 1, 0.9, true)
+        .iter()
+        .all(|r| r[0].is_none()));
 }

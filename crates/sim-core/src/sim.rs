@@ -366,6 +366,11 @@ pub struct V1Summary {
     pub frac_reached_window: f64,
     /// Time from emission to the first in-cloud window step, over particles that reached it, s.
     pub time_to_window_s: Option<Quantiles>,
+    /// Half-delivery time: the median over all emitted particles of the time from emission to
+    /// the window, a particle that never reached it counting as never, s. `None` when fewer
+    /// than half have reached it. Combines how much and how soon in one number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_to_half_in_window_s: Option<f64>,
     /// In-cloud time spent inside the window, over particles that reached it, s.
     pub time_in_window_s: Option<Quantiles>,
     /// Present for a silver iodide release.
@@ -1320,6 +1325,13 @@ impl<F: Flow> Sim<F> {
             }
         }
         let reached = to_window.len();
+        // The ceil(emitted / 2)-th fastest arrival, if that many arrived.
+        let half = emitted.div_ceil(2).max(1);
+        let time_to_half_in_window_s = (reached >= half).then(|| {
+            let mut t = to_window.clone();
+            t.sort_by(f64::total_cmp);
+            t[half - 1]
+        });
         let agi_summary = (self.cfg.source.agent == Agent::Agi).then(|| AgiSummary {
             activated_in_window: SchemePair {
                 o24: act_win.0 / m,
@@ -1343,6 +1355,7 @@ impl<F: Flow> Sim<F> {
             window_core_m: [wc.warm_edge_m, wc.cold_edge_m],
             frac_reached_window: reached as f64 / m,
             time_to_window_s: quantiles(to_window),
+            time_to_half_in_window_s,
             time_in_window_s: quantiles(in_window),
             agi: agi_summary,
         })
