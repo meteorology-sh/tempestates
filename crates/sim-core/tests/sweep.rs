@@ -232,6 +232,10 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/sweep-v1-maf-20250804-texarc.json"),
         include_str!("../../../examples/maps/sweep-v1-maf-20250804-texarc.map.json"),
     );
+    check_map(
+        include_str!("../../../examples/sweep-v1-maf-20250804-texarc-narrow.json"),
+        include_str!("../../../examples/maps/sweep-v1-maf-20250804-texarc-narrow.map.json"),
+    );
 }
 
 fn check_map(spec_json: &str, map_json: &str) {

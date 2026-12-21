@@ -90,8 +90,9 @@ Validation tests whether the model does what it claims, layer by layer. None of 
 | Check | Tests | Needs | State |
 |---|---|---|---|
 | Cloud-base updraft speed against Texas seeding flights | The strength that decides how fast the agent rises | `twdb1996texarc` | Done: the Midland placeholder is 2.3× too strong; `sweep-v1-maf-20250804-texarc` uses the observed range, and its best release moves 2 km upwind |
-| Cloud-base updraft width and how long it lasts | How far from the updraft a release still works, and how soon to release | Literature (Hermes task t_55227fae) | Waiting on literature |
-| Ranking in a storm whose updraft responds to shear (a small cloud-resolving run on this machine, Lagrangian parcels released on the same grid) | Whether the upright column's answer (upwind offset) is what a tilted updraft does | A Fortran compiler and a cloud model | Next |
+| In-cloud updraft and transit time against Texas operations | Whether the agent can reach the window as fast as the model says | `twdc2000woodley` | Done: the placeholder is faster than the stated 6–7 min minimum; the observed-strength storm is not |
+| Cloud-base updraft width and how long it lasts | How far from the updraft a release still works, and how soon to release | `huston1991seeded` note (radius 1.5–2 km, not checked against the text); `twdb1996texarc` (one base gone 15 min after seeding began, another seeded for 57 min) | With the reported radius the upright column delivers from nowhere in four of six members: the structural limit below |
+| Ranking in a storm whose updraft responds to shear (a small cloud-resolving run on this machine, Lagrangian parcels released on the same grid) | Where to release when the updraft is as weak and narrow as observed, which the upright column cannot answer | A Fortran compiler (not installed) and CM1 r21.1 | Next: the decisive check |
 | Time and dilution from a cloud-base release to the −5 to −15 °C levels, by release position, against tracer experiments | The ranking's quantity itself | Literature | Partial: `huston1991seeded` (ice near −10 °C about 15 min after base seeding) bounds arrival from above, and both storms pass; no tracer study reports delivery by release position |
 | Ranking of release points in a cloud-resolving seed run (B2) | Whether a simulated storm agrees where the prescribed one is sure | Attribution-epic WP 9 | Blocked |
 | Radar response by release position in recorded burns | Whether the ranked positions produce the response | Epic tracker and ledger | Blocked |
@@ -113,7 +114,7 @@ All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring 
 
 ## 8. Work packages and status
 
-Status as of 2026-12-20 (PRs #1–#25).
+Status as of 2026-12-20 (PRs #1–#26).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -231,3 +232,4 @@ Status as of 2026-12-20 (PRs #1–#25).
 | #23 | Dose-field view: a tab that draws a dose file by field, time, and member, with the spread and the badge; the browser check reads a cell against the file. A dose example on the HRRR Midland case with three Texas G flares (the epic's B1 path). Peak ice-nucleus and particle concentrations over layers in each cell |
 | #24 | Release ranking: the half-delivery time, per-member values in maps, `near_best.*` shares, the map opening on the ranking; a 500 m Midland map around the best point; the plan refocused on validating where to release |
 | #25 | Updraft at the release point (`w_at_release_m_s`); a Midland map with the cloud-base updraft observed on Texas seeding flights, which moves the best release 2 km upwind; validation plan updated with the literature found |
+| #26 | Woodley (2000) transit check; a Midland map with the 1.5–2 km updraft radius, where the upright column fails; the cloud-resolving check made the next step |

@@ -9,6 +9,7 @@ import mafMapUrl from "../../examples/maps/sweep-v1-maf-20250804.map.json?url";
 import mafHrrrMapUrl from "../../examples/maps/sweep-v1-maf-20250804-hrrr.map.json?url";
 import mafFineMapUrl from "../../examples/maps/sweep-v1-maf-20250804-fine.map.json?url";
 import mafTexarcMapUrl from "../../examples/maps/sweep-v1-maf-20250804-texarc.map.json?url";
+import mafTexarcNarrowMapUrl from "../../examples/maps/sweep-v1-maf-20250804-texarc-narrow.map.json?url";
 import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, rampCss, ResponseMap, severeExceeded, soundingKind } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -22,6 +23,7 @@ export const MAP_EXAMPLES: Record<string, string> = {
   "sweep-v1-maf-20250804-hrrr": mafHrrrMapUrl,
   "sweep-v1-maf-20250804-fine": mafFineMapUrl,
   "sweep-v1-maf-20250804-texarc": mafTexarcMapUrl,
+  "sweep-v1-maf-20250804-texarc-narrow": mafTexarcNarrowMapUrl,
 };
 
 const MAP_LABELS: Record<string, string> = {
@@ -33,6 +35,7 @@ const MAP_LABELS: Record<string, string> = {
   "sweep-v1-maf-20250804-hrrr": "V1 · HRRR model sounding, Midland 2025-08-04 00 UTC (same grid)",
   "sweep-v1-maf-20250804-fine": "V1 · observed Midland sounding, 500 m grid around the best release",
   "sweep-v1-maf-20250804-texarc": "V1 · observed Midland sounding, cloud-base updraft from Texas seeding flights (same grid)",
+  "sweep-v1-maf-20250804-texarc-narrow": "V1 · as above, updraft radius 1.5–2 km (same grid)",
 };
 
 /** Metrics shown in the readout for every point, when the map has them. */
