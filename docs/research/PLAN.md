@@ -249,3 +249,4 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #34 | Operator how-to in the README; `data-prep ... --case` writes today's case; research documents move to `docs/research/` |
 | #35 | Operator plan and margin (S7): the plan maximises the share expected over the position error; margins, offsets, and getting ahead of the cell against releasing under the updraft |
 | #36 | HRRR sounding on the operator page (S8): GRIB2 reader in WebAssembly, records read only as far as the grid point from NOAA's archive |
+| #37 | Research view: plan view over the ground in latitude and longitude; drag the flare to re-run from any point |

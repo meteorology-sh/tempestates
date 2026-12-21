@@ -14,6 +14,7 @@ import { compose, downloadPng } from "./snapshot";
 import { DoseMode } from "./dosemode";
 import { MapMode } from "./mapmode";
 import { soundingKind } from "./mapview";
+import { PlanBox, fromLatLon, toLatLon, type LatLon } from "./planbox";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -53,6 +54,13 @@ const EXAMPLE_NOTES: Record<string, string> = {
     "V1 · the same storm and flare as the observed Midland example, on HRRR's analysis for that place and hour instead of the radiosonde · compare with it as B.",
   "v0-baseline": "V0 · plume transport only · the agent as a passive tracer.",
   "v0-cloudlab-hover": "V0 · plume transport only · hovering platform.",
+};
+
+/** Where an example's updraft starts on the ground: the sounding's site, for the examples
+ * built on an observed or model sounding. The textbook examples have no place. */
+const EXAMPLE_ANCHORS: Record<string, LatLon> = {
+  "v1-maf-20250804": { lat: 31.9425, lon: -102.1891 },
+  "v1-maf-20250804-hrrr": { lat: 31.9425, lon: -102.1891 },
 };
 
 // The badge is always visible: every picture carries its fidelity layer and what it leaves out.
@@ -258,6 +266,8 @@ async function main() {
   await init();
 
   const orbit = new Orbit();
+  const plan = new PlanBox($("plan") as HTMLCanvasElement, $("plan-readout"));
+  window.addEventListener("resize", () => plan.invalidate());
   const runs: Record<Slot, Run> = {
     a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), badge: "", pending: false },
     b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), badge: "", pending: false },
@@ -384,6 +394,8 @@ async function main() {
       $(`${k}-panel`).hidden = m !== k;
     }
     $("transport").hidden = m !== "plume";
+    $("planbox").hidden = m !== "plume";
+    plan.invalidate();
     $("view").hidden = m !== "plume";
     $("mapview").hidden = m !== "map";
     $("doseview").hidden = m !== "dose";
@@ -437,6 +449,7 @@ async function main() {
   function onFrame(r: Run, f: Frame) {
     const t0 = performance.now();
     r.renderer.setParticles(f.positions, f.values, colourRange());
+    if (r.slot === "a") plan.setParticles(f.positions, f.values, colourRange(), f.time);
     const upload = performance.now() - t0;
     r.cur = { fidelity: r.cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? r.cur?.summary ?? "" };
     placeFrame(r);
@@ -531,7 +544,20 @@ async function main() {
         : undefined,
     });
     r.renderer.setRelease(cfg.source.position.map((m: number) => m / 1000) as [number, number, number]);
-    if (r.slot === "a") showRelease(cfg.source.position);
+    if (r.slot === "a") {
+      plan.setStorm(
+        {
+          radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
+          motion: cfg.storm.motion ?? [0, 0],
+          durationS: cfg.duration,
+          downdraft: cfg.storm.downdraft
+            ? { offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000], radiusKm: cfg.storm.downdraft.radius / 1000 }
+            : undefined,
+        },
+        [cfg.source.position[0] / 1000, cfg.source.position[1] / 1000],
+      );
+      showRelease(cfg.source.position);
+    }
     if (r.slot === "a")
       $("window-note").textContent = v1
         ? `Green rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
@@ -555,10 +581,16 @@ async function main() {
     relInputs[0].value = (m[0] / 1000).toFixed(1);
     relInputs[1].value = (m[1] / 1000).toFixed(1);
     relInputs[2].value = String(Math.round(m[2]));
+    plan.setRelease([m[0] / 1000, m[1] / 1000]);
+    const a = plan.getAnchor();
+    const ll = a ? toLatLon(a, m[0] / 1000, m[1] / 1000) : null;
+    $<HTMLInputElement>("rel-lat").value = ll ? ll.lat.toFixed(4) : "";
+    $<HTMLInputElement>("rel-lon").value = ll ? ll.lon.toFixed(4) : "";
+    $<HTMLInputElement>("rel-lat").disabled = $<HTMLInputElement>("rel-lon").disabled = !a;
     $("rel-restore").hidden = !A.cfg || samePosition(origin.a, A.cfg.source.position);
   }
   let moves = Promise.resolve();
-  function moveRelease(slot: Slot, m: number[]) {
+  function moveRelease(slot: Slot, m: number[], exact = false) {
     const box = slot === "a" ? configBox : configBoxB;
     let c: any;
     try {
@@ -567,7 +599,8 @@ async function main() {
       return;
     }
     // Metres, to 10 m in the horizontal: finer than a drag can place it.
-    c.source.position = [Math.round(m[0] / 10) * 10, Math.round(m[1] / 10) * 10, Math.max(0, Math.round(m[2]))];
+    // Going back restores the example's own numbers.
+    c.source.position = exact ? m : [Math.round(m[0] / 10) * 10, Math.round(m[1] / 10) * 10, Math.max(0, Math.round(m[2]))];
     box.value = JSON.stringify(c, null, 2);
     const t = A.cur?.time ?? 0;
     moves = moves.then(async () => {
@@ -584,6 +617,42 @@ async function main() {
     const box = $(slot === "a" ? "view" : "view-b").getBoundingClientRect();
     return q ? [box.left + q[0], box.top + q[1]] : null;
   };
+  plan.onRelease = (xy, done) => {
+    if (!A.cfg) return;
+    const m = [xy[0] * 1000, xy[1] * 1000, A.cfg.source.position[2]];
+    A.renderer.setRelease([xy[0], xy[1], m[2] / 1000]);
+    showRelease(m);
+    if (done) moveRelease("a", m);
+  };
+  for (const id of ["rel-lat", "rel-lon"])
+    $(id).addEventListener("change", () => {
+      const a = plan.getAnchor();
+      const lat = Number($<HTMLInputElement>("rel-lat").value), lon = Number($<HTMLInputElement>("rel-lon").value);
+      if (!a || !A.cfg || !Number.isFinite(lat) || !Number.isFinite(lon)) return A.cfg && showRelease(A.cfg.source.position);
+      const [x, y] = fromLatLon(a, { lat, lon });
+      moveRelease("a", [x * 1000, y * 1000, A.cfg.source.position[2]]);
+    });
+  // The anchor: the example's site, or ?lat=&lon=, or what the operator types.
+  const anchorInputs = ["anchor-lat", "anchor-lon"].map((id) => $<HTMLInputElement>(id));
+  function setAnchor(a: LatLon | null) {
+    anchorInputs[0].value = a ? String(a.lat) : "";
+    anchorInputs[1].value = a ? String(a.lon) : "";
+    plan.setAnchor(a);
+    if (A.cfg) showRelease(A.cfg.source.position);
+  }
+  for (const input of anchorInputs)
+    input.addEventListener("change", () => {
+      const lat = Number(anchorInputs[0].value), lon = Number(anchorInputs[1].value);
+      const ok = anchorInputs[0].value !== "" && anchorInputs[1].value !== "" && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+      plan.setAnchor(ok ? { lat, lon } : null);
+      if (A.cfg) showRelease(A.cfg.source.position);
+    });
+  {
+    const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
+    setAnchor(params.get("lat") && params.get("lon") && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : EXAMPLE_ANCHORS[exampleSel.value] ?? null);
+  }
+  // For the browser check: where the flare is in the plan view.
+  (window as any).__planRelease = () => plan.releaseScreen();
   for (const r of [A, B])
     r.renderer.onRelease = (p, done) => {
       const m = p.map((k) => k * 1000);
@@ -596,7 +665,7 @@ async function main() {
       if (!v.every(Number.isFinite) || v[2] < 0) return showRelease(A.cfg.source.position);
       moveRelease("a", [v[0] * 1000, v[1] * 1000, v[2]]);
     });
-  $("rel-restore").addEventListener("click", () => moveRelease("a", JSON.parse(origin.a).source.position));
+  $("rel-restore").addEventListener("click", () => moveRelease("a", JSON.parse(origin.a).source.position, true));
 
   function stopB() {
     comparing = false;
@@ -676,6 +745,7 @@ async function main() {
     if (!EXAMPLES[exampleSel.value]) return;
     updateExampleNote();
     configBox.value = origin.a = EXAMPLES[exampleSel.value];
+    setAnchor(EXAMPLE_ANCHORS[exampleSel.value] ?? null);
     void start();
   });
   compareSel.addEventListener("change", () => {
@@ -867,6 +937,7 @@ async function main() {
     const t0 = performance.now();
     renderer.draw();
     if (comparing && B.cur) B.renderer.draw();
+    plan.draw();
     if (bench) {
       renderer.finish();
       const t1 = performance.now();
