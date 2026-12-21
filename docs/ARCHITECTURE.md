@@ -115,6 +115,19 @@ data-prep hrrr-show column.tsv
 data-prep hrrr-config column.tsv --template examples/v1-wk82.json [igra2-config options] -o my-run.json
 ```
 
+## Storm from radar (prototype, not merged)
+
+`?storm=<id>&at=<ISO time>` opens a storm from radar on the operator page (`src/storm.ts`, `examples/storms/*.storm.json`). The intended entry is a click on weatherman's candidate map: weatherman passes the place and time and stays unchanged. In the prototype the storm is hard-coded: one frame per 2-minute MRMS scan, as weatherman's `/radar/objects/near` replay returns it (echo outline of 20 dBZ or more, strongest pixel, echo centre, area, peak dBZ), and an HRRR case for each hour. For the chosen scan the page:
+
+- fits the motion to the echo centres of the scans in the last 20 min (least squares), and shows weatherman's scan-to-scan motion and HRRR's mean 0–6 km wind beside it;
+- takes the stage from the echo area's trend (growing while it grows, decaying while it shrinks);
+- takes the updraft at the strongest pixel, with the default 1 km position error;
+- uses the HRRR case for the nearest hour, and computes the answer.
+
+The radar picture shows the outlines over the fit window, the echo-centre track, where the updraft will be in 10 min, and the release for a Go.
+
+**Elevated storms.** When the surface parcel has no CAPE (below 1 J/kg) and a parcel lifted from up to 3 km has at least 100 J/kg (`ELEVATED_MIN_CAPE_J_KG`, a prototype choice with no source), the storm feeds from above a cool layer at the ground. The model's updraft and parcel start at the ground, so the answer is Hold and names the height the storm feeds from (`setting.elevated`). HRRR dew points above the temperature are capped at it (the source note counts them).
+
 ## HRRR on the operator page (simplification epic, S8)
 
 The operator page reads the same column itself, from the same archive, with no server.

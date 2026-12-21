@@ -237,3 +237,14 @@
     border-bottom: 1px solid var(--color-hairline);
   }
 }
+
+/* Storm facts: label above value, for the narrow input column. */
+.op-facts dt {
+  margin-top: 0.5rem;
+}
+
+.op-facts dd {
+  margin: 0.125rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}

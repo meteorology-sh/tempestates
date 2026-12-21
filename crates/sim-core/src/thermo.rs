@@ -57,6 +57,8 @@ const DZ: f64 = 10.0;
 pub struct Thermo {
     /// Environmental temperature, K.
     t_env: Vec<f64>,
+    /// Environmental dew point, K.
+    td_env: Vec<f64>,
     /// Parcel temperature, K.
     t_parcel: Vec<f64>,
     /// Pressure, hPa.
@@ -110,34 +112,11 @@ impl Thermo {
         }
 
         // Surface parcel: dry adiabat to the LCL, pseudo-adiabat above.
-        let (t0, td0, p0) = (t_env[0], td_env[0], p[0]);
-        let t_lcl = lcl_temperature_k(t0, td0).min(t0);
-        let p_lcl = p0 * libm::pow(t_lcl / t0, CPD / RD);
-        let lcl_m = height_of_pressure(&p, p_lcl);
-        let mut t_parcel = vec![0.0; n];
-        let mut prev: Option<(f64, f64, f64)> = None; // (z, T, p) of the last saturated point
-        for i in 0..n {
-            let z = zs[i];
-            if z < lcl_m {
-                t_parcel[i] = t0 * libm::pow(p[i] / p0, RD / CPD);
-                continue;
-            }
-            let (z_a, t_a, p_a) = prev.unwrap_or((lcl_m, t_lcl, p_lcl));
-            let h = z - z_a;
-            let t_new = if h > 0.0 {
-                // Midpoint (RK2) step in height; pressure from the environment column.
-                let p_mid = libm::sqrt(p_a * p[i]);
-                let t_mid = t_a - 0.5 * h * moist_lapse_rate(t_a, p_a);
-                t_a - h * moist_lapse_rate(t_mid, p_mid)
-            } else {
-                t_a
-            };
-            t_parcel[i] = t_new;
-            prev = Some((z, t_new, p[i]));
-        }
+        let (t_parcel, lcl_m) = lift(&zs, &t_env, &td_env, &p, 0);
 
         Self {
             t_env,
+            td_env,
             t_parcel,
             p,
             lcl_m,
@@ -192,11 +171,27 @@ impl Thermo {
     /// pseudo-adiabat, so it is a diagnostic of the input sounding rather than of the
     /// prescribed storm (whose updraft speed is an input).
     pub fn cape_j_kg(&self) -> f64 {
-        let start = (self.lcl_m / DZ).ceil() as usize;
-        let b = |i: usize| (G * (self.t_parcel[i] - self.t_env[i]) / self.t_env[i]).max(0.0);
-        (start..self.t_env.len().saturating_sub(1))
-            .map(|i| 0.5 * (b(i) + b(i + 1)) * DZ)
-            .sum()
+        cape_of(&self.t_env, &self.t_parcel, self.lcl_m)
+    }
+
+    /// The parcel with the most CAPE among those lifted from the ground up to `max_from_m`
+    /// (every 100 m): its starting height, m, and its CAPE, J/kg, by the same definition
+    /// as [`Thermo::cape_j_kg`]. A storm over a cool layer at the ground draws its air
+    /// from above that layer, where this parcel starts.
+    pub fn most_unstable(&self, max_from_m: f64) -> (f64, f64) {
+        let n = self.t_env.len();
+        let zs: Vec<f64> = (0..n).map(|i| i as f64 * DZ).collect();
+        let step = (100.0 / DZ) as usize;
+        let last = ((max_from_m / DZ) as usize).min(n.saturating_sub(2));
+        let mut best = (0.0, self.cape_j_kg());
+        for i0 in (step..=last).step_by(step) {
+            let (t_parcel, lcl_m) = lift(&zs, &self.t_env, &self.td_env, &self.p, i0);
+            let cape = cape_of(&self.t_env, &t_parcel, lcl_m);
+            if cape > best.1 {
+                best = (zs[i0], cape);
+            }
+        }
+        best
     }
 
     /// Seeding window `[cold, warm]`, °C.
@@ -236,6 +231,48 @@ impl Thermo {
 }
 
 /// Height at which the pressure column falls to `p_target`, m (log-linear interpolation).
+/// Lift a parcel from level `i0`: dry adiabat to its LCL, pseudo-adiabat above. Below
+/// `i0` the parcel takes the environment's temperature. Returns the parcel temperature, K,
+/// and the LCL, m.
+fn lift(zs: &[f64], t_env: &[f64], td_env: &[f64], p: &[f64], i0: usize) -> (Vec<f64>, f64) {
+    let n = zs.len();
+    let (t0, td0, p0) = (t_env[i0], td_env[i0], p[i0]);
+    let t_lcl = lcl_temperature_k(t0, td0).min(t0);
+    let p_lcl = p0 * libm::pow(t_lcl / t0, CPD / RD);
+    let lcl_m = height_of_pressure(p, p_lcl).max(zs[i0]);
+    let mut t_parcel = t_env.to_vec();
+    let mut prev: Option<(f64, f64, f64)> = None; // (z, T, p) of the last saturated point
+    for i in i0..n {
+        let z = zs[i];
+        if z < lcl_m {
+            t_parcel[i] = t0 * libm::pow(p[i] / p0, RD / CPD);
+            continue;
+        }
+        let (z_a, t_a, p_a) = prev.unwrap_or((lcl_m, t_lcl, p_lcl));
+        let h = z - z_a;
+        let t_new = if h > 0.0 {
+            // Midpoint (RK2) step in height; pressure from the environment column.
+            let p_mid = libm::sqrt(p_a * p[i]);
+            let t_mid = t_a - 0.5 * h * moist_lapse_rate(t_a, p_a);
+            t_a - h * moist_lapse_rate(t_mid, p_mid)
+        } else {
+            t_a
+        };
+        t_parcel[i] = t_new;
+        prev = Some((z, t_new, p[i]));
+    }
+    (t_parcel, lcl_m)
+}
+
+/// Positive buoyancy area above the LCL, J/kg (see [`Thermo::cape_j_kg`]).
+fn cape_of(t_env: &[f64], t_parcel: &[f64], lcl_m: f64) -> f64 {
+    let start = (lcl_m / DZ).ceil() as usize;
+    let b = |i: usize| (G * (t_parcel[i] - t_env[i]) / t_env[i]).max(0.0);
+    (start..t_env.len().saturating_sub(1))
+        .map(|i| 0.5 * (b(i) + b(i + 1)) * DZ)
+        .sum()
+}
+
 fn height_of_pressure(p: &[f64], p_target: f64) -> f64 {
     if p_target >= p[0] {
         return 0.0;
@@ -345,6 +382,29 @@ mod tests {
             window_c: [-15.0, -5.0],
             source: None,
         }
+    }
+
+    #[test]
+    fn most_unstable_parcel_starts_above_a_cool_layer_at_the_ground() {
+        // Cool air at the ground under a warm, saturated layer at 1 km: the surface parcel
+        // has no CAPE, a parcel from the warm layer has.
+        let lv = |z: f64, t_c: f64, td_c: f64| SoundingLevel { z, t_c, td_c };
+        let th = ThermoParams {
+            surface_pressure_hpa: 1000.0,
+            sounding: vec![
+                lv(0.0, 12.0, 6.0),
+                lv(800.0, 10.0, 9.0),
+                lv(1000.0, 22.0, 22.0),
+                lv(15000.0, 22.0 - 6.5 * 14.0, -80.0),
+            ],
+            window_c: [-15.0, -5.0],
+            source: None,
+        };
+        let t = Thermo::new(&th);
+        let (from, cape) = t.most_unstable(3000.0);
+        assert_eq!(t.cape_j_kg(), 0.0);
+        assert!((500.0..=1500.0).contains(&from), "{from}");
+        assert!(cape > 100.0, "{cape}");
     }
 
     #[test]

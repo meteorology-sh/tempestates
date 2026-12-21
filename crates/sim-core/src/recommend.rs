@@ -424,7 +424,29 @@ pub struct Setting {
     pub window_c: [f64; 2],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sounding_source: Option<String>,
+    /// Set when the storm draws its air from above a cool layer at the ground.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elevated: Option<Elevated>,
 }
+
+/// A sounding with no CAPE from the ground and CAPE from a parcel higher up: a storm here
+/// draws its air from that height (an elevated storm). The model's updraft reaches the
+/// ground and its parcel starts there, so its answer is for a ground-fed storm.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Elevated {
+    /// Where the parcel with the most CAPE starts, m above ground.
+    pub from_agl_m: f64,
+    /// Its CAPE, J/kg.
+    pub cape_j_kg: f64,
+}
+
+/// Surface CAPE below this is "none" (as in the zero-CAPE note), J/kg.
+pub const ELEVATED_SURFACE_CAPE_J_KG: f64 = 1.0;
+/// CAPE a higher parcel needs for the storm to count as elevated, J/kg. A prototype choice
+/// with no source.
+pub const ELEVATED_MIN_CAPE_J_KG: f64 = 100.0;
+/// Parcels are lifted from every 100 m up to this height, m above ground.
+pub const ELEVATED_SEARCH_M: f64 = 3000.0;
 
 /// The search grid, for drawing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1485,6 +1507,16 @@ fn recommend(
     let moving = speed > 0.0;
     let env = environment_of(&case.run_base(1), case.severe_limits.as_ref())?;
     let th = case.thermo();
+    let elevated = env
+        .cape_j_kg
+        .filter(|&c| c < ELEVATED_SURFACE_CAPE_J_KG)
+        .and_then(|_| {
+            let (from, cape) = th.most_unstable(ELEVATED_SEARCH_M);
+            (from > 0.0 && cape >= ELEVATED_MIN_CAPE_J_KG).then_some(Elevated {
+                from_agl_m: from,
+                cape_j_kg: libm::round(cape),
+            })
+        });
     let setting = Setting {
         cloud_base_agl_m: case.cloud_base_m(),
         ceiling_agl_m: case.ceiling_agl_m(),
@@ -1494,6 +1526,7 @@ fn recommend(
         severe_screen: env.severe_screen.clone(),
         window_c: th.window_c(),
         sounding_source: case.base.thermo.as_ref().and_then(|t| t.source.clone()),
+        elevated,
     };
 
     let best = field.best(|_| true);
@@ -1583,6 +1616,17 @@ fn recommend(
                 env.severe_screen.trim_start_matches("exceeded: ")
             ),
         )
+    } else if let Some(e) = &setting.elevated {
+        (
+            Decision::Hold,
+            format!(
+                "This storm feeds from about {} ft above ground, over a cool layer at the \
+                 ground (CAPE {} J/kg from there, 0 from the ground). The model draws its \
+                 updraft from the ground, so its answer is for a ground-fed storm.",
+                thousands(ft(e.from_agl_m)),
+                e.cape_j_kg
+            ),
+        )
     } else if aim.is_none() && out_of_range {
         (
             Decision::NoGo,
@@ -1648,7 +1692,7 @@ fn recommend(
         }
     };
     let alt_text = |z: f64| format!("{} ft above ground", thousands(ft(z)));
-    let plan = match &release {
+    let plan_text = match &release {
         None => "No release for this cell.".to_string(),
         Some(r) => match r.relation.as_str() {
             "ahead" => format!(
@@ -1684,6 +1728,11 @@ fn recommend(
                 alt_text(r.agl_m)
             ),
         },
+    };
+    // An elevated storm: the plan is the model's, for a ground-fed storm.
+    let plan = match (&setting.elevated, &release) {
+        (Some(_), Some(_)) => format!("For a ground-fed storm: {plan_text}"),
+        _ => plan_text,
     };
     let location = match &release {
         None => "No release point.".to_string(),
@@ -1749,6 +1798,9 @@ fn recommend(
             }
             t.push('.');
             t
+        }
+        (Decision::Hold, _) if setting.elevated.is_some() => {
+            "No release time: the model covers ground-fed storms only.".to_string()
         }
         (Decision::Hold, _) => "Wait for a growing cell, then run the case again.".to_string(),
         _ => "Stand down for this cell.".to_string(),
