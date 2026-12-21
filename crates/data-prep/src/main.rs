@@ -10,7 +10,9 @@ use std::process::ExitCode;
 use data_prep::environment::{environment, Environment};
 use data_prep::hrrr;
 use data_prep::igra2::{parse, parse_derived, Derived, Sounding};
-use data_prep::{build_config, engine_diagnostics, hydrostatic_check, BuildOptions, Release};
+use data_prep::{
+    build_case, build_config, engine_diagnostics, hydrostatic_check, BuildOptions, Release,
+};
 
 const USAGE: &str = "usage:
   data-prep igra2-list <data.txt> [--derived <drvd.txt>] [--hour HH] [--months 6,7,8]
@@ -22,8 +24,11 @@ const USAGE: &str = "usage:
       [--max-z-m 16000] [--top-m M] [--motion mean-0-6km|U,V] [--release texas-cloud-base]
       [--set path.to.key=JSON ...] [-o out.json]
       a configuration: the template with the observed sounding and wind
+      With --case <case.json> [--name TEXT] instead of --template: an operator case for the
+      page and `tempestates recommend`, from the case template's settings, with the ground
+      elevation from the sounding and the cell motion from --motion (default mean-0-6km)
   data-prep hrrr-config <column.tsv> --template <config.json> [same options as igra2-config, no --at]
-      the same from an HRRR model column (scripts/hrrr-column.mjs)
+      the same from an HRRR model column (scripts/hrrr-column.mjs); --case works the same
   data-prep hrrr-show <column.tsv> [--max-z-m 16000]
       what the column gives: levels, the engine's cloud base and CAPE, and HRRR's own";
 
@@ -211,9 +216,19 @@ fn hrrr_show(args: &[String]) -> Res {
 }
 
 fn write_config(args: &[String], env: &Environment, source: String, label: &str) -> Res {
-    let template =
-        std::fs::read_to_string(flag(args, "--template").ok_or("--template is required")?)?;
-    let motion = match flag(args, "--motion") {
+    let case_template = flag(args, "--case")
+        .map(std::fs::read_to_string)
+        .transpose()?;
+    let template = match (&case_template, flag(args, "--template")) {
+        (_, Some(t)) => std::fs::read_to_string(t)?,
+        (Some(c), None) => {
+            let v: serde_json::Value = serde_json::from_str(c)?;
+            v["base"].to_string()
+        }
+        (None, None) => return Err("--template or --case is required".into()),
+    };
+    let motion_flag = flag(args, "--motion").or(case_template.as_ref().map(|_| "mean-0-6km"));
+    let motion = match motion_flag {
         None => None,
         Some("mean-0-6km") => {
             let (u, v) = env.mean_wind(0.0, 6000.0);
@@ -262,6 +277,18 @@ fn write_config(args: &[String], env: &Environment, source: String, label: &str)
         env.height_only,
         env.below_surface
     );
+    let text = match &case_template {
+        Some(c) => {
+            let name = flag(args, "--name").unwrap_or(label);
+            eprintln!(
+                "case: ground elevation {:.0} m, cell motion {:?} m/s (set the radar motion on the page)",
+                env.surface_gph_m,
+                motion.unwrap_or_default()
+            );
+            build_case(c, &text, env.surface_gph_m, name)?
+        }
+        None => text,
+    };
     match flag(args, "-o") {
         Some(p) => std::fs::write(p, text)?,
         None => print!("{text}"),

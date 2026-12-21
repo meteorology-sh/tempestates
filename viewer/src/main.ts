@@ -405,7 +405,7 @@ async function main() {
     $("ramp-hi").textContent = `${hi} ${m.unit}${comparing ? " (A and B on one scale)" : ""}`;
   }
 
-  // ?bench=SECONDS measures the particle budget (docs/BUDGET.md); see benchDone.
+  // ?bench=SECONDS measures the particle budget (docs/research/BUDGET.md); see benchDone.
   const benchSeconds = Number(params.get("bench"));
   type Bench = {
     until: number;

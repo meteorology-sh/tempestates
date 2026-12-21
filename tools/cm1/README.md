@@ -58,6 +58,6 @@ Namelist `&param8` sets the trigger without rebuilding: `var1`..`var4` the warm 
 | Half delivery | The second-fastest of a point's three parcels | As `time_to_half_in_window_s`. |
 | Reference point | The strongest updraft at the release level at the release time | Where a pilot flying cloud base finds the best updraft. |
 
-Results for the Midland sounding are in `docs/VALIDATION.md` (Cloud-resolving check) and `results/maf-20250804/`.
+Results for the Midland sounding are in `docs/research/VALIDATION.md` (Cloud-resolving check) and `results/maf-20250804/`.
 
 Each parcel follows the resolved wind only; CM1 parcels have no subgrid dispersion. A point's three parcels sample the storm's evolution over the burn, not plume spread.

@@ -1,12 +1,51 @@
 # tempestates
 
-A flare plume visualizer for the meteorology of cloud seeding.
+tempestates tells a drone operator where and when to light a silver iodide seeding flare under a storm cell, at what altitude, and whether to fly. It runs in the browser on a laptop.
 
-It simulates where the agent from one flare release goes relative to a convective storm cell, and shows it in the browser. The engine is Rust, compiled to WebAssembly for the viewer and natively for batch sweeps. The project description lives in the Oracle research library (`proposals/flare-plume-visualizer.md`); the software plan, work packages and status are in [`docs/PLAN.md`](docs/PLAN.md).
+## How to use
+
+**1. Start the page** (setup in "Open it in the browser" below): `cd viewer && npm run dev`, then open http://localhost:5173/.
+
+**2. Make today's case.** A case holds the sounding for the place and time, the storm settings, and the drone and search settings. From an HRRR model column (any place in the HRRR domain, about 15 s):
+
+```sh
+node scripts/hrrr-column.mjs --cycle 2026-06-01T18 --fhour 0 --lat 31.94 --lon -102.19 -o column.tsv
+cargo run --release -p data-prep -- hrrr-config column.tsv --case examples/cases/maf-20250804.case.json --name "HRRR at Midland, 2026-06-01 18 UTC" -o today.case.json
+```
+
+or from a radiosonde (a station's IGRA v2 file from NOAA NCEI; `data-y2d/` holds the current year):
+
+```sh
+cargo run --release -p data-prep -- igra2-config USM00072265-data.txt --at 2026-06-01T00 --case examples/cases/maf-20250804.case.json -o today.case.json
+```
+
+The case takes the storm settings, the drone default, and the search from the example case, and the ground elevation from the sounding.
+
+**3. Enter the cell and the drone.** On the page, open the case file. Set the cell's motion from the radar track (the direction it moves toward and its speed in knots): the answer depends on it most. Set the stage (growing, mature, decaying) and, if known, the updraft's latitude and longitude. Set the drone's ceiling in feet above sea level (18,000 ft by default, the floor of Class A airspace) and, if wanted, its range and launch point. Choose the flare. Press **Find the release point**: a few seconds.
+
+**4. Read the answer.**
+
+| Line | What it is |
+|---|---|
+| Decision | **Go**, **Hold** (the cell is decaying), or **No-go** (severe-storm limits exceeded, or no point within the drone's ceiling and range delivers), with the reason |
+| Where | Distance and direction from the updraft centre, the side of the cell, and latitude and longitude when the updraft position is entered. The map shows the point, the zone of near-equal points, and the cell's motion |
+| Altitude | Feet above ground and above sea level |
+| When | Light the flare on arrival at the point; wait (Hold); or stand down (No-go) |
+| Effect | Minutes until half the flare reaches the seeding level (−5 to −15 °C), with the range over the storm variations |
+| Confidence | How many storm variations agree on the zone, and whether an independent rule agrees |
+| Basis | The sounding the answer comes from. The answer is model guidance: field trials pending |
+
+**Advanced** (switch in the header) shows the storm settings and severe-storm limits, the model comparison (the plume model against the leading-edge rule Texas pilots use and the cloud-model result), the numbers behind the answer, and saves the case or the answer. **Research view** opens the research tools.
+
+The same answer from the command line: `cargo run --release -p sim-cli -- recommend today.case.json`.
+
+## Research tools
+
+The answer comes from a research engine, documented in `docs/research/`. It simulates where the agent from one flare release goes relative to a convective storm cell, and shows it in the browser. The engine is Rust, compiled to WebAssembly for the viewer and natively for batch sweeps. The project description lives in the Oracle research library (`proposals/flare-plume-visualizer.md`); the software plan, work packages and status are in [`docs/research/PLAN.md`](docs/research/PLAN.md).
 
 **Current state: fidelity layers V0 and V1 (partial).** The storm is prescribed, not simulated; the plume is advected through it as a passive tracer. A configuration with a `thermo` block (a sounding) runs at V1: it adds a surface parcel and cloud base from the sounding, the time each particle takes to reach the seeding temperature window and how long it stays, and silver iodide activation under two published schemes that disagree by one to two orders of magnitude. For silver iodide it also counts ice nuclei, and their concentration, from a cloud-chamber yield measured for another flare formulation. That count is an upper bound with no growth or fallout. A flare type from the catalogue (`source.flare`) checks the release against cited per-flare numbers. For the hygroscopic flare it also gives dry-particle number concentrations, and the CCN increment: the flare-particle concentration where the plume enters cloud base, against a Houston background CCN from `roberts2026ccn`. The storm can follow a prescribed life cycle and carry a prescribed downdraft and outflow pool, and every run splits the agent into sinks (updraft, downdraft, outflow, anvil, mid-level, below base, flank). For the attribution epic it writes a dose field: the column dose of a burn sequence on a storm-relative grid, for every member of a storm and wind ensemble. There is no droplet activation, no ice growth, and no rain. The viewer shows the layer and what it leaves out at all times. Do not read any output as a prediction.
 
-## Open it in the browser
+### Open it in the browser
 
 Needs Rust (the toolchain file pins stable and the `wasm32-unknown-unknown` target), Node 20+, and `wasm-bindgen-cli` at the version pinned in `Cargo.toml`:
 
@@ -33,11 +72,11 @@ The time slider seeks: going back re-runs from t = 0, so the state at a time is 
 - `research.html?view=map&map=sweep-v1-maf-20250804-fine&z=4`: the release ranking (the default metric, `near_best.time_to_half_in_window_s`) at cloud base around the best Midland release.
 - `research.html?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3`: a response map (`z` is a level index; `&age=` picks a cloud age on a map that has them).
 - `research.html?view=dose&field=ice_nuclei_m2&stat=mean&t=1200`: the example dose field (the **Dose field** tab), one field at one time after the first release; `stat` is `mean`, `share` (of members with any), or a member index.
-- `research.html?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/BUDGET.md`).
+- `research.html?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/research/BUDGET.md`).
 
-## Command line
+### Command line
 
-Where to light a flare under one cell (an operator case: sounding, cell motion and stage, drone ceiling; `docs/ARCHITECTURE.md`, "Operator answer"):
+The operator answer (format in `docs/ARCHITECTURE.md`, "Operator answer"):
 
 ```sh
 cargo run --release -p sim-cli -- recommend examples/cases/maf-20250804.case.json -o answer.json   # ~7 s on 8 threads
@@ -95,7 +134,7 @@ cargo run --release -p data-prep -- hrrr-show column.tsv
 cargo run --release -p data-prep -- hrrr-config column.tsv --template examples/v1-wk82.json -o my-run.json
 ```
 
-`docs/PARAMETERS.md` has the exact commands behind `examples/v1-maf-20250804.json` and `examples/v1-maf-20250804-hrrr.json`.
+`docs/research/PARAMETERS.md` has the exact commands behind `examples/v1-maf-20250804.json` and `examples/v1-maf-20250804-hrrr.json`.
 
 Checks that WebAssembly matches native:
 
@@ -120,8 +159,8 @@ tools/cm1/setup.sh ~/cm1-build                                         # fetch, 
 | `crates/sim-core` | Pure Rust engine: config, flow, RNG, simulation loop, sweeps. No I/O, deterministic. Feature `parallel` steps particle chunks on a rayon pool |
 | `crates/sim-cli` | Native runner: `tempestates recommend <case.json>`, `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json`, `tempestates dose <spec.json> -o dose.json` |
 | `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core`; feature `threads` for the browser thread pool |
-| `crates/data-prep` | Offline: observed IGRA v2 radiosonde soundings and HRRR model columns into configurations, with checks. Fixtures: one Midland sounding and two HRRR columns |
-| `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2), response-map views (plan, slice, spread, side by side), and the dose-field view. The engine runs in a Web Worker |
+| `crates/data-prep` | Offline: observed IGRA v2 radiosonde soundings and HRRR model columns into configurations and operator cases, with checks. Fixtures: one Midland sounding and two HRRR columns |
+| `viewer/` | Vite + TypeScript front end: the operator page (`index.html`) and the research view (`research.html`: 3D plume (WebGL2), response-map views (plan, slice, spread, side by side), and the dose-field view). The engine runs in a Web Worker |
 | `examples/` | Operator cases (`cases/`), run, sweep, and dose configurations (JSON), the example maps, and the example dose field |
 | `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor |
 | `tools/cm1/` | Cloud-resolving check: CM1 r21.1 with parcels released on the response-map lattice, ranked as tempestates ranks, and compared with tempestates matched to the CM1 storm (needs `gfortran`; see its README). Summaries of the Midland runs in `results/` |
@@ -131,14 +170,15 @@ tools/cm1/setup.sh ~/cm1-build                                         # fetch, 
 
 | File | What |
 |---|---|
-| [`docs/PLAN.md`](docs/PLAN.md) | Fidelity layers, components, work packages and their status, rules, risks, literature, open decisions |
+| [`docs/EPIC-SIMPLIFY.md`](docs/EPIC-SIMPLIFY.md) | The operator answer: purpose, screens, decisions, status |
+| [`docs/research/PLAN.md`](docs/research/PLAN.md) | Research plan (paused): fidelity layers, components, work packages and their status, rules, risks, literature, open decisions |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | What is built and how it fits together |
-| [`docs/PARAMETERS.md`](docs/PARAMETERS.md) | The source of every default, or "input, unsourced" |
-| [`docs/VALIDATION.md`](docs/VALIDATION.md) | Every check and its result |
-| [`docs/BUDGET.md`](docs/BUDGET.md) | The particle budget measured on the reference machine |
+| [`docs/research/PARAMETERS.md`](docs/research/PARAMETERS.md) | The source of every default, or "input, unsourced" |
+| [`docs/research/VALIDATION.md`](docs/research/VALIDATION.md) | Every check and its result |
+| [`docs/research/BUDGET.md`](docs/research/BUDGET.md) | The particle budget measured on the reference machine |
 
 ## Rules
 
 - A configuration plus its seed reproduces a run exactly: natively, in WebAssembly, and on any number of threads. Golden files enforce it.
-- Every default is cited in `docs/PARAMETERS.md` or marked as an unsourced input.
+- Every default is cited in `docs/research/PARAMETERS.md` or marked as an unsourced input.
 - The tool ends at delivery. It never outputs rainfall or acre-feet.

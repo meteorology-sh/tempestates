@@ -1,5 +1,5 @@
 //! Analytic, conservation, well-mixed, and convergence checks for the transport
-//! (docs/VALIDATION.md, layer V0).
+//! (docs/research/VALIDATION.md, layer V0).
 
 use sim_core::{Config, Flow, KinematicStorm, Sim, Vec3, VerticalDiffusivity};
 

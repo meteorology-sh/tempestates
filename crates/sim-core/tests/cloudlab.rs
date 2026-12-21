@@ -52,7 +52,7 @@ fn hover_release_matches_the_cloudlab_setup() {
 /// With constant K the crosswind spread is sqrt(2 K t): 70.7 m at 50 s for the default
 /// 50 m²/s. That is wider than the measured spread however "dispersion" is read: as a
 /// standard deviation (50 m) or as a full width (50 m mean, 20-30 m single transects,
-/// i.e. sigma about 9-21 m). docs/VALIDATION.md records the gap; it is not tuned away.
+/// i.e. sigma about 9-21 m). docs/research/VALIDATION.md records the gap; it is not tuned away.
 #[test]
 fn default_diffusivity_spreads_wider_than_measured() {
     let cfg = Config::from_json(HOVER).unwrap();

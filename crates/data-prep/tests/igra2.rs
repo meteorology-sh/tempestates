@@ -196,3 +196,36 @@ fn levels_and_short_arrays_go_on_one_line() {
     assert!(t.contains(r#"{ "z": 0.0, "u": 1.0, "v": 2.0 }"#), "{t}");
     assert_eq!(serde_json::from_str::<serde_json::Value>(&t).unwrap(), v);
 }
+
+/// `igra2-config --case` rebuilds the Midland example case from the same sounding: the same
+/// base, ground elevation, and cell motion (the updraft position belongs to the example).
+#[test]
+fn case_from_the_midland_sounding_matches_the_example_case() {
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let example = format!("{dir}/../../examples/cases/maf-20250804.case.json");
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_data-prep"))
+        .args([
+            "igra2-config",
+            &format!("{dir}/tests/data/USM00072265-2025080400.txt"),
+            "--at",
+            "2025-08-04T00",
+            "--case",
+            &example,
+            "--motion",
+            "5.31,-4.24",
+            "--name",
+            "Midland radiosonde, 2025-08-04 00 UTC",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let got: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let mut want: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&example).unwrap()).unwrap();
+    want["cell"].as_object_mut().unwrap().remove("position");
+    assert_eq!(got, want);
+}

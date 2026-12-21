@@ -81,7 +81,7 @@ pub struct Downdraft {
 /// strength at `growth_end × lifetime`, holds, and falls linearly from
 /// `decay_start × lifetime` to zero at the end of life. Scaling the whole field by one
 /// factor keeps it non-divergent at every instant. The trapezoid shape is an assumption;
-/// the defaults behind its breakpoints are in docs/PARAMETERS.md.
+/// the defaults behind its breakpoints are in docs/research/PARAMETERS.md.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lifecycle {

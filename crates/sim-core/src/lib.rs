@@ -4,7 +4,7 @@
 //! Fidelity layer **V1** (a config with a `thermo` block): V0 plus sounding
 //! thermodynamics, seeding-window timing, and silver iodide activation along each
 //! trajectory. Nothing here generates storm structure, grows ice, or makes rain. See
-//! `docs/ARCHITECTURE.md` for the layer ladder and `docs/PARAMETERS.md` for the source
+//! `docs/ARCHITECTURE.md` for the layer ladder and `docs/research/PARAMETERS.md` for the source
 //! of every default.
 //!
 //! The crate does no I/O and uses no clock. A [`Config`] plus its seed regenerates a
