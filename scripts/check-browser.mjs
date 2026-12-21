@@ -231,12 +231,12 @@ for (const [name, th] of [["maf-20250804", threads], ["wk82", 1]]) {
   }
   const got = state === "ready" ? await evalJs(`JSON.stringify(window.__tempestates.answer)`) : null;
   const page = state === "ready"
-    ? await evalJs(`JSON.stringify({ threads: window.__tempestates.threads, decision: document.getElementById('decision').textContent, where: document.getElementById('where').textContent, rows: document.querySelectorAll('#compare tbody tr').length, map: document.getElementById('map').width > 0 })`).then(JSON.parse)
+    ? await evalJs(`JSON.stringify({ threads: window.__tempestates.threads, decision: document.getElementById('decision').textContent, where: document.getElementById('where').textContent, plan: document.getElementById('plan').textContent, rows: document.querySelectorAll('#compare tbody tr').length, offsets: document.querySelectorAll('#offsets tbody tr').length, map: document.getElementById('map').width > 0 })`).then(JSON.parse)
     : null;
   const same = got !== null && JSON.stringify(JSON.parse(got)) === JSON.stringify(want);
-  const shown = page && page.threads === th && page.decision === want.text.decision && page.where === (want.release ? want.text.location : "—") && page.rows === want.guidance.length && page.map;
+  const shown = page && page.threads === th && page.decision === want.text.decision && page.where === (want.release ? want.text.location : "—") && page.plan === want.text.plan && page.rows === want.choices.length && page.offsets === (want.release ? 7 : 0) && page.map;
   const ok = same && shown;
-  console.log(`${ok ? "ok  " : "FAIL"} operator answer ${name} on ${th} thread(s): ${page ? `${page.decision}, ${page.where}, ${page.rows} comparison rows` : thrown ? `page error: ${thrown}` : state === "error" ? `page error: ${await evalJs("document.getElementById('error').textContent")}` : "timed out"}${got !== null && !same ? " (differs from the native answer)" : ""}`);
+  console.log(`${ok ? "ok  " : "FAIL"} operator answer ${name} on ${th} thread(s): ${page ? `${page.decision}, ${page.plan} ${page.rows} comparison rows` : thrown ? `page error: ${thrown}` : state === "error" ? `page error: ${await evalJs("document.getElementById('error').textContent")}` : "timed out"}${got !== null && !same ? " (differs from the native answer)" : ""}`);
   if (!ok) {
     failures++;
     for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);

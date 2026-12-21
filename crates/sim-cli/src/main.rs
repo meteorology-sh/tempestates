@@ -151,11 +151,18 @@ fn recommend(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let t = &rec.text;
     println!("{}: {}", t.decision, t.reason);
     if rec.release.is_some() {
+        println!("Plan:       {}", t.plan);
         println!("Where:      {}", t.location);
         println!("Altitude:   {}", t.altitude);
     }
     println!("When:       {}", t.when);
-    println!("Effect:     {}", t.effect);
+    if rec.release.is_some() {
+        println!("Effect:     {}", t.effect);
+        println!("Margin:     {}", t.margin);
+    }
+    if !t.compare.is_empty() {
+        println!("Compare:    {}", t.compare);
+    }
     if !t.confidence.is_empty() {
         println!("Confidence: {}", t.confidence);
     }

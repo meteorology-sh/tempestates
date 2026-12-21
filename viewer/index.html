@@ -80,6 +80,11 @@
                 <input id="cell-lon" type="number" step="any" class="input input-sm font-mono" placeholder="optional" />
               </label>
             </div>
+            <label class="op-field">
+              <span class="t-label text-ink-faint">Position error, m</span>
+              <input id="pos-err" type="number" min="0" step="any" class="input input-sm font-mono" required />
+            </label>
+            <p class="op-note">How far the updraft may be from where you think it is. The plan allows for a release anywhere within this distance.</p>
           </section>
 
           <section class="panel p-4">
@@ -138,6 +143,11 @@
                 <input id="motion-err-kt" type="number" min="0" step="any" class="input input-sm font-mono" />
               </label>
             </div>
+            <label class="op-field">
+              <span class="t-label text-ink-faint">Go threshold, % of the flare</span>
+              <input id="go-min" type="number" min="0" max="100" step="any" class="input input-sm font-mono" />
+            </label>
+            <p class="op-note">Go needs at least this expected share at the seeding level.</p>
             <p class="t-label mt-3 text-ink-faint">Severe-storm limits (optional)</p>
             <div class="op-pair mt-1">
               <label class="op-field">
@@ -161,8 +171,8 @@
           <div id="empty" class="panel p-6">
             <p class="t-heading">Set the case, then find the release point.</p>
             <p class="t-body-sm mt-2 text-ink-muted">
-              The plume model releases the flare at points around the cell and finds where the most of it reaches
-              the seeding level soonest. It takes a few seconds.
+              The plume model lights the flare at points around the cell and finds where the most of it reaches
+              the seeding level, allowing for how far off the release can be. It takes about half a minute.
             </p>
           </div>
 
@@ -173,6 +183,11 @@
             <section class="panel op-decision p-4">
               <p id="decision" class="t-display-l"></p>
               <p id="reason" class="t-body-sm mt-1 text-ink-muted"></p>
+            </section>
+
+            <section class="panel mt-3 p-4">
+              <p class="t-label text-ink-faint">Plan</p>
+              <p id="plan" class="t-heading mt-1"></p>
             </section>
 
             <div class="op-grid mt-3">
@@ -186,6 +201,10 @@
                   <dd id="when"></dd>
                   <dt class="t-label text-ink-faint">Effect</dt>
                   <dd id="effect"></dd>
+                  <dt class="t-label text-ink-faint">Margin</dt>
+                  <dd id="margin"></dd>
+                  <dt class="t-label text-ink-faint">Options</dt>
+                  <dd><table id="options" class="op-options"></table></dd>
                   <dt class="t-label text-ink-faint">Confidence</dt>
                   <dd id="confidence"></dd>
                   <dt class="t-label text-ink-faint">Basis</dt>
@@ -194,10 +213,25 @@
               </section>
 
               <section class="panel op-mapbox p-2">
-                <canvas id="map" class="op-map" aria-label="Map of the cell, the release point, and its zone"></canvas>
+                <p id="map-title" class="t-label px-2 pt-1 text-ink-faint"></p>
+                <canvas id="map" class="op-map" aria-label="Share of the flare reaching the seeding level around the cell, with the plan"></canvas>
                 <div id="legend" class="op-legend t-coord"></div>
               </section>
             </div>
+
+            <section id="off" class="panel mt-3 p-4">
+              <p class="t-subheading text-secondary">If you're off</p>
+              <p class="t-body-sm mt-1 text-ink-muted">Share of the flare that reaches the seeding level for a release this far from the plan. At the plan: <span id="off-here"></span>.</p>
+              <div class="op-offgrid mt-2">
+                <div class="overflow-x-auto">
+                  <table id="offsets" class="table table-sm op-table"></table>
+                </div>
+                <div>
+                  <p class="t-label text-ink-faint">At the plan's position, by height</p>
+                  <div id="column" class="op-column mt-2"></div>
+                </div>
+              </div>
+            </section>
 
             <section class="panel mt-3 p-4">
               <p class="t-subheading text-secondary">Why</p>
@@ -208,9 +242,13 @@
               <section class="panel mt-3 p-4">
                 <p class="t-subheading text-secondary">Model comparison</p>
                 <p class="t-body-sm mt-1 text-ink-muted">
-                  Each source's release point for this case, drawn on the map. Times and shares are the plume model's,
-                  run at each point in every storm variation.
+                  Each compared point for this case, drawn on the map. The expected share allows for your position
+                  error; the share and time on the point come from runs with more particles, in every storm variation.
                 </p>
+                <label class="mt-2 flex items-center gap-2">
+                  <input id="map-error" type="checkbox" class="toggle toggle-sm toggle-accent" />
+                  <span class="t-body-sm text-ink-muted">Shade the map with the expected share (with your position error)</span>
+                </label>
                 <div class="overflow-x-auto">
                   <table id="compare" class="table table-sm op-table mt-2"></table>
                 </div>

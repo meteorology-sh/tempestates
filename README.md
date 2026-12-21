@@ -21,21 +21,26 @@ cargo run --release -p data-prep -- igra2-config USM00072265-data.txt --at 2026-
 
 The case takes the storm settings, the drone default, and the search from the example case, and the ground elevation from the sounding.
 
-**3. Enter the cell and the drone.** On the page, open the case file. Set the cell's motion from the radar track (the direction it moves toward and its speed in knots): the answer depends on it most. Set the stage (growing, mature, decaying) and, if known, the updraft's latitude and longitude. Set the drone's ceiling in feet above sea level (18,000 ft by default, the floor of Class A airspace) and, if wanted, its range and launch point. Choose the flare. Press **Find the release point**: a few seconds.
+**3. Enter the cell and the drone.** On the page, open the case file. Set the cell's motion from the radar track (the direction it moves toward and its speed in knots): the answer depends on it most. Set the stage (growing, mature, decaying), if known the updraft's latitude and longitude, and the position error: how far the updraft may be from where you think it is (1,000 m by default). Set the drone's ceiling in feet above sea level (18,000 ft by default, the floor of Class A airspace) and, if wanted, its range and launch point. Choose the flare. Press **Find the release point**: a few seconds.
 
 **4. Read the answer.**
 
 | Line | What it is |
 |---|---|
-| Decision | **Go**, **Hold** (the cell is decaying), or **No-go** (severe-storm limits exceeded, or no point within the drone's ceiling and range delivers), with the reason |
-| Where | Distance and direction from the updraft centre, the side of the cell, and latitude and longitude when the updraft position is entered. The map shows the point, the zone of near-equal points, and the cell's motion |
+| Decision | **Go**, **Hold** (the cell is decaying), or **No-go** (severe-storm limits exceeded, or no point within the drone's ceiling and range reaches the Go threshold), with the reason |
+| Plan | One sentence: get ahead of the cell, release under the updraft, or release on a flank, how far out, at what height |
+| Where | Distance and direction from the updraft centre, ahead or behind and left or right of it, and latitude and longitude when the updraft position is entered |
 | Altitude | Feet above ground and above sea level |
-| When | Light the flare on arrival at the point; wait (Hold); or stand down (No-go) |
-| Effect | Minutes until half the flare reaches the seeding level (−5 to −15 °C), with the range over the storm variations |
-| Confidence | How many storm variations agree on the zone, and whether an independent rule agrees |
+| When | Hover at the point and light the flare when the updraft centre is a given distance and direction from you; wait (Hold); or stand down (No-go) |
+| Effect | The share of the flare expected at the seeding level (−5 to −15 °C) with the release anywhere within your position error, its range over the storm variations, and the share and time exactly on the point |
+| Margin | How far off the point the release can be in each direction with at least half the point's share still arriving |
+| Options | Expected share for the plan, for getting ahead of the cell, and for releasing under the updraft |
+| Confidence | How many storm variations do nearly as well at the plan as at their own best point, and whether an independent rule's point does |
 | Basis | The sounding the answer comes from. The answer is model guidance: field trials pending |
 
-**Advanced** (switch in the header) shows the storm settings and severe-storm limits, the model comparison (the plume model against the leading-edge rule Texas pilots use and the cloud-model result), the numbers behind the answer, and saves the case or the answer. **Research view** opens the research tools.
+Below it, the map shows the share at every point around the cell with the cell's motion pointing up, and **If you're off** gives the share 500 m to 2 km off in each direction and at each height.
+
+**Advanced** (switch in the header) shows the storm settings, the Go threshold and severe-storm limits, the model comparison (the plume model against the leading-edge rule Texas pilots use and the cloud-model result), the numbers behind the answer, and saves the case or the answer. **Research view** opens the research tools.
 
 The same answer from the command line: `cargo run --release -p sim-cli -- recommend today.case.json`.
 

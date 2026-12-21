@@ -1,74 +1,234 @@
 {
   "format": "tempestates-recommendation",
-  "version": 1,
+  "version": 2,
   "engine_version": "0.1.0",
   "decision": "go",
   "release": {
-    "east_m": 0.0,
-    "north_m": 1000.0,
+    "east_m": -236.0,
+    "north_m": 2108.0,
+    "ahead_m": -1500.0,
+    "left_m": 1500.0,
     "agl_m": 2770.0,
     "msl_m": 3644.0,
-    "distance_m": 1000.0,
-    "bearing_deg": 0.0,
-    "relation": "left_flank",
+    "distance_m": 2121.169488749072,
+    "bearing_deg": 353.61208166828317,
+    "relation": "behind",
     "position": {
-      "lat": 31.951493203637245,
-      "lon": -102.1891
+      "lat": 31.96145767326731,
+      "lon": -102.19160111641362
     }
   },
-  "zone": [
-    [
-      -1000.0,
-      1000.0
-    ],
-    [
-      0.0,
-      1000.0
-    ],
-    [
-      0.0,
-      2000.0
-    ],
-    [
-      1000.0,
-      2000.0
-    ]
+  "expected": {
+    "mean": 0.6357,
+    "min": 0.0035,
+    "max": 0.9771
+  },
+  "margins": [
+    {
+      "direction": "ahead",
+      "distance_m": 2250.0,
+      "checked_m": 2200.0,
+      "limit": "search_edge"
+    },
+    {
+      "direction": "behind",
+      "checked_m": 1500.0,
+      "limit": "search_edge"
+    },
+    {
+      "direction": "left",
+      "checked_m": 1500.0,
+      "limit": "search_edge"
+    },
+    {
+      "direction": "right",
+      "distance_m": 2100.0,
+      "checked_m": 2050.0,
+      "limit": "search_edge"
+    },
+    {
+      "direction": "lower",
+      "checked_m": 600.0,
+      "limit": "lowest_height"
+    },
+    {
+      "direction": "higher",
+      "checked_m": 0.0,
+      "limit": "cloud_base"
+    }
   ],
-  "zone_cell_m": 1000.0,
+  "offsets": [
+    {
+      "direction": "ahead",
+      "distance_m": 500.0,
+      "share": 0.6593
+    },
+    {
+      "direction": "ahead",
+      "distance_m": 1000.0,
+      "share": 0.6519
+    },
+    {
+      "direction": "ahead",
+      "distance_m": 2000.0,
+      "share": 0.4315
+    },
+    {
+      "direction": "behind",
+      "distance_m": 500.0,
+      "share": 0.6667
+    },
+    {
+      "direction": "behind",
+      "distance_m": 1000.0,
+      "share": 0.6667
+    },
+    {
+      "direction": "behind",
+      "distance_m": 2000.0
+    },
+    {
+      "direction": "left",
+      "distance_m": 500.0,
+      "share": 0.6704
+    },
+    {
+      "direction": "left",
+      "distance_m": 1000.0,
+      "share": 0.6741
+    },
+    {
+      "direction": "left",
+      "distance_m": 2000.0
+    },
+    {
+      "direction": "right",
+      "distance_m": 500.0,
+      "share": 0.6204
+    },
+    {
+      "direction": "right",
+      "distance_m": 1000.0,
+      "share": 0.5741
+    },
+    {
+      "direction": "right",
+      "distance_m": 2000.0,
+      "share": 0.3519
+    },
+    {
+      "direction": "lower",
+      "distance_m": 152.4,
+      "share": 0.6159
+    },
+    {
+      "direction": "lower",
+      "distance_m": 304.8,
+      "share": 0.5651
+    },
+    {
+      "direction": "lower",
+      "distance_m": 609.6
+    },
+    {
+      "direction": "higher",
+      "distance_m": 152.4
+    },
+    {
+      "direction": "higher",
+      "distance_m": 304.8
+    },
+    {
+      "direction": "higher",
+      "distance_m": 609.6
+    }
+  ],
   "confidence": {
     "level": "medium",
     "members": 3,
-    "members_delivering": 2,
-    "members_in_zone": 2,
-    "rule_in_zone": false
+    "members_agreeing": 2,
+    "rule_agrees": false
   },
-  "guidance": [
+  "choices": [
     {
-      "id": "plume_model",
-      "label": "Plume model (the answer)",
-      "rule": "The fastest release point in the search: the flare is released at every grid point, and the point where half of it reaches the seeding level soonest wins.",
+      "id": "aim",
+      "label": "The plan",
+      "rule": "The point with the highest expected share of the flare reaching the seeding level, allowing for the position error.",
       "source": "tempestates",
       "position": [
-        0.0,
-        1000.0,
+        -236.0,
+        2108.0,
         2770.0
       ],
       "reachable": true,
+      "expected": {
+        "mean": 0.6357,
+        "min": 0.0035,
+        "max": 0.9771
+      },
+      "share_on_point": {
+        "mean": 0.6667,
+        "min": 0.0,
+        "max": 1.0
+      },
       "time_to_half_s": {
-        "median": 639.8876262778645,
-        "min": 595.1308002886265,
-        "max": 684.6444522671025,
+        "median": 685.9867332539307,
+        "min": 631.5573891766577,
+        "max": 740.4160773312036,
         "n": 2,
         "of": 3
-      },
-      "share_reached": {
-        "median": 0.9166666666666666,
+      }
+    },
+    {
+      "id": "ahead",
+      "label": "Get ahead of the cell",
+      "rule": "The best point ahead of the cell (within 45° of its track), where the drone waits for the cell and its inflow carries the flare into the updraft.",
+      "source": "tempestates",
+      "position": [
+        2108.0,
+        236.0,
+        2770.0
+      ],
+      "reachable": true,
+      "expected": {
+        "mean": 0.0854,
         "min": 0.0,
-        "max": 0.9833333333333333,
-        "n": 3,
-        "of": 3
+        "max": 0.1343
       },
-      "in_zone": true
+      "share_on_point": {
+        "mean": 0.0028,
+        "min": 0.0,
+        "max": 0.0083
+      }
+    },
+    {
+      "id": "under",
+      "label": "Under the updraft, at cloud base",
+      "rule": "The point under the updraft centre at the highest searched height.",
+      "source": "tempestates",
+      "position": [
+        0.0,
+        0.0,
+        2770.0
+      ],
+      "reachable": true,
+      "expected": {
+        "mean": 0.2837,
+        "min": 0.0,
+        "max": 0.5563
+      },
+      "share_on_point": {
+        "mean": 0.2639,
+        "min": 0.0,
+        "max": 0.6333
+      },
+      "time_to_half_s": {
+        "median": 727.3572559155523,
+        "min": 727.3572559155523,
+        "max": 727.3572559155523,
+        "n": 1,
+        "of": 3
+      }
     },
     {
       "id": "leading_edge_rule",
@@ -81,14 +241,16 @@
         2770.0
       ],
       "reachable": true,
-      "share_reached": {
-        "median": 0.0,
+      "expected": {
+        "mean": 0.0011,
         "min": 0.0,
-        "max": 0.0,
-        "n": 3,
-        "of": 3
+        "max": 0.0028
       },
-      "in_zone": false
+      "share_on_point": {
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
     },
     {
       "id": "cloud_model_rule",
@@ -101,26 +263,32 @@
         2770.0
       ],
       "reachable": true,
-      "share_reached": {
-        "median": 0.0,
+      "expected": {
+        "mean": 0.0235,
         "min": 0.0,
-        "max": 0.0,
-        "n": 3,
-        "of": 3
+        "max": 0.0438
       },
-      "in_zone": false
+      "share_on_point": {
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
     }
   ],
   "member_best": [
-    null,
     [
-      0.0,
-      1000.0,
+      700.0,
+      3280.0,
       2770.0
     ],
     [
-      0.0,
-      1000.0,
+      -236.0,
+      2108.0,
+      2770.0
+    ],
+    [
+      -236.0,
+      2108.0,
       2770.0
     ]
   ],
@@ -138,53 +306,50 @@
     "sounding_source": "observed: IGRA v2 radiosonde USM00072265 (31.9425 N, 102.1891 W, 874 m), 2025-08-04 00 UTC (released 2304 UTC); 135 of 376 levels kept up to 16000 m above ground; 0 heights filled hypsometrically"
   },
   "grid": {
-    "x": [
-      -2000.0,
-      -1000.0,
+    "heading_deg": 128.6071346035531,
+    "along": [
+      -3000.0,
+      -1500.0,
       0.0,
-      1000.0,
-      2000.0
+      1500.0,
+      3000.0
     ],
-    "y": [
-      -2000.0,
-      -1000.0,
+    "across": [
+      -3000.0,
+      -1500.0,
       0.0,
-      1000.0,
-      2000.0
+      1500.0,
+      3000.0
     ],
     "z": [
-      2270.0,
+      2170.0,
       2770.0
     ],
     "level": 1,
-    "median_time_s": [
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      721.815185546875,
-      681.2972412109375,
-      709.545166015625,
-      null,
-      914.7764892578125,
-      769.6430053710938,
-      707.6685791015625,
-      740.6393432617188,
-      null
-    ],
-    "near_best_share": [
+    "share": [
+      0.0,
+      0.0056,
+      0.0,
+      0.0,
+      0.0,
+      0.0111,
+      0.2056,
+      0.0389,
+      0.0,
+      0.0,
+      0.2,
+      0.5389,
+      0.3,
+      0.0,
+      0.0,
+      0.2889,
+      0.4667,
+      0.4278,
+      0.0,
+      0.0,
+      0.0167,
+      0.2111,
+      0.1278,
       0.0,
       0.0,
       0.0,
@@ -197,48 +362,100 @@
       0.0,
       0.0,
       0.0,
+      0.2944,
+      0.5278,
+      0.2944,
+      0.0056,
       0.0,
+      0.6667,
+      0.6667,
+      0.6444,
+      0.0056,
       0.0,
+      0.6389,
+      0.6778,
+      0.5944,
       0.0,
-      0.0,
-      0.6666666666666666,
-      0.6666666666666666,
-      0.3333333333333333,
-      0.0,
-      0.0,
-      0.0,
-      0.6666666666666666,
-      0.6666666666666666,
       0.0
     ],
-    "in_zone": [
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      true,
-      true,
-      false,
-      false,
-      false,
-      false,
-      true,
-      true,
-      false
+    "expected": [
+      0.0047,
+      0.0242,
+      0.0079,
+      0.0007,
+      0.0,
+      0.046,
+      0.176,
+      0.082,
+      0.0091,
+      0.0,
+      0.139,
+      0.4104,
+      0.2683,
+      0.039,
+      0.0,
+      0.1516,
+      0.4029,
+      0.3229,
+      0.0518,
+      0.0,
+      0.0374,
+      0.1234,
+      0.0977,
+      0.0145,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0255,
+      0.0666,
+      0.0404,
+      0.0056,
+      0.0001,
+      0.1822,
+      0.4229,
+      0.2837,
+      0.0448,
+      0.0007,
+      0.319,
+      0.6357,
+      0.5104,
+      0.0854,
+      0.0007,
+      0.1737,
+      0.3307,
+      0.2681,
+      0.0435,
+      0.0001
     ],
     "reachable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
       true,
       true,
       true,
@@ -268,22 +485,25 @@
   },
   "text": {
     "decision": "Go",
-    "reason": "A point within your drone's reach gets half the flare to the seeding level.",
-    "location": "1.0 km N of the updraft centre, on the cell's left flank (31.9515° N, 102.1891° W).",
+    "reason": "At least 25 % of the flare is expected to reach the seeding level, allowing for your position error.",
+    "plan": "Release behind the cell, 2.1 km from the updraft centre, at 9,090 ft above ground.",
+    "location": "2.1 km N of the updraft centre: 1.5 km behind, 1.5 km left (31.9615° N, 102.1916° W if you light it now).",
     "altitude": "9,090 ft above ground (2770 m); 11,960 ft above sea level.",
-    "when": "Light the flare when you reach the point.",
-    "effect": "Half the flare reaches the seeding level (−5 to −15 °C) about 11 min after lighting (10 to 11 min in 2 of 3 storm variations).",
-    "confidence": "Medium: 2 of 3 storm variations put their fastest point in the zone; the independent rules' points lie outside it.",
+    "when": "Hover at the point and light the flare when the updraft centre is 2.1 km S of you.",
+    "effect": "With the release up to 1.0 km off the point, about 64 % of the flare reaches the seeding level (−5 to −15 °C) within 20 min (0 % to 98 % over the storm variations). Exactly on the point: 67 %, half of the flare there about 11 min after lighting.",
+    "margin": "At least half of the point's share still arrives with the release off by up to 2.2 km ahead, 1.5 km or more behind, 1.5 km or more left, 2.1 km right, and 1,970 ft or more lower.",
+    "compare": "Expected share with the position error. The plan: 64 %. Get ahead of the cell: 9 %. Under the updraft, at cloud base: 28 %.",
+    "confidence": "Medium: in 2 of 3 storm variations the point does nearly as well as their own best; the independent rules' points do worse.",
     "basis": "Model guidance from Midland radiosonde, 2025-08-04 00 UTC. Field trials pending.",
     "why": [
-      "The model releases the flare at 50 points within 2 km of the cell, at 2 heights up to 9,090 ft above ground, and times how long half of it takes to reach the seeding level (−5 to −15 °C).",
-      "The release point is the fastest. The zone holds the points within 10 % of the fastest time in at least half of the 3 storm variations.",
+      "The model lights the flare at 50 points around the cell, from 3.0 km behind to 3.0 km ahead of the updraft centre and 3.0 km to each side, at 2 heights up to 9,090 ft above ground, in 3 storm variations, and counts the share that reaches the seeding level (−5 to −15 °C) within 20 min.",
+      "You may be up to 1.0 km off the updraft. The point is the one with the highest average share over every release within that distance of it, so a point at the edge of the updraft's reach loses to one with room on every side.",
       "The cell's motion moves the answer most: run the case again when the motion changes."
     ]
   },
   "case": {
     "format": "tempestates-case",
-    "version": 1,
+    "version": 2,
     "name": "Midland radiosonde, 2025-08-04 00 UTC",
     "ground_elevation_m": 874.0,
     "cell": {
@@ -291,6 +511,7 @@
         "lat": 31.9425,
         "lon": -102.1891
       },
+      "position_error_m": 1000.0,
       "motion_m_s": [
         5.31,
         -4.24
@@ -1718,14 +1939,17 @@
       "motion_offset_m_s": 2.0
     },
     "search": {
-      "half_width_m": 2000.0,
-      "spacing_m": 1000.0,
+      "ahead_m": 3000.0,
+      "behind_m": 3000.0,
+      "side_m": 3000.0,
+      "spacing_m": 1500.0,
       "levels": 2,
-      "level_spacing_m": 500.0,
+      "level_spacing_m": 600.0,
       "members": 3,
       "particles": 60,
       "check_particles": 120,
       "duration_s": 1200.0
-    }
+    },
+    "go_min_share": 0.25
   }
 }

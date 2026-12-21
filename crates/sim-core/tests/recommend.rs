@@ -1,12 +1,13 @@
-//! The operator's answer (docs/EPIC-SIMPLIFY.md, S1): a case gives the same recommendation
-//! however it is computed, the release point is the search's fastest point, and the
-//! drone envelope, the cell's stage, and the severe limits set the decision.
+//! The operator's answer (docs/EPIC-SIMPLIFY.md): a case gives the same recommendation
+//! however it is computed; the aim is the point with the highest expected share; the
+//! margins and offsets agree with the share field; and the drone envelope, the cell's
+//! stage, the severe limits, and the Go threshold set the decision.
 
 use sim_core::recommend::{
-    leading_edge_release, Case, Decision, Job, LatLon, Search, Stage, M_PER_FT,
+    leading_edge_release, Case, Decision, Job, LatLon, Search, Stage, MARGIN_FRACTION, M_PER_FT,
 };
-use sim_core::sweep::{near_best, NEAR_BEST};
-use sim_core::Recommendation;
+use sim_core::sweep::{metrics_of, METRICS};
+use sim_core::{Recommendation, Sim};
 
 fn case_from(path: &str) -> Case {
     let text =
@@ -18,7 +19,9 @@ fn case_from(path: &str) -> Case {
 fn small() -> Case {
     let mut c = case_from("examples/cases/maf-20250804.case.json");
     c.search = Search {
-        half_width_m: 3000.0,
+        ahead_m: 3000.0,
+        behind_m: 3000.0,
+        side_m: 3000.0,
         spacing_m: 1500.0,
         levels: 2,
         members: 3,
@@ -38,7 +41,7 @@ fn example_cases_parse() {
     for name in ["maf-20250804", "maf-20250804-hrrr", "wk82"] {
         let c = case_from(&format!("examples/cases/{name}.case.json"));
         assert!(!c.levels().is_empty(), "{name}");
-        c.search_spec().unwrap();
+        assert!(c.lattice().unwrap().n_points() > 0, "{name}");
     }
 }
 
@@ -54,50 +57,114 @@ fn same_answer_for_any_step_size() {
     assert_eq!(back, whole);
 }
 
+/// The grid runs along the cell motion: "ahead" points the way the cell moves, "left" is
+/// 90° counterclockwise from it, and the two frames convert back and forth.
 #[test]
-fn release_is_the_searchs_fastest_point() {
+fn grid_is_aligned_with_the_cell_motion() {
+    let c = small();
+    let lat = c.lattice().unwrap();
+    let [u, v] = c.cell.motion_m_s;
+    let s = u.hypot(v);
+    let en = lat.east_north(1000.0, 0.0);
+    assert!((en[0] - 1000.0 * u / s).abs() < 1e-9 && (en[1] - 1000.0 * v / s).abs() < 1e-9);
+    let left = lat.east_north(0.0, 1000.0);
+    assert!((left[0] + 1000.0 * v / s).abs() < 1e-9 && (left[1] - 1000.0 * u / s).abs() < 1e-9);
+    let back = lat.along_across(lat.east_north(1234.0, -567.0));
+    assert!((back[0] - 1234.0).abs() < 1e-9 && (back[1] + 567.0).abs() < 1e-9);
+}
+
+/// The share field is the mean of the search runs, and with no position error the aim is
+/// the reachable point with the highest share.
+#[test]
+fn aim_is_the_best_point_of_the_share_field() {
+    let mut c = small();
+    c.cell.position_error_m = 0.0;
+    let rec = run(&c);
+    let job = Job::new(c.clone()).unwrap();
+    let nm = c.search.members;
+    let col = METRICS
+        .iter()
+        .position(|&m| m == "frac_reached_window")
+        .unwrap();
+    let share: Vec<f64> = (0..job.lattice().n_points())
+        .map(|i| {
+            (0..nm)
+                .map(|m| {
+                    let mut sim = Sim::new(job.search_config(i * nm + m)).unwrap();
+                    sim.run();
+                    metrics_of(&sim.summary())[col].unwrap_or(0.0)
+                })
+                .sum::<f64>()
+                / nm as f64
+        })
+        .collect();
+    for (i, v) in share.iter().enumerate() {
+        assert!((rec.grid.share[i] - v).abs() < 1e-4, "point {i}");
+        assert_eq!(rec.grid.expected[i], rec.grid.share[i], "point {i}");
+    }
+    let best = (0..share.len())
+        .filter(|&i| rec.grid.reachable[i])
+        .max_by(|&a, &b| share[a].total_cmp(&share[b]).then(b.cmp(&a)))
+        .unwrap();
+    let r = rec.release.as_ref().expect("the Midland case delivers");
+    assert_eq!([r.east_m, r.north_m, r.agl_m], job.lattice().point(best));
+    assert_eq!(rec.choices[0].position, Some(job.lattice().point(best)));
+    assert_eq!(rec.decision, Decision::Go);
+}
+
+/// With a position error the expected share is an average over the disc: never above the
+/// best share on the level, and the aim's is the one the answer reports.
+#[test]
+fn expected_share_averages_over_the_position_error() {
     let c = small();
     let rec = run(&c);
-    let spec = c.search_spec().unwrap();
-    let map = spec.run_all().unwrap();
-    let times = &map.member_values["time_to_half_in_window_s"];
-    let nm = spec.members;
-    // Median over the variations, a variation that does not deliver counting as slowest.
-    let median = |i: usize| {
-        let mut v: Vec<f64> = times[i]
-            .iter()
-            .map(|t| t.map_or(f64::INFINITY, f64::from))
-            .collect();
-        v.sort_by(f64::total_cmp);
-        if nm % 2 == 1 {
-            v[nm / 2]
-        } else {
-            0.5 * (v[nm / 2 - 1] + v[nm / 2])
+    let g = &rec.grid;
+    let per_level = g.along.len() * g.across.len();
+    for k in 0..g.z.len() {
+        let lvl = k * per_level..(k + 1) * per_level;
+        let top = g.share[lvl.clone()].iter().copied().fold(0.0, f64::max);
+        for i in lvl {
+            assert!(g.expected[i] <= top + 1e-4, "point {i}");
         }
-    };
-    let best = (0..spec.n_points())
-        .filter(|&i| median(i).is_finite())
-        .min_by(|&a, &b| median(a).total_cmp(&median(b)).then(a.cmp(&b)))
-        .expect("the Midland case delivers");
-    let r = rec.release.as_ref().expect("a release point");
-    assert_eq!([r.east_m, r.north_m, r.agl_m], spec.point(best));
-    assert_eq!(rec.guidance[0].position, Some(spec.point(best)));
-    // The zone holds the release point, and each zone point is near the best in at least
-    // half of the variations.
-    let near = near_best(times, spec.n_points(), nm, NEAR_BEST, true);
-    assert!(rec.zone.contains(&[r.east_m, r.north_m]));
-    for z in &rec.zone {
-        let i = (0..spec.n_points())
-            .find(|&i| {
-                let p = spec.point(i);
-                p[0] == z[0] && p[1] == z[1] && p[2] == r.agl_m
-            })
-            .unwrap();
-        let n = near[i].iter().filter(|b| **b == Some(true)).count();
-        assert!(2 * n >= nm, "zone point {z:?} near the best in {n} of {nm}");
     }
-    assert_eq!(rec.decision, Decision::Go);
-    assert!(rec.text.altitude.contains("ft above ground"));
+    let r = rec.release.as_ref().unwrap();
+    let i = (0..g.share.len())
+        .find(|&i| {
+            let a = g.along[i % g.along.len()];
+            let cc = g.across[(i / g.along.len()) % g.across.len()];
+            a == r.ahead_m && cc == r.left_m && g.z[i / per_level] == r.agl_m
+        })
+        .unwrap();
+    assert_eq!(rec.expected.unwrap().mean, g.expected[i]);
+}
+
+/// Every offset closer than a direction's margin keeps at least the margin fraction of the
+/// aim's share.
+#[test]
+fn offsets_agree_with_the_margins() {
+    let rec = run(&small());
+    let g = &rec.grid;
+    let r = rec.release.as_ref().unwrap();
+    let per_level = g.along.len() * g.across.len();
+    let ia = g.along.iter().position(|&a| a == r.ahead_m).unwrap();
+    let ic = g.across.iter().position(|&c| c == r.left_m).unwrap();
+    let aim_share = g.share[ia + g.along.len() * ic + g.level * per_level];
+    for m in &rec.margins {
+        let limit = m.distance_m.unwrap_or(f64::INFINITY);
+        for o in rec.offsets.iter().filter(|o| o.direction == m.direction) {
+            if let Some(s) = o.share {
+                if o.distance_m < limit - 50.0 {
+                    assert!(
+                        s >= MARGIN_FRACTION * aim_share - 1e-4,
+                        "{} {} m: {s} vs {aim_share}",
+                        o.direction,
+                        o.distance_m
+                    );
+                }
+            }
+        }
+    }
+    assert!(rec.text.margin.contains("ahead") && rec.text.margin.contains("lower"));
 }
 
 #[test]
@@ -112,13 +179,15 @@ fn ceiling_caps_the_release_height() {
     if let Some(r) = &rec.release {
         assert!(r.agl_m <= ceiling_agl + 1e-6);
     }
+    assert_eq!(rec.choices[2].id, "under");
+    assert_eq!(rec.choices[2].position, Some([0.0, 0.0, 1500.0]));
     // A ceiling below the lowest ignition height is not a case.
     c.drone.ceiling_ft_msl = (50.0 + c.ground_elevation_m) / M_PER_FT;
     assert!(c.validate().is_err());
 }
 
 #[test]
-fn stage_severe_limits_and_range_set_the_decision() {
+fn stage_limits_range_and_threshold_set_the_decision() {
     let mut c = small();
     c.cell.stage = Stage::Decaying;
     let rec = run(&c);
@@ -139,7 +208,19 @@ fn stage_severe_limits_and_range_set_the_decision() {
     let rec = run(&c);
     assert_eq!(rec.decision, Decision::NoGo);
     assert!(rec.release.is_none());
-    assert!(rec.text.reason.contains("range"));
+    assert!(rec.text.reason.contains("range"), "{}", rec.text.reason);
+
+    // A threshold no point meets.
+    let mut c = small();
+    c.go_min_share = 1.0;
+    let rec = run(&c);
+    assert_eq!(rec.decision, Decision::NoGo);
+    assert!(rec.release.is_none());
+    assert!(
+        rec.text.reason.contains("Go needs 100 %"),
+        "{}",
+        rec.text.reason
+    );
 }
 
 #[test]

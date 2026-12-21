@@ -81,7 +81,9 @@ fn recommendation_is_identical_for_any_thread_count() {
     .unwrap();
     let mut case = Case::from_json(&text).unwrap();
     case.search = Search {
-        half_width_m: 2000.0,
+        ahead_m: 2000.0,
+        behind_m: 2000.0,
+        side_m: 2000.0,
         spacing_m: 1000.0,
         levels: 2,
         members: 3,

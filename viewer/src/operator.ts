@@ -7,12 +7,15 @@ import mafCase from "../../examples/cases/maf-20250804.case.json?raw";
 import mafHrrrCase from "../../examples/cases/maf-20250804-hrrr.case.json?raw";
 import wk82Case from "../../examples/cases/wk82.case.json?raw";
 import { drawAnswerMap } from "./answermap";
-import type { Case, Flare, Guidance, LatLon, Rec } from "./rectypes";
+import type { Case, Choice, Direction, Flare, LatLon, Rec } from "./rectypes";
 import type { FromRecommendWorker, ToRecommendWorker } from "./recommendworker";
 
 const FT = 0.3048;
 const KT = 1852 / 3600;
 const DEFAULT_CEILING_FT = 18000;
+/** The engine's defaults for a case that leaves these out (sim_core::recommend). */
+const DEFAULT_POSITION_ERROR_M = 1000;
+const DEFAULT_GO_MIN_SHARE = 0.25;
 /** Burn time used for a flare whose catalogue entry gives none, s (the example cases' value). */
 const FALLBACK_BURN_S = 60;
 
@@ -111,6 +114,8 @@ function loadCase(c: Case): void {
   for (const r of document.querySelectorAll<HTMLInputElement>("input[name=stage]")) r.checked = r.value === c.cell.stage;
   setNum("cell-lat", c.cell.position?.lat, 4);
   setNum("cell-lon", c.cell.position?.lon, 4);
+  setNum("pos-err", c.cell.position_error_m ?? DEFAULT_POSITION_ERROR_M);
+  setNum("go-min", 100 * (c.go_min_share ?? DEFAULT_GO_MIN_SHARE));
   setNum("ceiling-ft", c.drone?.ceiling_ft_msl ?? DEFAULT_CEILING_FT);
   setNum("range-km", c.drone?.range_km, 1);
   setNum("launch-lat", c.drone?.launch?.lat, 4);
@@ -145,6 +150,8 @@ function buildCase(): Case {
     if (pos) c.cell.position = pos;
     else delete c.cell.position;
   }
+  if (has("pos-err")) c.cell.position_error_m = Math.max(0, num("pos-err") ?? DEFAULT_POSITION_ERROR_M);
+  if (has("go-min")) c.go_min_share = Math.min(1, Math.max(0, (num("go-min") ?? 100 * DEFAULT_GO_MIN_SHARE) / 100));
   c.drone = { ...(c.drone ?? {}) };
   if (has("ceiling-ft")) c.drone.ceiling_ft_msl = num("ceiling-ft") ?? DEFAULT_CEILING_FT;
   if (has("range-km")) {
@@ -192,7 +199,7 @@ function busy(on: boolean): void {
   $<HTMLProgressElement>("progress").hidden = !on;
   if (on) {
     $<HTMLProgressElement>("progress").value = 0;
-    $("status").textContent = "Releasing the flare at every search point…";
+    $("status").textContent = "Lighting the flare at every search point…";
     document.body.dataset.answer = "running";
   }
 }
@@ -222,15 +229,25 @@ async function run(): Promise<void> {
 
 // ---- the answer -------------------------------------------------------------------------
 
-const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-const compass = (e: number, n: number) => COMPASS[Math.round(((((Math.atan2(e, n) * 180) / Math.PI + 360) % 360) / 22.5)) % 16];
 const fmtFt = (m: number) => `${(Math.round(m / FT / 10) * 10).toLocaleString("en-US")} ft`;
 const mins = (s: number) => `${Math.max(1, Math.round(s / 60))}`;
 const minus = (x: number) => x.toFixed(0).replace("-", "−");
+const pct = (x: number) => `${Math.round(100 * x)} %`;
+const dist = (m: number) => (m < 950 ? `${Math.round(m / 50) * 50} m` : `${(m / 1000).toFixed(1)} km`);
 
-function where(p: [number, number, number]): string {
-  const d = Math.hypot(p[0], p[1]);
-  return d < 1 ? "At the updraft centre" : `${(d / 1000).toFixed(1)} km ${compass(p[0], p[1])}`;
+/** Along the motion and across it (left positive), m, of a point east and north of the updraft. */
+function alongAcross(a: Rec, e: number, n: number): [number, number] {
+  const h = (a.grid.heading_deg * Math.PI) / 180;
+  const ux = Math.sin(h), uy = Math.cos(h);
+  return [e * ux + n * uy, -e * uy + n * ux];
+}
+
+function relative(a: Rec, p: [number, number, number]): string {
+  const [al, ac] = alongAcross(a, p[0], p[1]);
+  const parts: string[] = [];
+  if (Math.abs(al) >= 50) parts.push(`${dist(Math.abs(al))} ${al > 0 ? "ahead" : "behind"}`);
+  if (Math.abs(ac) >= 50) parts.push(`${dist(Math.abs(ac))} ${ac > 0 ? "left" : "right"}`);
+  return parts.length ? parts.join(", ") : "At the updraft centre";
 }
 
 function launchOffset(c: Case): [number, number] | undefined {
@@ -238,6 +255,13 @@ function launchOffset(c: Case): [number, number] | undefined {
   if (!cell || !l) return undefined;
   const k = (Math.PI / 180) * 6371008.8;
   return [(l.lon - cell.lon) * k * Math.cos((cell.lat * Math.PI) / 180), (l.lat - cell.lat) * k];
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
 }
 
 function render(): void {
@@ -250,74 +274,143 @@ function render(): void {
   box.dataset.decision = a.decision;
   $("decision").textContent = a.text.decision;
   $("reason").textContent = a.text.reason;
+  $("plan").textContent = a.text.plan;
   $("where").textContent = a.release ? a.text.location : "—";
   $("altitude").textContent = a.release ? a.text.altitude : "—";
   $("when").textContent = a.text.when;
   $("effect").textContent = a.release ? a.text.effect : "—";
+  $("margin").textContent = a.release ? a.text.margin : "—";
+  renderOptions(a);
   $("confidence").textContent = a.text.confidence || "—";
   $("basis").textContent = a.text.basis;
-  $("why").replaceChildren(
-    ...a.text.why.map((s) => {
-      const li = document.createElement("li");
-      li.textContent = s;
-      return li;
-    }),
-  );
+  $("why").replaceChildren(...a.text.why.map((s) => el("li", s)));
+  renderOffsets(a);
   drawMap();
   renderAdvanced();
 }
 
+/** The plan, getting ahead, and under the updraft: expected share with the position error. */
+function renderOptions(a: Rec): void {
+  const rows: HTMLTableRowElement[] = [];
+  const planPos = a.release ? a.choices[0].position?.join() : undefined;
+  for (const id of ["aim", "ahead", "under"] as const) {
+    const ch = a.choices.find((c) => c.id === id);
+    if (!ch || !ch.position) continue;
+    if (id === "aim" && !a.release) continue;
+    const same = id !== "aim" && ch.position.join() === planPos;
+    if (same && id === "ahead") continue;
+    const tr = el("tr");
+    if (same) tr.dataset.plan = "";
+    tr.append(el("td", id === "aim" ? "This plan" : ch.label));
+    tr.append(el("td", !ch.reachable ? "out of reach" : ch.expected ? pct(ch.expected.mean) : "—", "num"));
+    rows.push(tr);
+  }
+  $("options").replaceChildren(...rows);
+}
+
+const DIRS: Direction[] = ["ahead", "behind", "left", "right", "lower", "higher"];
+
+function renderOffsets(a: Rec): void {
+  $("off").hidden = !a.release;
+  if (!a.release) {
+    $("offsets").replaceChildren();
+    $("column").replaceChildren();
+    return;
+  }
+  const g = a.grid;
+  const na = g.along.length, nc = g.across.length;
+  const ia = g.along.indexOf(a.release.ahead_m), ic = g.across.indexOf(a.release.left_m);
+  const here = g.share[ia + na * (ic + nc * g.level)];
+  $("off-here").textContent = pct(here);
+  const horiz = [...new Set(a.offsets.filter((o) => o.direction === "ahead").map((o) => o.distance_m))];
+  const vert = [...new Set(a.offsets.filter((o) => o.direction === "lower").map((o) => o.distance_m))];
+  const header = (cols: string[]) => {
+    const tr = el("tr");
+    tr.append(el("th", "Off by"), ...cols.map((c) => el("th", c, "num")));
+    return tr;
+  };
+  const thead = el("thead");
+  thead.append(header(horiz.map(dist)));
+  const tbody = el("tbody");
+  for (const d of DIRS) {
+    const vertical = d === "lower" || d === "higher";
+    if (d === "lower") tbody.append(header(vert.map(fmtFt)));
+    const tr = el("tr");
+    tr.append(el("td", `${d[0].toUpperCase()}${d.slice(1)}`));
+    for (const dm of vertical ? vert : horiz) {
+      const o = a.offsets.find((x) => x.direction === d && x.distance_m === dm);
+      const v = o?.share;
+      const td = el("td", v == null ? (vertical ? (d === "higher" ? "in cloud" : "below search") : "outside search") : pct(v), "num");
+      if (v != null && v < 0.5 * here) td.classList.add("text-ink-faint");
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  $("offsets").replaceChildren(thead, tbody);
+  // The share at each searched height straight above or below the plan.
+  const rows: HTMLElement[] = [];
+  for (let k = g.z.length - 1; k >= 0; k--) {
+    const v = g.share[ia + na * (ic + nc * k)];
+    const row = el("div", undefined, "row");
+    if (k === g.level) row.dataset.plan = "";
+    const bar = el("div", undefined, "bar");
+    const fill = el("span");
+    fill.style.width = `${Math.round(100 * v)}%`;
+    bar.append(fill);
+    row.append(el("span", fmtFt(g.z[k]), "label"), bar, el("span", pct(v), "val"));
+    rows.push(row);
+  }
+  $("column").replaceChildren(...rows);
+}
+
 function drawMap(): void {
   if (!answer) return;
+  const r = answer.release;
+  $("map-title").textContent = r
+    ? `Share reaching the seeding level, released at ${fmtFt(r.agl_m)} above ground`
+    : `Share reaching the seeding level, released at ${fmtFt(answer.grid.z[answer.grid.level])} above ground`;
   const legend = drawAnswerMap($<HTMLCanvasElement>("map"), answer, {
     advanced: advanced(),
-    updraftRadius: answer.case.base.storm.updraft_radius,
+    withError: advanced() && input("map-error").checked,
     launch: launchOffset(answer.case),
   });
   $("legend").replaceChildren(
     ...legend.map((l) => {
-      const [style, text] = l.split("|");
-      const s = document.createElement("span");
-      s.setAttribute("style", style);
-      s.textContent = text;
+      const s = el("span", l.text);
+      s.setAttribute("style", l.style);
       return s;
     }),
   );
 }
 
 function cell(text: string, sub?: string, cls?: string): HTMLTableCellElement {
-  const td = document.createElement("td");
-  if (cls) td.className = cls;
+  const td = el("td", undefined, cls);
   td.append(text);
-  if (sub) {
-    const s = document.createElement("span");
-    s.className = "sub";
-    s.textContent = sub;
-    td.append(s);
-  }
+  if (sub) td.append(el("span", sub, "sub"));
   return td;
 }
 
-function compareRow(g: Guidance, limitMin: string): HTMLTableRowElement {
-  const tr = document.createElement("tr");
-  tr.append(cell(g.label, `${g.rule} Source: ${g.source}.`));
-  if (!g.position) {
-    const td = cell(g.note ?? "—");
-    td.colSpan = 4;
+function compareRow(a: Rec, ch: Choice, limitMin: string): HTMLTableRowElement {
+  const tr = el("tr");
+  tr.append(cell(ch.id === "aim" ? "This plan" : ch.label, `${ch.rule} Source: ${ch.source}.`));
+  if (!ch.position) {
+    const td = cell(ch.note ?? "—");
+    td.colSpan = 5;
     tr.append(td);
     return tr;
   }
-  tr.append(cell(where(g.position), g.reachable ? undefined : g.note));
-  tr.append(cell(fmtFt(g.position[2]), "above ground", "num"));
-  const t = g.time_to_half_s;
+  tr.append(cell(relative(a, ch.position), ch.reachable ? undefined : ch.note));
+  tr.append(cell(fmtFt(ch.position[2]), "above ground", "num"));
+  const e = ch.expected;
+  tr.append(cell(e ? pct(e.mean) : "—", e ? `${pct(e.min)}–${pct(e.max)}` : "not on a searched height", "num"));
+  const s = ch.share_on_point;
+  tr.append(cell(s ? pct(s.mean) : "—", s ? `${pct(s.min)}–${pct(s.max)}` : undefined, "num"));
+  const t = ch.time_to_half_s;
   tr.append(
     t && 2 * t.n >= t.of
       ? cell(`${mins(t.median)} min`, `${mins(t.min)}–${mins(t.max)} min, ${t.n} of ${t.of} variations`, "num")
-      : cell(`over ${limitMin} min`, t ? `${t.n} of ${t.of} variations within ${limitMin} min` : `0 of ${answer!.confidence?.members ?? "?"} variations`, "num"),
+      : cell(`over ${limitMin} min`, t ? `${t.n} of ${t.of} variations within ${limitMin} min` : `in none of ${a.case.search?.members ?? 4} variations`, "num"),
   );
-  const s = g.share_reached;
-  tr.append(cell(s ? `${Math.round(100 * s.median)} %` : "—", s ? `${Math.round(100 * s.min)}–${Math.round(100 * s.max)} %` : undefined, "num"));
-  tr.append(cell(g.in_zone ? "Yes" : "No"));
   return tr;
 }
 
@@ -325,41 +418,34 @@ function renderAdvanced(): void {
   const a = answer;
   if (!a) return;
   const limitMin = mins(a.case.search?.duration_s ?? 1200);
-  const head = document.createElement("tr");
-  for (const h of ["Source", "Where", "Altitude", "Half at the seeding level", `Share there in ${limitMin} min`, "In the zone"]) {
-    const th = document.createElement("th");
-    th.textContent = h;
-    head.append(th);
-  }
-  const thead = document.createElement("thead");
+  const head = el("tr");
+  for (const h of ["Point", "Where", "Altitude", "Expected, with your error", `On the point, in ${limitMin} min`, "Half at the seeding level"]) head.append(el("th", h));
+  const thead = el("thead");
   thead.append(head);
-  const tbody = document.createElement("tbody");
-  for (const g of a.guidance) tbody.append(compareRow(g, limitMin));
+  const tbody = el("tbody");
+  for (const ch of a.choices) tbody.append(compareRow(a, ch, limitMin));
   $("compare").replaceChildren(thead, tbody);
 
   const s = a.setting;
   const c = a.confidence;
-  const grid = a.grid;
+  const g = a.grid;
+  const spacing = g.along.length > 1 ? g.along[1] - g.along[0] : 0;
+  const err = a.case.cell.position_error_m ?? DEFAULT_POSITION_ERROR_M;
   const rows: [string, string][] = [
-    ["Storm variations", c ? `${c.members} run; ${c.members_delivering} deliver; ${c.members_in_zone} have their fastest point in the zone` : `${a.member_best.length} run; none deliver`],
+    ["Storm variations", c ? `${c.members} run; in ${c.members_agreeing} the plan does at least 80 % as well as their own best point` : `${a.member_best.length} run`],
+    ["Position error", `${dist(err)}: the expected share averages every release within this distance of a point`],
+    ["Go threshold", `${pct(a.case.go_min_share ?? DEFAULT_GO_MIN_SHARE)} expected at the seeding level`],
     ["Cloud base", `${fmtFt(s.cloud_base_agl_m)} above ground (${Math.round(s.cloud_base_agl_m)} m)`],
     ["Drone ceiling", `${fmtFt(s.ceiling_agl_m)} above ground`],
     ["Seeding level", `${minus(s.window_c[1])} to ${minus(s.window_c[0])} °C`],
     ["CAPE", s.cape_j_kg != null ? `${Math.round(s.cape_j_kg).toLocaleString("en-US")} J/kg` : "—"],
     ["0–6 km shear", `${(s.bulk_shear_0_6km_m_s / KT).toFixed(0)} kt (${s.bulk_shear_0_6km_m_s.toFixed(1)} m/s)`],
     ["Severe-storm limits", s.severe_screen],
-    ["Search", `${grid.x.length} × ${grid.y.length} points, ${(a.zone_cell_m / 1000).toFixed(1)} km apart, at ${grid.z.map((z) => fmtFt(z)).join(", ")} above ground`],
+    ["Search", `${g.along.length} × ${g.across.length} points along and across the cell's track, ${dist(spacing)} apart, at ${g.z.map((z) => fmtFt(z)).join(", ")} above ground; the drone hovers`],
     ["Sounding", s.sounding_source ?? a.case.name],
   ];
   $("numbers").replaceChildren(
-    ...rows.flatMap(([k, v]) => {
-      const dt = document.createElement("dt");
-      dt.className = "t-label text-ink-faint";
-      dt.textContent = k;
-      const dd = document.createElement("dd");
-      dd.textContent = v;
-      return [dt, dd];
-    }),
+    ...rows.flatMap(([k, v]) => [el("dt", k, "t-label text-ink-faint"), el("dd", v)]),
   );
 }
 
@@ -424,6 +510,7 @@ $("inputs").addEventListener("input", (e) => {
   markStale();
 });
 input("advanced-toggle").addEventListener("change", applyAdvanced);
+input("map-error").addEventListener("change", drawMap);
 $("save-case").addEventListener("click", () => download("case.json", JSON.stringify(buildCase(), null, 2) + "\n"));
 $("save-answer").addEventListener("click", () => answer && download("answer.json", JSON.stringify(answer, null, 2) + "\n"));
 window.addEventListener("resize", drawMap);

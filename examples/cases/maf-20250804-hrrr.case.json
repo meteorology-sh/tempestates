@@ -1,6 +1,6 @@
 {
   "format": "tempestates-case",
-  "version": 1,
+  "version": 2,
   "name": "HRRR analysis at Midland, 2025-08-04 00 UTC",
   "ground_elevation_m": 874.0,
   "cell": {

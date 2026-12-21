@@ -123,18 +123,20 @@ pub fn run_recommendation(
     progress: impl Fn(f64) + Sync,
 ) -> Result<Recommendation, ConfigError> {
     let mut job = Job::new(case)?;
-    let spec = job.spec().clone();
-    let nm = spec.members;
-    let search_total = spec.n_points() * nm;
-    let w_search = search_total * spec.base.particles;
+    let search_total = job.search_total();
+    let configs: Vec<_> = (0..search_total).map(|k| job.search_config(k)).collect();
     let results: Vec<RunMetrics> = par_map(
         search_total,
         threads,
-        |k| spec.run(k / nm, k % nm),
-        |d| progress((d * spec.base.particles) as f64 / w_search as f64 * 0.9),
+        |k| {
+            let mut sim = Sim::new(configs[k].clone())?;
+            sim.run();
+            Ok(metrics_of(&sim.summary()))
+        },
+        |d| progress(d as f64 / search_total as f64 * 0.9),
     )
     .into_iter()
-    .collect::<Result<_, _>>()?;
+    .collect::<Result<_, ConfigError>>()?;
     job.set_search(results)?;
     let configs = job.check_configs();
     let n = configs.len();
