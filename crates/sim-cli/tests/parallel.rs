@@ -70,3 +70,28 @@ fn thread_count_does_not_change_the_dose_field() {
         );
     }
 }
+
+#[test]
+fn recommendation_is_identical_for_any_thread_count() {
+    use sim_core::recommend::{Case, Job, Search};
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/cases/maf-20250804.case.json"
+    ))
+    .unwrap();
+    let mut case = Case::from_json(&text).unwrap();
+    case.search = Search {
+        half_width_m: 2000.0,
+        spacing_m: 1000.0,
+        levels: 2,
+        members: 3,
+        particles: 40,
+        check_particles: 80,
+        ..Search::default()
+    };
+    let serial = Job::new(case.clone()).unwrap().run().unwrap();
+    for threads in [1, 3] {
+        let par = sim_cli::run_recommendation(case.clone(), threads, |_| {}).unwrap();
+        assert_eq!(par, serial, "{threads} threads");
+    }
+}

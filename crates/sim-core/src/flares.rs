@@ -7,9 +7,11 @@
 //! concentrations. Every number here is from the cited full text in Oracle; a field the
 //! source does not give is `None`, not a guess.
 
+use serde::Serialize;
+
 use crate::config::Agent;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct FlareType {
     /// Catalogue id used in `source.flare`.
     pub id: &'static str,

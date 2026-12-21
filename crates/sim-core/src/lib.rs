@@ -16,6 +16,7 @@ pub mod config;
 pub mod dose;
 pub mod flares;
 pub mod flow;
+pub mod recommend;
 pub mod rng;
 pub mod sim;
 pub mod sweep;
@@ -29,6 +30,7 @@ pub use config::{
 pub use dose::{DoseField, DoseSpec};
 pub use flares::{FlareType, FLARES};
 pub use flow::{Flow, KinematicStorm};
+pub use recommend::{Case, Recommendation};
 pub use sim::{
     Aerosol, AgiSummary, Attribute, BackgroundRatio, CcnIncrement, DoseParticle, Fate, IceNuclei,
     LifecycleSummary, Quantiles, SchemePair, Sim, Sinks, Summary, V1Summary,
