@@ -206,3 +206,54 @@ fn a_sounding_with_no_cape_says_so() {
         r.text.reason
     );
 }
+
+#[test]
+fn an_elevated_storm_is_searched_from_its_inflow_height() {
+    // Near Austin, 2026-12-13 21 UTC (HRRR analysis): cool air at the ground under a warm,
+    // moist layer; a storm here feeds from above that layer. Two dew points above the
+    // temperature are capped at it.
+    let template = include_str!("../../../examples/cases/maf-20250804.case.json");
+    let mut case: serde_json::Value = serde_json::from_str(
+        &data_prep::case_from_hrrr(
+            template,
+            include_str!("data/hrrr-2026121321-f00-austin.tsv"),
+            "elevated",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(case["base"]["thermo"]["source"]
+        .as_str()
+        .unwrap()
+        .ends_with("2 dew points above the temperature set to it"));
+    case["search"] = serde_json::json!({
+        "ahead_m": 3000, "behind_m": 3000, "side_m": 3000, "spacing_m": 1500,
+        "levels": 2, "members": 3, "particles": 60, "check_particles": 120
+    });
+    let case = sim_core::Case::from_json(&case.to_string()).unwrap();
+    let r = sim_core::recommend::Job::new(case).unwrap().run().unwrap();
+    let e = r.setting.elevated.as_ref().expect("elevated");
+    assert_eq!(e.from_agl_m, 1300.0);
+    assert!(
+        e.cape_j_kg > 500.0 && e.cape_j_kg < 800.0,
+        "{}",
+        e.cape_j_kg
+    );
+    // The search used the elevated parcel: its CAPE, a cloud base above the inflow height,
+    // and no release below it.
+    assert_eq!(r.case.base.storm.base, Some(1300.0));
+    assert!((r.setting.cape_j_kg.unwrap() - e.cape_j_kg).abs() <= 0.5);
+    assert!(
+        r.setting.cloud_base_agl_m >= 1300.0,
+        "{}",
+        r.setting.cloud_base_agl_m
+    );
+    assert!(r.grid.z.iter().all(|&z| z >= 1300.0), "{:?}", r.grid.z);
+    assert!(
+        r.text
+            .reason
+            .starts_with("This storm feeds from about 4,270 ft"),
+        "{}",
+        r.text.reason
+    );
+}

@@ -251,3 +251,4 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #36 | HRRR sounding on the operator page (S8): GRIB2 reader in WebAssembly, records read only as far as the grid point from NOAA's archive |
 | #37 | Research view: plan view over the ground in latitude and longitude; drag the flare to re-run from any point |
 | #38 | Research view: scenarios with one-line notes, one-change comparisons and a settings table; the top view moves with the storm and has no latitude or longitude; shorter text |
+| #40 | Elevated storms: an updraft base (`storm.base`) with the parcel lifted from it; the operator answer detects a storm that feeds from above a cool layer and searches from there; HRRR dew points capped at the temperature |

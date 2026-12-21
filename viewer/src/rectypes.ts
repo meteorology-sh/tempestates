@@ -104,6 +104,8 @@ export interface Rec {
     severe_screen: string;
     window_c: [number, number];
     sounding_source?: string;
+    /** The storm feeds from above a cool layer at the ground. */
+    elevated?: { from_agl_m: number; cape_j_kg: number };
   };
   grid: {
     heading_deg: number;

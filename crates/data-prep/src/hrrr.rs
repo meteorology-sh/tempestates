@@ -255,7 +255,7 @@ pub fn environment(c: &Column, max_z_agl: f64) -> Result<Environment, String> {
         sounding: vec![SoundingLevel {
             z: 0.0,
             t_c: r2(t2 - 273.15),
-            td_c: r2(d2 - 273.15),
+            td_c: r2(d2.min(t2) - 273.15),
         }],
         wind: vec![WindLevel {
             z: 10.0,
@@ -269,6 +269,7 @@ pub fn environment(c: &Column, max_z_agl: f64) -> Result<Environment, String> {
         not_rising: 0,
         height_only: 0,
         below_surface: 0,
+        dew_point_capped: usize::from(d2 > t2),
     };
     for p in c.pressure_levels() {
         let Some(gh) = c.get("gh", "isobaricInhPa", p) else {
@@ -291,10 +292,13 @@ pub fn environment(c: &Column, max_z_agl: f64) -> Result<Environment, String> {
                 if env.sounding.last().is_some_and(|l| z <= l.z) {
                     env.not_rising += 1;
                 } else {
+                    // HRRR's relative humidity can exceed 100 %; the dew point is capped
+                    // at the temperature.
+                    env.dew_point_capped += usize::from(td > t);
                     env.sounding.push(SoundingLevel {
                         z,
                         t_c: r2(t - 273.15),
-                        td_c: r2(td - 273.15),
+                        td_c: r2(td.min(t) - 273.15),
                     });
                     env.sounding_p_hpa.push(p);
                 }
@@ -338,7 +342,7 @@ pub fn source_note(c: &Column, env: &Environment, max_z: f64) -> String {
         "model: HRRR {kind} valid {}, cycle {} UTC, from NOAA's HRRR archive on AWS; nearest 3 km grid point \
          {}, {} ({:.1} km from {}, {}), model surface {:.0} m; {} pressure levels kept up to {max_z:.0} m above \
          the model surface, {} below it left out; 2 m temperature and dew point as the surface level; winds \
-         turned from grid to east and north",
+         turned from grid to east and north{}",
         c.valid(),
         c.cycle.replace('T', " "),
         hemi(c.nearest.0, "N", "S"),
@@ -349,6 +353,11 @@ pub fn source_note(c: &Column, env: &Environment, max_z: f64) -> String {
         env.surface_gph_m,
         env.sounding.len() - 1,
         env.below_surface,
+        match env.dew_point_capped {
+            0 => String::new(),
+            1 => "; 1 dew point above the temperature set to it".to_string(),
+            n => format!("; {n} dew points above the temperature set to it"),
+        }
     )
 }
 

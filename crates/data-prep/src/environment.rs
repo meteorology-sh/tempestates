@@ -36,6 +36,9 @@ pub struct Environment {
     /// Pressure levels below the surface (listed by a few radiosonde files; extrapolated
     /// by a model), not used.
     pub below_surface: usize,
+    /// Levels whose dew point was above the temperature (a model's relative humidity over
+    /// 100 %), set to the temperature.
+    pub dew_point_capped: usize,
 }
 
 /// Virtual temperature, K, at temperature `t_c` and dew point `td_c` (°C), pressure `p` hPa.
@@ -118,6 +121,7 @@ pub fn environment(s: &Sounding, max_z_agl: f64) -> Result<Environment, String> 
         not_rising: 0,
         height_only: s.levels.iter().filter(|l| !l.is_pressure_level()).count(),
         below_surface: 0,
+        dew_point_capped: 0,
     };
     let pressure_levels = s.levels.iter().filter(|l| l.is_pressure_level());
     // Levels below the surface (a few files list them) are skipped.
