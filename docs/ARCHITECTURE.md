@@ -115,19 +115,28 @@ data-prep hrrr-show column.tsv
 data-prep hrrr-config column.tsv --template examples/v1-wk82.json [igra2-config options] -o my-run.json
 ```
 
+## HRRR on the operator page (simplification epic, S8)
+
+The operator page reads the same column itself, from the same archive, with no server.
+
+- **Run.** `viewer/src/hrrr.ts` floors the requested time to the hour and takes the newest run with a file valid then: the analysis of that hour if its `.idx` is in the archive, else the forecast from the latest earlier run, up to 18 h (403 and 404 read as not yet published).
+- **Records.** The 209 records `scripts/hrrr-column.mjs` reads (`hrrr::record_key`). S3 ignores multi-range requests, so each range is one request, eight at a time, and each must answer 206. HRRR packs its fields with complex packing and second-order spatial differencing, so the value at a grid point needs every value before it in the file's scan: a record is read from its start only as far as the column's point. The first request asks for the mean share earlier records needed (64 KiB for the first); `ColumnBuilder::needed` says how many bytes the point needs, and the rest comes in one more request when that falls short. At Midland a record needs about 48 % of its bytes; the column takes about 87 MB of the 157 MB of its records, and about 230 requests.
+- **Decoding.** `data_prep::grib2` reads GRIB2 sections 0 to 7 for the Lambert conformal grid (template 3.30), the product (4.0), and simple or complex packing with or without spatial differencing (5.0, 5.2, 5.3), with or without a bitmap, and refuses anything else by template number. The nearest grid point is the closest by great-circle distance on HRRR's sphere (radius 6 371 229 m) of the four around the projected position. Values are written as `grib_get -F %.9g` prints them, so the column file is the one `scripts/hrrr-column.mjs` writes. Tests compare 56 values of a committed 121 kB record and the nearest point at eight places with eccodes; `scripts/check-hrrr-fetch.mjs` (Node) and `HRRR=1 scripts/check-browser.mjs` (the page) read the Midland column from the archive and compare it with the eccodes column line for line.
+- **Case.** `data_prep::case_from_hrrr`, the `hrrr-config --case` defaults (levels to 16 km, the template's release, the cell motion from the mean 0–6 km wind), with the page's current case as template. The page then puts back the radar motion and updraft position if the operator entered them. The decoding and the case run in `src/hrrrworker.ts`.
+
 ## Viewer
 
 Two pages. `index.html` is the operator page (simplification epic, S3–S4); `research.html` is the research view (S5) with the 3D plume, response maps, and dose field, unchanged and linked from the operator page's header.
 
 ### Operator page (`index.html`, `src/operator.ts`)
 
-**Inputs.** A case: one of the example cases (`examples/cases`) or a case file, with the ground elevation; the cell's motion (direction toward, speed in knots), stage, optional updraft position, and position error; the drone's ceiling (feet above sea level, 18,000 by default), optional range and launch point; and the flare (silver iodide flares from the catalogue). The page applies only the fields the operator edits, so an unedited example runs exactly as written.
+**Inputs.** A case: the HRRR sounding fetched for a place and time (section above), one of the example cases (`examples/cases`), or a case file, with the ground elevation; the cell's motion (direction toward, speed in knots), stage, optional updraft position, and position error; the drone's ceiling (feet above sea level, 18,000 by default), optional range and launch point; and the flare (silver iodide flares from the catalogue). The page applies only the fields the operator edits, so an unedited example runs exactly as written.
 
 **Answer.** `src/recommendworker.ts` runs the engine's `Recommender` in steps of 48 simulations on the thread pool and reports progress. The page shows the decision and its reason, the plan, where, altitude, when, effect, margin, the options (the plan, getting ahead of the cell, and under the updraft, each with its expected share), confidence, and basis (the engine's text); the "if you're off" map (`src/answermap.ts`: the share at every point at the plan's height in the frame of the updraft at lighting, ahead up; the line at half the plan's share; the position-error circle; the updraft; the best point ahead; scale, north, launch point); the offsets table and the share by height at the plan's position; and the Why sentences. Inputs changed after an answer mark it stale.
 
 **Advanced.** A switch in the header (remembered in local storage; `&advanced=1`) shows the storm settings and severe-storm limits in the inputs, and under the answer: the Go threshold, and under the answer: the model comparison table (each compared point, altitude, expected share with the position error, share on the point, and time for half the flare to reach the seeding level), the numbers behind the answer, and saving the case or the answer as JSON. On the map it adds the rules' points and each storm variation's best point, and can shade the expected share instead.
 
-**URL parameters.** `?case=<example>` (`maf-20250804`, `maf-20250804-hrrr`, `wk82`), `&run=1` to compute on load, `&advanced=1`, `&threads=N`.
+**URL parameters.** `?case=<example>` (`maf-20250804`, `maf-20250804-hrrr`, `wk82`), `&run=1` to compute on load, `&advanced=1`, `&threads=N`; `&hrrr=1` fetches the HRRR sounding on load at `&lat=`, `&lon=` and `&at=` (an ISO time; the current hour by default), then computes with `&run=1`.
 
 ### Research view (`research.html`, `src/main.ts`)
 

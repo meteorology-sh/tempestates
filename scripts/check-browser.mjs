@@ -3,7 +3,8 @@
 // On the operator page it computes the example answers and checks them against the
 // committed native answers, and checks the Advanced comparison. Also runs two
 // examples side by side, drags the release marker away and back, and reads a cell of the
-// example dose field against the file. Serve a build
+// example dose field against the file. With HRRR=1 it also reads the Midland HRRR column
+// on the operator page from NOAA's archive (network) and compares it with eccodes'. Serve a build
 // first (cd viewer && npm run build && npx vite preview --port 4173), then
 //   node scripts/check-browser.mjs [base-url]
 // CHROME (default google-chrome) and CHROME_FLAGS choose the browser. THREADS (default 4)
@@ -237,6 +238,30 @@ for (const [name, th] of [["maf-20250804", threads], ["wk82", 1]]) {
   const shown = page && page.threads === th && page.decision === want.text.decision && page.where === (want.release ? want.text.location : "—") && page.plan === want.text.plan && page.rows === want.choices.length && page.offsets === (want.release ? 7 : 0) && page.map;
   const ok = same && shown;
   console.log(`${ok ? "ok  " : "FAIL"} operator answer ${name} on ${th} thread(s): ${page ? `${page.decision}, ${page.plan} ${page.rows} comparison rows` : thrown ? `page error: ${thrown}` : state === "error" ? `page error: ${await evalJs("document.getElementById('error').textContent")}` : "timed out"}${got !== null && !same ? " (differs from the native answer)" : ""}`);
+  if (!ok) {
+    failures++;
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
+// HRRR sounding on the operator page (HRRR=1; needs the network): read the Midland column
+// from NOAA's archive and compare it with the column eccodes wrote.
+if (process.env.HRRR === "1") {
+  const want = readFileSync(path.join(root, "crates/data-prep/tests/data/hrrr-2025080400-f00-midland.tsv"), "utf8");
+  thrown = "";
+  consoleLines = [];
+  await send("Page.navigate", { url: `${base}?hrrr=1&lat=31.9425&lon=-102.1891&at=2025-08-04T00:00:00Z` });
+  let state = "";
+  const deadline = Date.now() + 180_000;
+  while (!["ready", "error"].includes(state) && !thrown && Date.now() < deadline) {
+    await sleep(500);
+    state = await evalJs(`document.body.dataset.hrrr ?? ''`);
+  }
+  const got = state === "ready"
+    ? await evalJs(`JSON.stringify({ tsv: window.__hrrr.tsv, bytes: window.__hrrr.bytes, ms: window.__hrrr.ms, label: document.getElementById('case').selectedOptions[0].textContent, ground: document.getElementById('ground-ft').value, status: document.getElementById('hrrr-status').textContent })`).then(JSON.parse)
+    : null;
+  const ok = got && got.tsv === want && got.label.startsWith("HRRR analysis at 31.94° N, 102.19° W, valid 2025-08-04 00 UTC") && got.ground === "2866";
+  console.log(`${ok ? "ok  " : "FAIL"} HRRR sounding on the page: ${got ? `${got.label}; ground ${got.ground} ft; ${got.status}${got.tsv === want ? " The column matches eccodes." : " The column differs from eccodes."}` : state === "error" ? `page error: ${await evalJs("document.getElementById('hrrr-status').textContent")}` : thrown ? `page error: ${thrown}` : "timed out"}`);
   if (!ok) {
     failures++;
     for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);

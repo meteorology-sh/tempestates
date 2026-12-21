@@ -281,7 +281,7 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 | Particles | 200 per search run, 1000 per comparison run | Numerical choice (S2) |
 | Search time | 1200 s | Choice: the share counts the flare that reaches the window within 20 min of lighting |
 | Platform | Hovers at a fixed point over the ground during the burn | Choice (S7): the operator waits at the point for the cell |
-| Position error | 1000 m by default, uniform over a disc at the release height | Input, unsourced (a literature request is open) |
+| Position error | 1000 m by default, uniform over a disc at the release height | Input. A literature search (Hermes, 2026-12-21; full texts not in Oracle, not checked here) reports the low-level reflectivity core about 1 km from the updraft core in a tilted updraft (Szumowski et al. 1997, J. Atmos. Sci. 54, 369–385, §3a, Hawaiian cumulus) and cloud-base updraft radii of 1.5 to 2 km (Huston et al. 1991, J. Appl. Meteor. 30, 1389–1406, §4c) |
 | Plan | Highest mean expected share over the disc; ties broken by the share over twice the radius, weight 0.25 | Choice (S7) |
 | Margin | Where the mean share falls below half the plan's | Choice (S7) |
 | Go threshold | 25 % expected at the seeding level | Input, unsourced; the operator sets it under Advanced |

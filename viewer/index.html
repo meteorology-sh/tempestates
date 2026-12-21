@@ -34,8 +34,25 @@
         <form id="inputs" class="op-inputs p-3" autocomplete="off">
           <section class="panel p-4">
             <p class="t-subheading text-secondary">Sounding</p>
+            <div class="op-pair">
+              <label class="op-field">
+                <span class="t-label text-ink-faint">Latitude</span>
+                <input id="hrrr-lat" type="number" step="any" min="-90" max="90" class="input input-sm font-mono" placeholder="updraft" />
+              </label>
+              <label class="op-field">
+                <span class="t-label text-ink-faint">Longitude</span>
+                <input id="hrrr-lon" type="number" step="any" min="-180" max="180" class="input input-sm font-mono" placeholder="updraft" />
+              </label>
+            </div>
             <label class="op-field">
-              <span class="t-label text-ink-faint">Case</span>
+              <span class="t-label text-ink-faint">Time, this computer's clock</span>
+              <input id="hrrr-time" type="datetime-local" step="3600" class="input input-sm font-mono" />
+            </label>
+            <button id="hrrr-fetch" type="button" class="btn btn-outline btn-sm btn-block">Fetch the HRRR sounding</button>
+            <progress id="hrrr-progress" class="progress w-full" max="1" value="0" hidden></progress>
+            <p id="hrrr-status" class="op-note">NOAA's HRRR model at the nearest 3 km grid point, from its archive on AWS: about 90 MB. Blank latitude and longitude use the updraft's.</p>
+            <label class="op-field">
+              <span class="t-label text-ink-faint">Or a saved case</span>
               <select id="case" class="select select-sm"></select>
             </label>
             <label class="op-field">
