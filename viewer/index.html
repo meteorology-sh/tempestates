@@ -84,8 +84,9 @@
               <div id="error" role="alert" class="alert alert-error mt-3"></div>
               <div class="alert alert-outline mt-3 text-xs">
                 <span>
-                  Model output from prescribed storm fields. Its ranking of release points is not yet
-                  validated against real storms. It does not include rain, ice growth, or precipitation.
+                  Model output from prescribed storm fields. Release-point ranking is provisional
+                  until it is checked against real storms. Outputs: agent transport and
+                  ice-nucleation activation; ice growth and precipitation are outside the simulation.
                 </span>
               </div>
             </section>
@@ -158,7 +159,7 @@
                 where each released particle is now; they add up to 100 %. Hover a bar for its definition.
               </p>
               <p class="mt-3 text-xs text-ink-faint">
-                One run, one seed. There is no ensemble spread here. A response map carries the spread
+                One run, one seed. A response map carries the spread
                 over storm realisations.
               </p>
             </section>
@@ -261,15 +262,16 @@
               <p class="t-body-sm mt-2 text-ink-muted">
                 Each cell is one release point on the grid, relative to the storm. The colour is the
                 metric you chose, averaged over the storm realisations; dot size shows how much they
-                disagree. Hatched cells have no value for any member. The “near the best release”
+                disagree. Hatched cells are undefined for every member. The “near the best release”
                 metrics rank the points: in each storm realisation, a point counts when it does at
                 least 90 % as well as that realisation's best point, and the colour is the share of
                 realisations where it does. The first one ranks by how soon half the flare reaches the
-                seeding window, which rewards both how much arrives and how fast. This ranks release points in a prescribed storm; it is not
-                yet validated against real storms.
+                seeding window, which rewards both how much arrives and how fast. This ranks release
+                points in a prescribed storm; the ranking is provisional until it is checked against
+                real storms.
               </p>
               <div id="map-severe" class="alert alert-warning mt-3" hidden>
-                <span>Severe screen exceeded. These release positions are not candidates.</span>
+                <span>Severe screen exceeded. These release positions are shown for inspection only.</span>
                 <label class="label gap-2 py-0">
                   <input type="checkbox" id="map-inspect" class="checkbox checkbox-sm" />
                   <span>show the fields for model inspection</span>
@@ -410,8 +412,9 @@
               <h2 class="t-heading mt-2">Where a burn sequence puts the agent</h2>
               <p class="t-body-sm mt-2 text-ink-muted">
                 The column dose of a sequence of flares on a grid that moves with the storm, for each
-                storm realisation. This is the file the attribution pipeline reads as a modelled
-                exposure. It is not a forecast of a seeding effect, and it has no rain in it.
+                storm realisation: the agent deposited on the ground, per cell. The attribution
+                pipeline reads this file as a modelled exposure. A seeding forecast and rain are
+                outside the model.
               </p>
             </div>
 

@@ -35,8 +35,8 @@ const post = (m: FromWorker, transfer: Transferable[] = []) => (self as unknown 
 async function init(threads: number): Promise<FromWorker> {
   const load = threadedBuild["./wasm-threads/sim_wasm.js"];
   let why = "";
-  if (threads > 1 && !self.crossOriginIsolated) why = "page is not cross-origin isolated";
-  else if (threads > 1 && !load) why = "threaded build not present (scripts/build-wasm.sh threads)";
+  if (threads > 1 && !self.crossOriginIsolated) why = "page lacks cross-origin isolation";
+  else if (threads > 1 && !load) why = "threaded build is missing (scripts/build-wasm.sh threads)";
   if (threads > 1 && !why && load) {
     try {
       const m = await load();

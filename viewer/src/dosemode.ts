@@ -82,8 +82,8 @@ const fieldInfo = (f: string): FieldInfo => FIELD_INFO[f] ?? { label: f, unit: "
 const DECADES = 4;
 
 function check(d: any): DoseField {
-  if (d?.format !== "tempestates-dose-field") throw new Error("not a tempestates dose field");
-  if (d.version !== 1) throw new Error(`dose format version ${d.version} is not supported (this viewer reads 1)`);
+  if (d?.format !== "tempestates-dose-field") throw new Error("expected a tempestates dose field");
+  if (d.version !== 1) throw new Error(`dose format version ${d.version} is outside the versions this viewer reads (1)`);
   return d as DoseField;
 }
 
@@ -597,7 +597,7 @@ export class DoseMode {
     }
     const units = document.createElement("div");
     units.className = "text-xs text-ink-faint";
-    units.textContent = `Units: ${fields.map((f) => `${fieldInfo(f).label.split(" (")[0]} ${fieldInfo(f).unit}`).join("; ")}. — no agent in the cell.`;
+    units.textContent = `Units: ${fields.map((f) => `${fieldInfo(f).label.split(" (")[0]} ${fieldInfo(f).unit}`).join("; ")}. A blank entry marks a point outside that member's frame.`;
     box.appendChild(table);
     box.appendChild(units);
     void n;

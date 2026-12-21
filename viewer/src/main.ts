@@ -50,7 +50,7 @@ const EXAMPLE_NOTES: Record<string, string> = {
     "V1 · the observed Midland, Texas sounding of 2025-08-04 00 UTC (IGRA v2) with a prescribed storm · one 27 g Texas AgI flare lit at cloud base on the updraft's leading edge.",
   "v1-maf-20250804-hrrr":
     "V1 · the same storm and flare as the observed Midland example, on HRRR's analysis for that place and hour instead of the radiosonde · compare with it as B.",
-  "v0-baseline": "V0 · plume transport only · no nucleation.",
+  "v0-baseline": "V0 · plume transport only · passive flare particles.",
   "v0-cloudlab-hover": "V0 · plume transport only · hovering platform.",
 };
 
@@ -59,7 +59,7 @@ const EXAMPLE_NOTES: Record<string, string> = {
 function badge(fid: string, agent: string, lifecycle = false, downdraft = false, sounding: string | null = null): string {
   let b =
     fid === "V1" && agent === "hygroscopic"
-      ? "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · no droplet activation, no rain"
+      ? "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · outputs: agent transport and passive flare particles; droplet activation and precipitation are outside the simulation"
       : (BADGE[fid] ?? fid);
   // The life cycle is prescribed too: say so, so it is not read as a simulated storm.
   if (lifecycle) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm with an assumed life cycle");
@@ -70,8 +70,8 @@ function badge(fid: string, agent: string, lifecycle = false, downdraft = false,
 }
 
 const BADGE: Record<string, string> = {
-  V0: "V0 · prescribed kinematic storm · plume transport only · no nucleation, no rain",
-  V1: "V1 · prescribed kinematic storm + sounding parcel · AgI activation from two schemes that disagree, mostly extrapolated · no ice growth, no rain",
+  V0: "V0 · prescribed kinematic storm · plume transport only · outputs: agent plume transport and passive flare particles; nucleation, ice growth and precipitation are outside the simulation",
+  V1: "V1 · prescribed kinematic storm + sounding parcel · AgI activation from two schemes that disagree, mostly extrapolated · outputs: agent transport and ice-nucleation activation; ice growth and precipitation are outside the simulation",
 };
 
 interface ColourMode {
@@ -117,7 +117,7 @@ function metrics(s: any): string {
       lines.push(`time in window p50  ${v.time_in_window_s.p50.toFixed(0)} s`);
     }
     lines.push(`updraft at release  ${s.w_at_release_m_s.toFixed(1)} m/s (${(s.w_at_release_m_s * 196.85).toFixed(0)} ft/min)`);
-    lines.push(`half in the window  ${v.time_to_half_in_window_s != null ? `after ${min(v.time_to_half_in_window_s)}` : "never (under half reached it)"}`);
+    lines.push(`half in the window  ${v.time_to_half_in_window_s != null ? `after ${min(v.time_to_half_in_window_s)}` : "fewer than half arrived"}`);
     if (v.agi) {
       const a = v.agi;
       lines.push(`AgI activated (all in-cloud exposure):`);
@@ -128,7 +128,7 @@ function metrics(s: any): string {
         lines.push(`ice nuclei (ICE chamber yield, another formulation):`);
         lines.push(`  ${n.per_gram_emitted.toExponential(2)} per gram emitted, ${pct(n.frac_held_at_cold_limit)} held at the −10.5 °C value`);
         lines.push(`  peak ${n.peak_per_litre.toFixed(0)} /L in a ${n.cell_m} m cell (${n.particles_in_peak_cell} particles), mean ${n.mean_per_litre.toFixed(0)} /L`);
-        lines.push(`  no growth, fallout, or activation time: an upper bound`);
+        lines.push(`  growth, fallout, and activation time set to zero: an upper bound`);
       }
     }
   }
@@ -179,8 +179,8 @@ function renderSinks(k: any, box: HTMLElement) {
     ["anvil", `Anvil level, above ${anvil}`, `taken in earlier; now out of the updraft at or above ${anvil}, half the storm top`],
     ["detrained_mid_level", "Mid-level", `taken in earlier; now out of the updraft between cloud base and ${anvil}`],
     ["detrained_below_base", "Below base, after", "taken in earlier; now out of the updraft below cloud base"],
-    ["flank", "Flank", "never taken in; above cloud base, so it passed the updraft on the side"],
-    ["not_ingested_below_base", "Not taken in yet", "never taken in; below cloud base: still on its way in, or passed underneath"],
+    ["flank", "Flank", "above cloud base, outside the updraft: it passed the updraft on the side"],
+    ["not_ingested_below_base", "Below base, before", "below cloud base: on its way in, or passed underneath"],
   ];
   box.innerHTML = rows
     .filter(([key]) => typeof k[key] === "number")
@@ -213,7 +213,7 @@ function renderSummary(s: any) {
     $<HTMLElement>("window-time-desc").textContent = `median time to reach ${minus(warm)} to ${minus(cold)} °C`;
   } else {
     $<HTMLElement>("window-time-big").textContent = "—";
-    $<HTMLElement>("window-time-desc").textContent = s.v1 ? "no particle has reached it" : "V1 only";
+    $<HTMLElement>("window-time-desc").textContent = s.v1 ? "the window stayed empty" : "V1 only";
   }
   renderSinks(s.sinks, $("fate-bars"));
 }
@@ -492,7 +492,7 @@ async function main() {
   $("engine").textContent =
     `engine: WebAssembly, ${engine.threaded ? `${engine.threads} threads` : "1 thread"}` +
     (engine.note ? ` (${engine.note})` : "") +
-    (self.crossOriginIsolated ? "" : " · page not cross-origin isolated");
+    (self.crossOriginIsolated ? "" : " · cross-origin isolation unavailable");
 
   /** Load one configuration into a slot of the worker. Resolves once it is set up. */
   async function load(r: Run, text: string): Promise<boolean> {
@@ -749,10 +749,10 @@ async function main() {
       `${two ? "A: " : ""}${chosen("example")} · ${releaseText(A.cfg)} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")} · ${chosen("frame")} frame`,
       two ? `B: ${chosen("compare-b")} · ${releaseText(B.cfg)} · seed ${B.cfg.seed} · ${text("clock-b").replace(/^B: /, "")}` : "",
       two
-        ? "Two single runs, same camera, one colour scale (from A's configuration): no ensemble spread. A response map carries the spread over storm realisations."
-        : "Single run: no ensemble spread. A response map carries the spread over storm realisations.",
+        ? "Two single runs, same camera, one colour scale (from A's configuration). A response map carries the spread over storm realisations."
+        : "Single run: one seed. A response map carries the spread over storm realisations.",
       text("window-note") ? `${two ? "A: " : ""}${text("window-note")}` : "",
-      "Model output from prescribed fields. Delivery and activation only: no ice growth, no precipitation. Release ranking not yet validated against real storms.",
+      "Model output from prescribed fields. Outputs: agent transport and ice-nucleation activation. Release-point ranking is provisional until it is checked against real storms.",
       stamp(),
     ].filter(Boolean);
     const png = compose({
@@ -781,8 +781,8 @@ async function main() {
     const notes = Array.from($("map-notes").querySelectorAll("li")).map((li) => `• ${(li.textContent ?? "").trim()}`);
     const lines = [
       where.join(" · "),
-      `Spread: ${header.spread ?? "not stated"}. Hatched: undefined for every member; notched corner: undefined for some.`,
-      $("map-severe").hidden ? "" : "Severe screen exceeded: these release positions are not candidates (shown for model inspection only).",
+      `Spread: ${header.spread ?? "unreported"}. Hatched: undefined for every member; notched corner: undefined for some.`,
+      $("map-severe").hidden ? "" : "Severe screen exceeded: these release positions are shown for inspection only.",
       ...notes,
       `${stamp()} ${header.engine_version ?? ""}`.trim(),
     ].filter(Boolean);
