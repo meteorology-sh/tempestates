@@ -89,8 +89,10 @@ Validation tests whether the model does what it claims, layer by layer. None of 
 
 | Check | Tests | Needs | State |
 |---|---|---|---|
-| Cloud-base updraft width, radial profile, and speed against observed warm-season convection | The shape that decides the ranking | Literature (Hermes task, 2026-12-20) | Waiting on literature |
-| Time and dilution from a cloud-base release to the −5 to −15 °C levels, by release position, against tracer experiments | The ranking's quantity itself | Literature (same task) | Waiting on literature |
+| Cloud-base updraft speed against Texas seeding flights | The strength that decides how fast the agent rises | `twdb1996texarc` | Done: the Midland placeholder is 2.3× too strong; `sweep-v1-maf-20250804-texarc` uses the observed range, and its best release moves 2 km upwind |
+| Cloud-base updraft width and how long it lasts | How far from the updraft a release still works, and how soon to release | Literature (Hermes task t_55227fae) | Waiting on literature |
+| Ranking in a storm whose updraft responds to shear (a small cloud-resolving run on this machine, Lagrangian parcels released on the same grid) | Whether the upright column's answer (upwind offset) is what a tilted updraft does | A Fortran compiler and a cloud model | Next |
+| Time and dilution from a cloud-base release to the −5 to −15 °C levels, by release position, against tracer experiments | The ranking's quantity itself | Literature | Partial: `huston1991seeded` (ice near −10 °C about 15 min after base seeding) bounds arrival from above, and both storms pass; no tracer study reports delivery by release position |
 | Ranking of release points in a cloud-resolving seed run (B2) | Whether a simulated storm agrees where the prescribed one is sure | Attribution-epic WP 9 | Blocked |
 | Radar response by release position in recorded burns | Whether the ranked positions produce the response | Epic tracker and ledger | Blocked |
 
@@ -111,7 +113,7 @@ All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring 
 
 ## 8. Work packages and status
 
-Status as of 2026-12-20 (PRs #1–#24).
+Status as of 2026-12-20 (PRs #1–#25).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -228,3 +230,4 @@ Status as of 2026-12-20 (PRs #1–#24).
 | #22 | Dose field for the attribution epic (WP 11): `tempestates dose`, the file format, wind and release offsets in the ensemble; a fix to the sweep, which offset release points by the storm's starting centre twice (no example affected) |
 | #23 | Dose-field view: a tab that draws a dose file by field, time, and member, with the spread and the badge; the browser check reads a cell against the file. A dose example on the HRRR Midland case with three Texas G flares (the epic's B1 path). Peak ice-nucleus and particle concentrations over layers in each cell |
 | #24 | Release ranking: the half-delivery time, per-member values in maps, `near_best.*` shares, the map opening on the ranking; a 500 m Midland map around the best point; the plan refocused on validating where to release |
+| #25 | Updraft at the release point (`w_at_release_m_s`); a Midland map with the cloud-base updraft observed on Texas seeding flights, which moves the best release 2 km upwind; validation plan updated with the literature found |

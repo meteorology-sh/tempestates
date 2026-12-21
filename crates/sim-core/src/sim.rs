@@ -395,6 +395,10 @@ pub struct Summary {
     /// Cloud base used by the run (input in V0, the sounding's LCL in V1), m.
     #[serde(default)]
     pub cloud_base_m: f64,
+    /// Vertical air velocity at the release point when the burn starts, m/s: what a pilot
+    /// deciding whether to ignite would feel (updraft plus any downdraft, no turbulence).
+    #[serde(default)]
+    pub w_at_release_m_s: f64,
     /// Fraction of emitted particles currently above cloud base.
     pub frac_above_cloud_base: f64,
     /// Fraction of emitted particles that have felt an updraft of at least the threshold.
@@ -1054,6 +1058,10 @@ impl<F: Flow> Sim<F> {
         }
         let m = emitted.max(1) as f64;
         let mean = [sx / m, sy / m, sz / m];
+        let (src, c0) = (self.cfg.source.position, self.flow.center(0.0));
+        let w_at_release_m_s = self
+            .flow
+            .velocity([src[0] + c0[0], src[1] + c0[1], src[2]], 0.0)[2];
         Summary {
             fidelity: self.fidelity().to_string(),
             seed: self.cfg.seed,
@@ -1064,6 +1072,7 @@ impl<F: Flow> Sim<F> {
             mean_position: mean,
             mean_storm_relative: [mean[0] - c[0], mean[1] - c[1], mean[2]],
             cloud_base_m: self.cloud_base,
+            w_at_release_m_s,
             frac_above_cloud_base: above as f64 / m,
             frac_ingested: ingested as f64 / m,
             max_height_m: zmax,

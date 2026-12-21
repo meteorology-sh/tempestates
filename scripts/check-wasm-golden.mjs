@@ -116,6 +116,7 @@ for (const mapPath of [
   "examples/maps/sweep-v1-maf-20250804.map.json",
   "examples/maps/sweep-v1-maf-20250804-hrrr.map.json",
   "examples/maps/sweep-v1-maf-20250804-fine.map.json",
+  "examples/maps/sweep-v1-maf-20250804-texarc.map.json",
 ]) {
   const map = JSON.parse(readFileSync(path.join(root, mapPath), "utf8"));
   const spec = JSON.stringify(map.spec);

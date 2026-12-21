@@ -16,6 +16,7 @@
     3375.978381729322
   ],
   "cloud_base_m": 999.3428914422044,
+  "w_at_release_m_s": 0.344246770741653,
   "frac_above_cloud_base": 0.6694,
   "frac_ingested": 0.511,
   "max_height_m": 11234.13557665655,

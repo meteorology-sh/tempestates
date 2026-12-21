@@ -116,6 +116,7 @@ function metrics(s: any): string {
       lines.push(`time to window      ${min(q.p50)} (p10 ${min(q.p10)}, p90 ${min(q.p90)})`);
       lines.push(`time in window p50  ${v.time_in_window_s.p50.toFixed(0)} s`);
     }
+    lines.push(`updraft at release  ${s.w_at_release_m_s.toFixed(1)} m/s (${(s.w_at_release_m_s * 196.85).toFixed(0)} ft/min)`);
     lines.push(`half in the window  ${v.time_to_half_in_window_s != null ? `after ${min(v.time_to_half_in_window_s)}` : "never (under half reached it)"}`);
     if (v.agi) {
       const a = v.agi;
