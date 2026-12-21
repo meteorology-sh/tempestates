@@ -4,7 +4,7 @@ A flare plume visualizer for the meteorology of cloud seeding.
 
 It simulates where the agent from one flare release goes relative to a convective storm cell, and shows it in the browser. The engine is Rust, compiled to WebAssembly for the viewer and natively for batch sweeps. The project description lives in the Oracle research library (`proposals/flare-plume-visualizer.md`); the software plan, work packages and status are in [`docs/PLAN.md`](docs/PLAN.md).
 
-**Current state: fidelity layers V0 and V1 (partial).** The storm is prescribed, not simulated; the plume is advected through it as a passive tracer. A configuration with a `thermo` block (a sounding) runs at V1: it adds a surface parcel and cloud base from the sounding, the time each particle takes to reach the seeding temperature window and how long it stays, and silver iodide activation under two published schemes that disagree by one to two orders of magnitude. For silver iodide it also counts ice nuclei, and their concentration, from a cloud-chamber yield measured for another flare formulation. That count is an upper bound with no growth or fallout. A flare type from the catalogue (`source.flare`) checks the release against cited per-flare numbers. For the hygroscopic flare it also gives dry-particle number concentrations, and the CCN increment: the flare-particle concentration where the plume enters cloud base, against a Houston background CCN from `roberts2026ccn`. The storm can follow a prescribed life cycle and carry a prescribed downdraft and outflow pool, and every run splits the agent into sinks (updraft, downdraft, outflow, anvil, mid-level, below base, flank). There is no droplet activation, no ice growth, and no rain. The viewer shows the layer and what it leaves out at all times. Do not read any output as a prediction.
+**Current state: fidelity layers V0 and V1 (partial).** The storm is prescribed, not simulated; the plume is advected through it as a passive tracer. A configuration with a `thermo` block (a sounding) runs at V1: it adds a surface parcel and cloud base from the sounding, the time each particle takes to reach the seeding temperature window and how long it stays, and silver iodide activation under two published schemes that disagree by one to two orders of magnitude. For silver iodide it also counts ice nuclei, and their concentration, from a cloud-chamber yield measured for another flare formulation. That count is an upper bound with no growth or fallout. A flare type from the catalogue (`source.flare`) checks the release against cited per-flare numbers. For the hygroscopic flare it also gives dry-particle number concentrations, and the CCN increment: the flare-particle concentration where the plume enters cloud base, against a Houston background CCN from `roberts2026ccn`. The storm can follow a prescribed life cycle and carry a prescribed downdraft and outflow pool, and every run splits the agent into sinks (updraft, downdraft, outflow, anvil, mid-level, below base, flank). For the attribution epic it writes a dose field: the column dose of a burn sequence on a storm-relative grid, for every member of a storm and wind ensemble. There is no droplet activation, no ice growth, and no rain. The viewer shows the layer and what it leaves out at all times. Do not read any output as a prediction.
 
 ## Open it in the browser
 
@@ -59,6 +59,12 @@ cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804.json -o e
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804-hrrr.json -o examples/maps/sweep-v1-maf-20250804-hrrr.map.json # same grid on HRRR, ~3 min
 ```
 
+Dose field for the attribution epic: the column dose of a burn sequence on a storm-relative grid, for every member of a storm and wind ensemble (format in `docs/ARCHITECTURE.md`):
+
+```sh
+cargo run --release -p sim-cli -- dose examples/dose-v1-wk82.json -o examples/dose/dose-v1-wk82.dose.json   # three flares, six members, ~2 s
+```
+
 Observed soundings (`data-prep`, offline): download a station's IGRA v2 file from NOAA NCEI (`https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/access/data-por/`, for example `USM00072265-data.txt.zip` for Midland, Texas), unzip it, and build a configuration from a template:
 
 ```sh
@@ -89,11 +95,11 @@ node scripts/check-browser.mjs http://localhost:4173/                  # headles
 | Path | What |
 |---|---|
 | `crates/sim-core` | Pure Rust engine: config, flow, RNG, simulation loop, sweeps. No I/O, deterministic. Feature `parallel` steps particle chunks on a rayon pool |
-| `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json` |
+| `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json`, `tempestates dose <spec.json> -o dose.json` |
 | `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core`; feature `threads` for the browser thread pool |
 | `crates/data-prep` | Offline: observed IGRA v2 radiosonde soundings and HRRR model columns into configurations, with checks. Fixtures: one Midland sounding and two HRRR columns |
 | `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2) and response-map views (plan, slice, spread, side by side). The engine runs in a Web Worker |
-| `examples/` | Run and sweep configurations (JSON) and the example maps |
+| `examples/` | Run, sweep, and dose configurations (JSON), the example maps, and the example dose field |
 | `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor |
 | `docs/` | See below |
 

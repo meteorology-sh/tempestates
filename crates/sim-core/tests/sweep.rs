@@ -61,8 +61,9 @@ fn release_points_are_relative_to_the_storm_centre() {
     let mut spec = tiny(V0);
     spec.base.storm.center = [5000.0, -2000.0];
     let cfg = spec.run_config(1, 0);
-    let p = spec.point(1);
-    assert_eq!(cfg.source.position, [p[0] + 5000.0, p[1] - 2000.0, p[2]]);
+    // `source.position` is relative to the storm centre at t = 0 (the engine adds the
+    // centre), so it is the grid point itself.
+    assert_eq!(cfg.source.position, spec.point(1));
     // The exported config reads back to the same run.
     assert_eq!(Config::from_json(&cfg.to_json()).unwrap(), cfg);
 }
@@ -318,4 +319,27 @@ fn a_map_with_ages_is_version_2_and_carries_the_axis() {
     spec.cloud_age_s = None;
     spec.base.storm.lifecycle = None;
     assert_eq!(spec.run_all().unwrap().version, MAP_VERSION);
+}
+
+/// `source.position` is relative to the storm centre at t = 0, and the flow moves with the
+/// centre, so moving the whole storm moves nothing in the storm frame. (The sweep once added
+/// the centre to a position the engine also offsets by it; every example starts the storm
+/// at the origin, so no map was affected.)
+#[test]
+fn a_storm_that_starts_elsewhere_gives_the_same_map_point() {
+    let spec = SweepSpec::from_json(include_str!("../../../examples/sweep-v1-wk82.json")).unwrap();
+    let mut moved = spec.clone();
+    moved.base.storm.center = [25_000.0, -12_000.0];
+    let i = 4 * 9 + 6;
+    let a = spec.run(i, 0).unwrap();
+    let b = moved.run(i, 0).unwrap();
+    for (k, (x, y)) in a.iter().zip(&b).enumerate() {
+        match (x, y) {
+            (Some(x), Some(y)) => assert!(
+                (x - y).abs() <= 1e-6 * x.abs().max(1.0),
+                "metric {k}: {x} vs {y}"
+            ),
+            _ => assert_eq!(x.is_some(), y.is_some(), "metric {k}"),
+        }
+    }
 }

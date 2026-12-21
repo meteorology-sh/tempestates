@@ -98,7 +98,7 @@ All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring 
 
 ## 8. Work packages and status
 
-Status as of 2026-12-20 (PRs #1–#21).
+Status as of 2026-12-20 (PRs #1–#22).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ Status as of 2026-12-20 (PRs #1–#21).
 | 8 | Comparison with a B2 run and a decision on V2 | 6, attribution-epic WP 9 | Comparison table; V2 go/no-go with reasons | Blocked on B2 output |
 | 9 | V2 coarse dynamic core, if approved | 8 | Direction of the `curic2006dispersion` effect reproduced, or recorded as not | Not started |
 | 10 | V3: sounding and cell extraction; replay of a recorded burn beside radar | 6, attribution-epic WP 1 and 2 | One Texas burn replayed from archived data | Started: observed IGRA v2 soundings and HRRR model columns into configurations, checked hydrostatically, against NCEI's derived parameters, and against each other; Midland examples and maps on both. Cell extraction and replay wait on the attribution epic's tracker and ledger |
-| 11 | Interface to the attribution epic: dose field and template-family export | 6, attribution-epic WP 8 | B1 consumes the file; format documented | Not started |
+| 11 | Interface to the attribution epic: dose field and template-family export | 6, attribution-epic WP 8 | B1 consumes the file; format documented | Partly: the dose field of a burn sequence over a storm and wind ensemble, its format (`tempestates-dose-field` v1, ARCHITECTURE.md), the `dose` command, and an example. The member ensemble is the template family over storm, wind, and release error. Waiting for B1 (attribution-epic WP 8) to read it; onset delay and microphysics, the epic's other template dimensions, are not this tool's |
 
 ## 9. Standing rules
 
@@ -211,3 +211,4 @@ Status as of 2026-12-20 (PRs #1–#21).
 | #19 | `data-prep`: observed IGRA v2 soundings into configurations; the Midland 2025-08-04 example and map; the Texas cloud-base release rule; map copy that does not read as release advice |
 | #20 | HRRR model columns (`scripts/hrrr-column.mjs`, `data-prep hrrr-config`), checked against the Midland radiosonde; the same case on HRRR, with a map on the observed grid; the badge names the sounding's source |
 | #21 | Flare sources from Hermes's search: the ICE 150 g flare's burn time and AgI content; its yield table checked against the fuller CSU table; the Texas G/H notation and agent per flare |
+| #22 | Dose field for the attribution epic (WP 11): `tempestates dose`, the file format, wind and release offsets in the ensemble; a fix to the sweep, which offset release points by the storm's starting centre twice (no example affected) |

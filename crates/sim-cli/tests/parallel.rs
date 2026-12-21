@@ -49,3 +49,24 @@ fn thread_count_does_not_change_the_map() {
         assert_eq!(map, reference, "{threads} threads");
     }
 }
+
+#[test]
+fn thread_count_does_not_change_the_dose_field() {
+    use sim_cli::run_dose;
+    use sim_core::DoseSpec;
+    let mut spec =
+        DoseSpec::from_json(include_str!("../../../examples/dose-v1-wk82.json")).unwrap();
+    spec.base.particles = 200;
+    spec.base.duration = 600.0;
+    spec.releases.truncate(2);
+    spec.members = 4;
+    spec.validate().unwrap();
+    let reference = spec.run_all().unwrap();
+    for threads in [1, 3, 8] {
+        assert_eq!(
+            run_dose(&spec, threads, |_| {}).unwrap(),
+            reference,
+            "{threads} threads"
+        );
+    }
+}

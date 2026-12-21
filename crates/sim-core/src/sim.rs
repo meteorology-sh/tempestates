@@ -209,6 +209,28 @@ impl<F: Flow> StepCtx<'_, F> {
     }
 }
 
+/// One emitted particle as the dose field counts it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DoseParticle {
+    /// Position relative to the storm centre (east, north), m, and height above ground, m.
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    /// Agent mass the particle carries, g.
+    pub mass_g: f64,
+    /// In cloud now: at or above cloud base in an updraft of at least the ingest threshold.
+    pub in_cloud: bool,
+    /// In cloud now and at a temperature inside the seeding window (V1; false in V0).
+    pub in_window: bool,
+    /// Ice nuclei carried: mass times the ICE chamber yield at the coldest in-cloud
+    /// temperature so far (AgI in V1; 0 otherwise).
+    pub ice_nuclei: f64,
+    /// Ice-nucleated fraction at the coldest in-cloud temperature so far, below 0 °C, under
+    /// the O24 and M25 schemes (AgI in V1; 0 otherwise), as in `activated_total`.
+    pub activated_o24: f64,
+    pub activated_m25: f64,
+}
+
 /// One run in progress. Particles are stored as parallel arrays.
 pub struct Sim<F: Flow = KinematicStorm> {
     cfg: Config,
@@ -884,6 +906,48 @@ impl<F: Flow> Sim<F> {
                 out.push((self.y[i] - c[1]) as f32);
                 out.push(self.z[i] as f32);
             }
+        }
+    }
+
+    /// Every emitted particle as the dose field counts it (`dose`), in particle order.
+    pub fn for_each_dose_particle(&self, mut f: impl FnMut(DoseParticle)) {
+        let n = self.x.len();
+        if n == 0 {
+            return;
+        }
+        let c = self.flow.center(self.t);
+        let w = self.cfg.source.mass_g / n as f64;
+        let threshold = self.cfg.storm.ingest_w_threshold;
+        let agi = self.cfg.source.agent == Agent::Agi;
+        for i in 0..n {
+            if !self.emitted(i) {
+                continue;
+            }
+            let p = [self.x[i], self.y[i], self.z[i]];
+            let in_cloud = p[2] >= self.cloud_base && self.flow.updraft(p, self.t) >= threshold;
+            let (mut in_window, mut ice_nuclei, mut o24, mut m25) = (false, 0.0, 0.0, 0.0);
+            if let (Some(th), Some(s)) = (self.thermo.as_ref(), self.v1.as_ref()) {
+                in_window = in_cloud && th.in_window(s.temp_c[i]);
+                let tc = s.t_min_cloud[i];
+                if agi && tc.is_finite() {
+                    ice_nuclei = w * agi::ice_yield_per_g(tc);
+                    if tc < 0.0 {
+                        o24 = agi::o24(tc);
+                        m25 = agi::m25(tc);
+                    }
+                }
+            }
+            f(DoseParticle {
+                x: p[0] - c[0],
+                y: p[1] - c[1],
+                z: p[2],
+                mass_g: w,
+                in_cloud,
+                in_window,
+                ice_nuclei,
+                activated_o24: o24,
+                activated_m25: m25,
+            });
         }
     }
 
