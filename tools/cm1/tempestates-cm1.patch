@@ -1,0 +1,94 @@
+--- a/src/input.F
++++ b/src/input.F
+@@ -24,6 +24,11 @@
+ 
+       integer ierr
+ 
++      ! tempestates: per-parcel release time (s), read from parcels.txt in init3d,
++      ! and the model time parcel_driver compares it with (set in solve3).
++      real, dimension(:), allocatable :: prcl_trel
++      double precision :: prcl_mtime = 0.0d0
++
+ !-----------------------------------
+ 
+       logical terrain_flag,procfiles,dowr,                                    &
+--- a/src/init3d.F
++++ b/src/init3d.F
+@@ -369,26 +369,21 @@
+         if(dowr) write(outfile,*) '  Parcels ! '
+         if(dowr) write(outfile,*) '  npvals,nparcels = ',npvals,nparcels
+         if(dowr) write(outfile,*) '  Initial parcel locations (x,y,z):'
+-        n = 0
+-        do k=1,10
+-        do j=1,60
+-        do i=1,60
+-          n = n + 1
+-          if(n.gt.nparcels)then
+-            if(dowr) write(outfile,*)
+-            if(dowr) write(outfile,*) ' You are trying to define too many parcels'
+-            if(dowr) write(outfile,*)
+-            if(dowr) write(outfile,*) ' Increase the value of nparcels in namelist.input'
+-            if(dowr) write(outfile,*)
+-            call stopcm1
+-          endif
+-          pdata(n,prx) = minx + 2000.0*(i-1)
+-          pdata(n,pry) = miny + 2000.0*(j-1)
+-          pdata(n,prz) = zh(1,1,1) + 1000.0*(k-1)
+-!!!          if(dowr) write(outfile,*) n,pdata(n,prx),pdata(n,pry),pdata(n,prz)
+-        enddo
+-        enddo
++        ! tempestates: read parcel positions (m) and release times (s) from
++        ! parcels.txt: first line the count (must equal nparcels), then one
++        ! line per parcel "x y z t_release".  A parcel stays where it is until
++        ! the model time reaches its release time (see parcel_driver).
++        allocate( prcl_trel(nparcels) )
++        open(unit=59,file='parcels.txt',status='old')
++        read(59,*) nn
++        if( nn.ne.nparcels )then
++          if(dowr) write(outfile,*) ' parcels.txt count ',nn,' differs from nparcels ',nparcels
++          call stopcm1
++        endif
++        do n=1,nparcels
++          read(59,*) pdata(n,prx),pdata(n,pry),pdata(n,prz),prcl_trel(n)
+         enddo
++        close(unit=59)
+         if(dowr) write(outfile,*)
+ 
+ #ifdef MPI
+@@ -460,6 +455,14 @@
+         bvrad   =   1400.0  ! vertical radius of bubble (m)
+         bptpert =      1.0  ! max potential temp perturbation (K)
+ 
++        ! tempestates: namelist param8 var1..var4, when positive, set the
++        ! bubble's centre height, horizontal and vertical radius (m), and
++        ! perturbation (K), so one build serves several triggers.
++        if( var1.gt.0.0 ) zc      = var1
++        if( var2.gt.0.0 ) bhrad   = var2
++        if( var3.gt.0.0 ) bvrad   = var3
++        if( var4.gt.0.0 ) bptpert = var4
++
+         ! By default, CM1 sets qv=constant at a constant height level for 
+         ! this value of iinit.  If you would rather have rh=constant at 
+         ! a constant height level, then set this to .true.
+--- a/src/parcel.F
++++ b/src/parcel.F
+@@ -137,6 +137,9 @@
+     nploop:  &
+     DO np=1,nparcels
+ 
++      ! tempestates: a parcel moves only from its release time on.
++      if( prcl_mtime .lt. dble(prcl_trel(np)) ) cycle nploop
++
+       x3d = pdata(np,prx)
+       y3d = pdata(np,pry)
+       if( .not. terrain_flag )then
+--- a/src/solve3.F
++++ b/src/solve3.F
+@@ -765,6 +765,7 @@
+ 
+         endif  prltrn
+ 
++        prcl_mtime = mtime
+         call     parcel_driver(dt,xh,uh,ruh,xf,yh,vh,rvh,yf,zh,mh,rmh,zf,mf,zs,    &
+                                sigma,sigmaf,zntmp,rho,rru,rrv,rrw,pdata)
+         if(timestats.ge.1) time_parcels=time_parcels+mytime()
