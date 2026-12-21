@@ -1,51 +1,25 @@
-// The plan view: a 2D box over fixed ground, labelled in latitude and longitude, in which
-// the flare's release point is dragged (or placed with a click). The storm moves across
-// it at its motion; the particles are drawn at their ground positions in the colour of the
-// 3D view. Positions are converted with a local equirectangular projection about the
-// updraft centre at t = 0 (the anchor), accurate to well under 0.1 % over the box.
+// The top view: the storm seen from above, moving with the storm, so the updraft stays in
+// the middle. Drag the flare (or click) to set where it is lit, relative to the updraft.
+// Particles are drawn in the colour of the 3D view.
 
 import { palette, rampAt, rgb } from "./palette";
-
-export type LatLon = { lat: number; lon: number };
-
-/** Kilometres per degree of latitude (mean Earth radius 6371.0088 km). */
-const KM_PER_DEG = (Math.PI * 6371.0088) / 180;
-const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-
-export function toLatLon(a: LatLon, xKm: number, yKm: number): LatLon {
-  return { lat: a.lat + yKm / KM_PER_DEG, lon: a.lon + xKm / (KM_PER_DEG * Math.cos((a.lat * Math.PI) / 180)) };
-}
-
-export function fromLatLon(a: LatLon, p: LatLon): [number, number] {
-  return [(p.lon - a.lon) * KM_PER_DEG * Math.cos((a.lat * Math.PI) / 180), (p.lat - a.lat) * KM_PER_DEG];
-}
-
-const hemi = (v: number, pos: string, neg: string, d: number) => `${Math.abs(v).toFixed(d)}° ${v < 0 ? neg : pos}`;
-
-export function latLonText(p: LatLon, d = 4): string {
-  return `${hemi(p.lat, "N", "S", d)}, ${hemi(p.lon, "E", "W", d)}`;
-}
 
 export type PlanStorm = {
   radiusKm: number;
   /** Storm motion over the ground, m/s east and north. */
   motion: [number, number];
-  durationS: number;
   downdraft?: { offsetKm: [number, number]; radiusKm: number };
 };
 
 export class PlanBox {
-  /** Called while dragging (`done` false) and on release (`done` true), km east and north. */
+  /** Called while dragging (`done` false) and on release (`done` true), km east and north of the updraft. */
   onRelease: ((xyKm: [number, number], done: boolean) => void) | null = null;
-  private anchor: LatLon | null = null;
   private storm: PlanStorm | null = null;
   private release: [number, number] = [0, 0];
   private pos: Float32Array = new Float32Array(0);
   private values: Float32Array = new Float32Array(0);
   private range: [number, number] = [0, 1];
-  private timeS = 0;
-  /** View: centre (km) and half-width (km). */
-  private centre: [number, number] = [0, 0];
+  /** Half-width of the view, km. */
   private half = 8;
   private dragging = false;
   private dirty = true;
@@ -72,36 +46,19 @@ export class PlanBox {
       "wheel",
       (e) => {
         e.preventDefault();
-        this.half = Math.min(60, Math.max(2, this.half * Math.exp(e.deltaY * 0.001)));
+        this.half = Math.min(40, Math.max(2, this.half * Math.exp(e.deltaY * 0.001)));
         this.dirty = true;
       },
       { passive: false },
     );
   }
 
-  setAnchor(a: LatLon | null) {
-    this.anchor = a;
-    this.dirty = true;
-    this.updateReadout();
-  }
-
-  getAnchor(): LatLon | null {
-    return this.anchor;
-  }
-
-  /** A new run: the box frames the release, the updraft at the start and at the end. */
+  /** A new run: the view fits the updraft and the release. */
   setStorm(s: PlanStorm, releaseKm: [number, number]) {
     this.storm = s;
     this.release = releaseKm;
-    const end: [number, number] = [(s.motion[0] * s.durationS) / 1000, (s.motion[1] * s.durationS) / 1000];
-    const xs = [0, end[0], releaseKm[0]], ys = [0, end[1], releaseKm[1]];
-    const pad = s.radiusKm + 2;
-    const [x0, x1] = [Math.min(...xs) - pad, Math.max(...xs) + pad];
-    const [y0, y1] = [Math.min(...ys) - pad, Math.max(...ys) + pad];
-    this.centre = [(x0 + x1) / 2, (y0 + y1) / 2];
-    this.half = Math.max(x1 - x0, y1 - y0) / 2;
+    this.half = Math.max(s.radiusKm + 3, Math.abs(releaseKm[0]) + 2, Math.abs(releaseKm[1]) + 2, 6);
     this.pos = new Float32Array(0);
-    this.timeS = 0;
     this.dirty = true;
     this.updateReadout();
   }
@@ -112,18 +69,12 @@ export class PlanBox {
     this.updateReadout();
   }
 
-  /** Storm-relative positions in metres (flat x, y, z) at model time `timeS`. */
-  setParticles(posM: Float32Array, values: Float32Array, range: [number, number], timeS: number) {
+  /** Storm-relative positions in metres (flat x, y, z). */
+  setParticles(posM: Float32Array, values: Float32Array, range: [number, number]) {
     this.pos = posM;
     this.values = values;
     this.range = range;
-    this.timeS = timeS;
     this.dirty = true;
-  }
-
-  private stormAt(t: number): [number, number] {
-    const m = this.storm?.motion ?? [0, 0];
-    return [(m[0] * t) / 1000, (m[1] * t) / 1000];
   }
 
   private geom() {
@@ -135,10 +86,10 @@ export class PlanBox {
       w,
       h,
       s,
-      px: (x: number) => w / 2 + (x - this.centre[0]) * s,
-      py: (y: number) => h / 2 - (y - this.centre[1]) * s,
-      kx: (px: number) => this.centre[0] + (px - w / 2) / s,
-      ky: (py: number) => this.centre[1] - (py - h / 2) / s,
+      px: (x: number) => w / 2 + x * s,
+      py: (y: number) => h / 2 - y * s,
+      kx: (px: number) => (px - w / 2) / s,
+      ky: (py: number) => -(py - h / 2) / s,
     };
   }
 
@@ -152,20 +103,20 @@ export class PlanBox {
 
   private updateReadout() {
     const [x, y] = this.release;
-    const d = Math.hypot(x, y);
-    const bearing = ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
-    const rel = d < 0.05 ? "at the updraft centre" : `${d.toFixed(1)} km ${COMPASS[Math.round(bearing / 22.5) % 16]} of the updraft centre`;
     const m = this.storm?.motion ?? [0, 0];
     const speed = Math.hypot(m[0], m[1]);
-    let along = "";
-    if (speed > 0.1 && d >= 0.05) {
-      const ahead = (x * m[0] + y * m[1]) / speed;
-      const left = (-x * m[1] + y * m[0]) / speed;
-      const part = (v: number, pos: string, neg: string) => (Math.abs(v) < 0.05 ? "" : `${Math.abs(v).toFixed(1)} km ${v > 0 ? pos : neg}`);
-      along = ` (${[part(ahead, "ahead", "behind"), part(left, "left", "right")].filter(Boolean).join(", ")})`;
+    if (Math.hypot(x, y) < 0.05) {
+      this.readout.textContent = "Flare in the updraft centre";
+      return;
     }
-    const where = this.anchor ? `${latLonText(toLatLon(this.anchor, x, y))} · ` : "";
-    this.readout.textContent = `Release ${where}${rel}${along}, at t = 0.`;
+    if (speed < 0.1) {
+      this.readout.textContent = `Flare ${Math.hypot(x, y).toFixed(1)} km from the updraft centre`;
+      return;
+    }
+    const ahead = (x * m[0] + y * m[1]) / speed;
+    const left = (-x * m[1] + y * m[0]) / speed;
+    const part = (v: number, pos: string, neg: string) => (Math.abs(v) < 0.05 ? "" : `${Math.abs(v).toFixed(1)} km ${v > 0 ? pos : neg}`);
+    this.readout.textContent = `Flare ${[part(ahead, "ahead", "behind"), part(left, "left", "right")].filter(Boolean).join(", ")} of the updraft`;
   }
 
   draw() {
@@ -184,129 +135,77 @@ export class PlanBox {
     ctx.fillRect(0, 0, g.w, g.h);
     ctx.font = `10px ${getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim() || "monospace"}`;
 
-    // Graticule: degrees with an anchor, km without.
+    // 1 km grid lines (coarser when zoomed out).
     ctx.strokeStyle = rgb(p.hairline);
-    ctx.fillStyle = rgb(p["ink-faint"]);
     ctx.lineWidth = 1;
-    const x0 = g.kx(0), x1 = g.kx(g.w), y0 = g.ky(g.h), y1 = g.ky(0);
-    if (this.anchor) {
-      const a = this.anchor;
-      const lo = toLatLon(a, x0, y0), hi = toLatLon(a, x1, y1);
-      const span = Math.max(hi.lat - lo.lat, hi.lon - lo.lon);
-      const step = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5].find((s) => span / s <= 6) ?? 1;
-      const digits = step < 0.01 ? 3 : step < 0.1 ? 2 : 1;
-      for (let lat = Math.ceil(lo.lat / step) * step; lat <= hi.lat; lat += step) {
-        const y = g.py(fromLatLon(a, { lat, lon: a.lon })[1]);
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(g.w, y);
-        ctx.stroke();
-        ctx.fillText(hemi(lat, "N", "S", digits), 4, y - 3);
-      }
-      let lastLabel = -Infinity;
-      for (let lon = Math.ceil(lo.lon / step) * step; lon <= hi.lon; lon += step) {
-        const x = g.px(fromLatLon(a, { lat: a.lat, lon })[0]);
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, g.h);
-        ctx.stroke();
-        const text = hemi(lon, "E", "W", digits);
-        const w = ctx.measureText(text).width;
-        if (x + 3 > lastLabel && x + 3 + w < g.w) {
-          ctx.fillText(text, x + 3, g.h - 4);
-          lastLabel = x + 3 + w + 6;
-        }
-      }
-    } else {
-      const step = [1, 2, 5, 10, 20].find((s) => (x1 - x0) / s <= 8) ?? 50;
-      for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) {
-        ctx.beginPath();
-        ctx.moveTo(g.px(x), 0);
-        ctx.lineTo(g.px(x), g.h);
-        ctx.stroke();
-        ctx.fillText(`${x} km`, g.px(x) + 3, g.h - 4);
-      }
-      for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) {
-        ctx.beginPath();
-        ctx.moveTo(0, g.py(y));
-        ctx.lineTo(g.w, g.py(y));
-        ctx.stroke();
-        ctx.fillText(`${y} km`, 4, g.py(y) - 3);
-      }
+    const step = [1, 2, 5, 10].find((k) => (2 * this.half) / k <= 12) ?? 20;
+    const lim = Math.ceil(this.half / step) * step;
+    for (let k = -lim; k <= lim; k += step) {
+      ctx.beginPath();
+      ctx.moveTo(g.px(k), 0);
+      ctx.lineTo(g.px(k), g.h);
+      ctx.moveTo(0, g.py(k));
+      ctx.lineTo(g.w, g.py(k));
+      ctx.stroke();
     }
 
     if (this.storm) {
       const s = this.storm;
-      // The storm's track over the run, and where its centre is now.
-      const end = this.stormAt(s.durationS);
-      ctx.strokeStyle = rgb(p["ink-muted"], 0.6);
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(g.px(0), g.py(0));
-      ctx.lineTo(g.px(end[0]), g.py(end[1]));
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const now = this.stormAt(this.timeS);
-      // The updraft centre at t = 0 (the anchor), and the updraft now.
-      ctx.strokeStyle = rgb(p["ink-muted"]);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(g.px(0) - 4, g.py(0) - 4);
-      ctx.lineTo(g.px(0) + 4, g.py(0) + 4);
-      ctx.moveTo(g.px(0) + 4, g.py(0) - 4);
-      ctx.lineTo(g.px(0) - 4, g.py(0) + 4);
-      ctx.stroke();
-      if (s.radiusKm > 0) {
-        ctx.strokeStyle = rgb(p.primary);
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(g.px(now[0]), g.py(now[1]), s.radiusKm * g.s, 0, 2 * Math.PI);
-        ctx.stroke();
-        ctx.fillStyle = rgb(p.ink);
-        ctx.fillText(`updraft, t = ${Math.round(this.timeS)} s`, g.px(now[0]) - s.radiusKm * g.s, g.py(now[1]) - s.radiusKm * g.s - 4);
-      }
       if (s.downdraft) {
         const d = s.downdraft;
         ctx.strokeStyle = rgb(p.secondary);
         ctx.setLineDash([2, 3]);
         ctx.beginPath();
-        ctx.arc(g.px(now[0] + d.offsetKm[0]), g.py(now[1] + d.offsetKm[1]), d.radiusKm * g.s, 0, 2 * Math.PI);
+        ctx.arc(g.px(d.offsetKm[0]), g.py(d.offsetKm[1]), d.radiusKm * g.s, 0, 2 * Math.PI);
         ctx.stroke();
         ctx.setLineDash([]);
+        ctx.fillStyle = rgb(p.secondary);
+        ctx.fillText("downdraft", g.px(d.offsetKm[0]) - d.radiusKm * g.s, g.py(d.offsetKm[1]) + d.radiusKm * g.s + 12);
       }
-      // Particles at their ground positions.
+      if (s.radiusKm > 0) {
+        ctx.strokeStyle = rgb(p.primary);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(g.px(0), g.py(0), s.radiusKm * g.s, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.fillStyle = rgb(p.primary);
+        ctx.fillText("updraft", g.px(0) - s.radiusKm * g.s, g.py(0) - s.radiusKm * g.s - 4);
+      }
       const [lo, hi] = this.range;
       const n = Math.min(this.pos.length / 3, this.values.length);
       for (let i = 0; i < n; i++) {
-        const x = this.pos[3 * i] / 1000 + now[0], y = this.pos[3 * i + 1] / 1000 + now[1];
         const v = this.values[i];
         ctx.fillStyle = Number.isFinite(v) ? rgb(rampAt((v - lo) / (hi - lo || 1)), 0.8) : rgb(p["ink-muted"], 0.8);
-        ctx.fillRect(g.px(x) - 1, g.py(y) - 1, 2, 2);
+        ctx.fillRect(g.px(this.pos[3 * i] / 1000) - 1, g.py(this.pos[3 * i + 1] / 1000) - 1, 2, 2);
       }
-      // Motion arrow at the start.
+      // Which way the storm moves.
       const sp = Math.hypot(s.motion[0], s.motion[1]);
       if (sp > 0.1) {
-        const L = Math.min(2.5, s.radiusKm + 1);
         const ux = s.motion[0] / sp, uy = s.motion[1] / sp;
+        // From the updraft centre, inside the circle, so it never covers the flare.
+        const L = Math.max(0.8, s.radiusKm * 0.6);
+        const bx = g.px(0), by = g.py(0);
         const ax = g.px(ux * L), ay = g.py(uy * L);
         ctx.strokeStyle = rgb(p.accent);
         ctx.fillStyle = rgb(p.accent);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(g.px(0), g.py(0));
+        ctx.moveTo(bx, by);
         ctx.lineTo(ax, ay);
         ctx.stroke();
-        const ang = Math.atan2(-(uy), ux);
+        const ang = Math.atan2(-uy, ux);
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(ax - 7 * Math.cos(ang - 0.4), ay - 7 * Math.sin(ang - 0.4));
         ctx.lineTo(ax - 7 * Math.cos(ang + 0.4), ay - 7 * Math.sin(ang + 0.4));
         ctx.closePath();
         ctx.fill();
+        const label = "storm motion";
+        ctx.fillText(label, bx - ctx.measureText(label).width / 2, by + (uy > 0 ? 14 : -8));
       }
     }
 
-    // The release point at t = 0.
+    // The flare, where it is lit.
     const rx = g.px(this.release[0]), ry = g.py(this.release[1]);
     ctx.strokeStyle = rgb(p.ground);
     ctx.fillStyle = rgb(p.ink);
@@ -321,22 +220,20 @@ export class PlanBox {
     ctx.fillText("flare", rx + 8, ry + 4);
 
     // Scale and north.
-    const bar = [0.5, 1, 2, 5, 10, 20].find((k) => k * g.s >= 50) ?? 50;
-    ctx.strokeStyle = rgb(p.ink);
-    ctx.fillStyle = rgb(p.ink);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(g.w - 12 - bar * g.s, 14);
-    ctx.lineTo(g.w - 12, 14);
-    ctx.stroke();
-    ctx.fillText(`${bar} km   N ↑`, g.w - 12 - bar * g.s, 26);
+    ctx.fillStyle = rgb(p["ink-faint"]);
+    ctx.fillText(`grid ${step} km · N ↑`, 6, g.h - 6);
   }
 
-  /** Screen position of the release marker, for the browser check. */
-  releaseScreen(): [number, number] {
+  /** Screen position of a point km east and north of the updraft, for the browser check. */
+  screenOf(xKm: number, yKm: number): [number, number] {
     const g = this.geom();
     const r = this.canvas.getBoundingClientRect();
-    return [r.left + g.px(this.release[0]), r.top + g.py(this.release[1])];
+    return [r.left + g.px(xKm), r.top + g.py(yKm)];
+  }
+
+  /** Screen position of the flare marker, for the browser check. */
+  releaseScreen(): [number, number] {
+    return this.screenOf(this.release[0], this.release[1]);
   }
 
   /** Mark for redraw (after a resize or a theme change). */

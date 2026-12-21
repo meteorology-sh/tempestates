@@ -32,10 +32,10 @@ const MAP_LABELS: Record<string, string> = {
   "sweep-v1-wk82-hygroscopic": "V1 · hygroscopic flare",
   "sweep-v1-wk82-lifecycle": "V1 · storm life cycle",
   "sweep-v1-wk82-downdraft": "V1 · downdraft and outflow",
-  "sweep-v1-maf-20250804": "V1 · observed sounding, Midland 2025-08-04 00 UTC",
-  "sweep-v1-maf-20250804-hrrr": "V1 · HRRR model sounding, Midland 2025-08-04 00 UTC (same grid)",
-  "sweep-v1-maf-20250804-fine": "V1 · observed Midland sounding, 500 m grid around the best release",
-  "sweep-v1-maf-20250804-texarc": "V1 · observed Midland sounding, cloud-base updraft from Texas seeding flights (same grid)",
+  "sweep-v1-maf-20250804": "V1 · West Texas summer, balloon sounding",
+  "sweep-v1-maf-20250804-hrrr": "V1 · West Texas summer, HRRR model sounding (same grid)",
+  "sweep-v1-maf-20250804-fine": "V1 · West Texas summer, balloon sounding: 500 m grid around the best release",
+  "sweep-v1-maf-20250804-texarc": "V1 · West Texas summer, balloon sounding: updraft measured on Texas seeding flights (same grid)",
   "sweep-v1-maf-20250804-texarc-narrow": "V1 · as above, updraft radius 1.5–2 km (same grid)",
 };
 
