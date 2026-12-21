@@ -7,8 +7,9 @@ use std::sync::{
 
 use sim_core::{
     dose::MemberDose,
-    sweep::{ResponseMap, RunMetrics},
-    ConfigError, DoseField, DoseSpec, SweepSpec,
+    recommend::Job,
+    sweep::{metrics_of, ResponseMap, RunMetrics},
+    Case, ConfigError, DoseField, DoseSpec, Recommendation, Sim, SweepSpec,
 };
 
 /// Compute a sweep on `threads` worker threads. Each run is seeded from its point and
@@ -80,4 +81,77 @@ pub fn run_dose(
         .map(|r| r.expect("every member executed"))
         .collect::<Result<_, _>>()?;
     Ok(spec.assemble(members))
+}
+
+/// Apply `f` to `0..total` on `threads` worker threads and return the results in order.
+fn par_map<T: Send>(
+    total: usize,
+    threads: usize,
+    f: impl Fn(usize) -> T + Sync,
+    progress: impl Fn(usize) + Sync,
+) -> Vec<T> {
+    let next = AtomicUsize::new(0);
+    let done = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<T>>> = Mutex::new((0..total).map(|_| None).collect());
+    std::thread::scope(|s| {
+        for _ in 0..threads.clamp(1, total.max(1)) {
+            s.spawn(|| loop {
+                let k = next.fetch_add(1, Ordering::Relaxed);
+                if k >= total {
+                    break;
+                }
+                let r = f(k);
+                results.lock().expect("no poisoned lock")[k] = Some(r);
+                progress(done.fetch_add(1, Ordering::Relaxed) + 1);
+            });
+        }
+    });
+    results
+        .into_inner()
+        .expect("no poisoned lock")
+        .into_iter()
+        .map(|r| r.expect("every item executed"))
+        .collect()
+}
+
+/// Compute a case's recommendation on `threads` worker threads: the search sweep, then
+/// the comparison runs. Identical to [`Job::run`] for any thread count (tested).
+/// `progress` is called with the share of work done.
+pub fn run_recommendation(
+    case: Case,
+    threads: usize,
+    progress: impl Fn(f64) + Sync,
+) -> Result<Recommendation, ConfigError> {
+    let mut job = Job::new(case)?;
+    let spec = job.spec().clone();
+    let nm = spec.members;
+    let search_total = spec.n_points() * nm;
+    let w_search = search_total * spec.base.particles;
+    let results: Vec<RunMetrics> = par_map(
+        search_total,
+        threads,
+        |k| spec.run(k / nm, k % nm),
+        |d| progress((d * spec.base.particles) as f64 / w_search as f64 * 0.9),
+    )
+    .into_iter()
+    .collect::<Result<_, _>>()?;
+    job.set_search(results)?;
+    let configs = job.check_configs();
+    let n = configs.len();
+    let checks: Vec<RunMetrics> = par_map(
+        n,
+        threads,
+        |k| {
+            let mut sim = Sim::new(configs[k].clone())?;
+            sim.run();
+            Ok(metrics_of(&sim.summary()))
+        },
+        |d| progress(0.9 + 0.1 * d as f64 / n.max(1) as f64),
+    )
+    .into_iter()
+    .collect::<Result<_, ConfigError>>()?;
+    if n > 0 {
+        job.set_checks(checks)?;
+    }
+    Ok(job.into_recommendation().expect("finished"))
 }

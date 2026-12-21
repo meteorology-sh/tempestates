@@ -59,6 +59,14 @@ The 3D plume, the response-map metrics, the dose field, ensemble statistics, act
 | S5 | Research view: the current three tabs behind a separate address, out of the main navigation | The browser check still passes on the research view |
 | S6 | Operator docs: README "How to use" for the operator; science docs grouped under `docs/research/` | README readable without the science docs |
 
+## Status
+
+| ID | State |
+|---|---|
+| S1 | Done: `sim_core::recommend` (case, search, ranking, zone, comparison, decision, confidence, text), `tempestates recommend`, and `Recommender` in WebAssembly. Native, threaded, stepped, and WebAssembly runs give the same answer (tests; golden file) |
+| S2 | Done: the default search answers the Midland case in 7 s and the textbook case in 4 s on 8 native threads, with the same release point as a search with five times the particles (PARAMETERS.md, Operator cases) |
+| S3–S6 | Not started |
+
 ## Decisions
 
 Accepted by Nathan on 2026-12-21.

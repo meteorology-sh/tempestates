@@ -80,6 +80,10 @@ pub struct Perturbations {
     /// by every release of that member (a systematic error, such as an unrecorded altitude).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_offset_m: Option<[f64; 2]>,
+    /// Adds one vector, uniform in a disc of this radius (m/s), to the storm motion: the
+    /// error of a cell motion read from radar. The wind is not changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion_offset_m_s: Option<f64>,
 }
 
 impl Perturbations {
@@ -90,6 +94,7 @@ impl Perturbations {
             && self.diffusion.is_none()
             && self.wind_offset_m_s.is_none()
             && self.release_offset_m.is_none()
+            && self.motion_offset_m_s.is_none()
     }
 
     /// Check the ranges.
@@ -107,9 +112,14 @@ impl Perturbations {
                 }
             }
         }
-        if let Some(r) = self.wind_offset_m_s {
-            if !(r.is_finite() && r >= 0.0) {
-                return bad("perturb.wind_offset_m_s must be a radius >= 0".into());
+        for (name, r) in [
+            ("wind_offset_m_s", self.wind_offset_m_s),
+            ("motion_offset_m_s", self.motion_offset_m_s),
+        ] {
+            if let Some(r) = r {
+                if !(r.is_finite() && r >= 0.0) {
+                    return bad(format!("perturb.{name} must be a radius >= 0"));
+                }
             }
         }
         if let Some([h, v]) = self.release_offset_m {
@@ -132,6 +142,13 @@ pub struct MemberDraw {
     pub wind_offset_m_s: [f64; 2],
     /// Added to every release position (east, north, up), m.
     pub release_offset_m: [f64; 3],
+    /// Added to the storm motion (east, north), m/s.
+    #[serde(default, skip_serializing_if = "is_zero2")]
+    pub motion_offset_m_s: [f64; 2],
+}
+
+fn is_zero2(v: &[f64; 2]) -> bool {
+    v[0] == 0.0 && v[1] == 0.0
 }
 
 /// `base` with member `m`'s perturbations applied (all but the release offset, which the
@@ -146,6 +163,7 @@ pub fn perturb_member(base: &Config, p: &Perturbations, m: usize) -> (Config, Me
         diffusion: 1.0,
         wind_offset_m_s: [0.0, 0.0],
         release_offset_m: [0.0, 0.0, 0.0],
+        motion_offset_m_s: [0.0, 0.0],
     };
     if p.is_empty() {
         return (cfg, d);
@@ -156,6 +174,7 @@ pub fn perturb_member(base: &Config, p: &Perturbations, m: usize) -> (Config, Me
     let mut u = || rng.uniform();
     let (u_w, u_r, u_v, u_d) = (u(), u(), u(), u());
     let (u_or, u_oa, u_rr, u_ra, u_rz) = (u(), u(), u(), u(), u());
+    let (u_mr, u_ma) = (u(), u());
     let factor = |r: Option<[f64; 2]>, u: f64| r.map_or(1.0, |[lo, hi]| lo + (hi - lo) * u);
     d.w_max = factor(p.w_max, u_w);
     d.updraft_radius = factor(p.updraft_radius, u_r);
@@ -176,6 +195,9 @@ pub fn perturb_member(base: &Config, p: &Perturbations, m: usize) -> (Config, Me
     if let Some([h, v]) = p.release_offset_m {
         let [dx, dy] = disc(h, u_rr, u_ra);
         d.release_offset_m = [dx, dy, v * (2.0 * u_rz - 1.0)];
+    }
+    if let Some(r) = p.motion_offset_m_s {
+        d.motion_offset_m_s = disc(r, u_mr, u_ma);
     }
     if p.w_max.is_some() {
         cfg.storm.w_max *= d.w_max;
@@ -206,6 +228,10 @@ pub fn perturb_member(base: &Config, p: &Perturbations, m: usize) -> (Config, Me
             l.u += du;
             l.v += dv;
         }
+    }
+    if p.motion_offset_m_s.is_some() {
+        let [du, dv] = d.motion_offset_m_s;
+        cfg.storm.motion = [cfg.storm.motion[0] + du, cfg.storm.motion[1] + dv];
     }
     (cfg, d)
 }

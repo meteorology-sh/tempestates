@@ -270,6 +270,37 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 | Everything else | As `v1-maf-20250804` | |
 | Map | The observed map's grid, members and perturbations; only the base differs | So the two maps can be compared point by point |
 
+## Operator cases (`examples/cases`, simplification epic)
+
+| Parameter | Value | Source or status |
+|---|---|---|
+| Drone ceiling | 18,000 ft above sea level by default | The floor of Class A airspace (decision D2); the operator lowers it to the drone's own ceiling |
+| Lowest release height | 105 m above ground | The UAV ignition limit of `miller2024uav` (as in response maps) |
+| Search grid | ±4 km at 1 km spacing; 3 heights, 500 m apart, from cloud base or the ceiling down | Numerical choice (S2): answers in seconds; the comparison below |
+| Storm variations | 4 | Numerical choice (S2) |
+| Particles | 200 per search run, 1000 per comparison run | Numerical choice (S2) |
+| Search time | 1200 s | Choice: a point counts when half the flare reaches the window within 20 min |
+| Platform | Moves with the cell during the burn | Choice: the release is placed relative to the cell |
+| Zone | Points within 10 % of each variation's fastest time in at least half of the variations | `NEAR_BEST` as in response maps; the half is a choice |
+| Confidence | High: ≥ 80 % of variations' fastest points in the zone and a rule's point in it; medium: ≥ 50 % | Decision in docs/EPIC-SIMPLIFY.md |
+| Leading-edge rule | Cloud base, along the motion, where the updraft is 300 ft/min | `laroche2017texas` |
+| Cloud-model rule | 1.75 km ahead of the updraft along the motion, at cloud base | The middle of the 1 to 2.5 km the CM1 check found on the Midland sounding (VALIDATION.md); one case |
+| Cell motion error (`perturb.motion_offset_m_s`) | 2 m/s radius in the example cases | Input, unsourced |
+| Storm settings and variation ranges of `maf-20250804` and `maf-20250804-hrrr` | Those of `sweep-v1-maf-20250804-texarc`: `w_max` 6.1 m/s (×0.69–1.41), radius 3 km (×0.8–1.2), wind ×0.8–1.2 | Cloud-base updraft from `twdb1996texarc` (section above); ranges unsourced |
+| Storm settings of `wk82` | Those of `v1-wk82` and `sweep-v1-wk82` | Placeholders (section above) |
+| Flare | `twma-agi-27` (Midland cases), `zeus-mk2` (`wk82`) | Flare catalogue; the 60 s burn of `twma-agi-27` is unsourced |
+
+**How fast, and how close to a fuller search (S2).** Native, 8 threads on this laptop. The references use the same variations with 1000 particles and 1800 s per run, on the same grid (A) and on a 500 m grid (B).
+
+| Case | Fast search | Reference A | Reference B | Release point, fast vs A, B | Zone |
+|---|---|---|---|---|---|
+| `maf-20250804` | 7.1 s | 52 s | 186 s | Same as A; 500 m from B | Fast 4 points, A 5 (the fast 4 among them); 16 of B's 18 points inside the fast zone's squares |
+| `wk82` | 3.9 s | 29 s | 101 s | Same as A and B | Fast and A the same 7 points; all 26 of B's inside the fast zone's squares |
+
+At the release height, the fast and A median times rank the points they both define with Spearman 1.00 (`maf-20250804`, 6 points) and 0.9996 (`wk82`, 60 points).
+
+**What the Midland case says.** Release 2.2 km north-northeast of the updraft at cloud base (9,090 ft above ground), on the cell's left flank, upwind as in the `texarc` map; half the flare reaches the window in about 12 min in three of the four variations. Both independent rules place the release ahead of the cell, to the southeast, and the plume model delivers nothing from either point: the upright column blows the agent out of the updraft there (section above). The confidence is medium.
+
 ## Known gaps
 
 - **No AgI particle number yield.** Oracle has no sourced number of particles per gram, or per second, of a glaciogenic flare mixture (the hygroscopic flare has one). Ice-nucleus numbers come from the ICE chamber yield above, a transfer from another formulation. Total particle number concentrations, and the `miller2024uav` plume-peak check, still wait on a number yield or a size distribution plus composition. `omanovic2024wbf` sidesteps this with a volumetric emission rate of 10⁶ particles m⁻³ s⁻¹ in three 130 m grid boxes for 6 min, tuned to observed ice concentrations (full text); that is a model calibration, not a flare yield. `ruizcolumbie2012dual` gives the Texas dosage target (about 100 ice nuclei per litre) once concentrations exist.

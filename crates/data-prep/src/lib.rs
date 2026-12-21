@@ -51,11 +51,11 @@ pub fn ordered_json(v: &Value) -> String {
     format!("{{\n{}\n}}\n", fields.join(",\n"))
 }
 use serde_json::{json, Value};
-use sim_core::{Config, Flow, KinematicStorm, Thermo};
+use sim_core::{Config, Thermo};
 
 /// The updraft in which Texas pilots light a flare: "at least 300 feet per minute"
 /// (`laroche2017texas`), in m/s.
-pub const TEXAS_IGNITION_W_M_S: f64 = 300.0 * 0.3048 / 60.0;
+pub use sim_core::recommend::TEXAS_IGNITION_W_M_S;
 
 /// Largest difference between the engine's hydrostatic pressure at each sounding level
 /// and the pressure the radiosonde reported there, hPa. The engine integrates pressure
@@ -149,45 +149,9 @@ pub fn build_config(
     Ok(text)
 }
 
-/// Release start and platform velocity for [`Release::TexasCloudBase`].
+/// Release start and platform velocity for [`Release::TexasCloudBase`]: the point of
+/// [`sim_core::recommend::leading_edge_release`], on a platform moving with the storm.
 pub fn texas_cloud_base_release(cfg: &Config) -> Result<([f64; 3], [f64; 3]), String> {
-    let th = cfg
-        .thermo
-        .as_ref()
-        .ok_or("the Texas release needs a sounding")?;
-    let z = (Thermo::new(th).lcl_m() / 10.0).floor() * 10.0;
-    let [mx, my] = cfg.storm.motion;
-    let speed = mx.hypot(my);
-    if speed == 0.0 {
-        return Err(
-            "the Texas release needs a moving storm: the leading edge is along the motion".into(),
-        );
-    }
-    let (dx, dy) = (mx / speed, my / speed);
-    let flow = KinematicStorm::new(cfg);
-    let c = cfg.storm.center;
-    let w = |r: f64| flow.updraft([c[0] + r * dx, c[1] + r * dy, z], 0.0);
-    if w(0.0) < TEXAS_IGNITION_W_M_S {
-        return Err(format!(
-            "the updraft at cloud base ({z} m) is below {TEXAS_IGNITION_W_M_S:.3} m/s even on its axis"
-        ));
-    }
-    // The updraft falls off monotonically with radius: bisect for the edge.
-    let (mut lo, mut hi) = (0.0, 10.0 * cfg.storm.updraft_radius);
-    for _ in 0..60 {
-        let mid = 0.5 * (lo + hi);
-        if w(mid) >= TEXAS_IGNITION_W_M_S {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    // Rounded toward the axis to 10 m, so the start is still inside the criterion; the
-    // components to whole metres.
-    let r = (lo / 10.0).floor() * 10.0;
-    let round = |x: f64| x.round();
-    Ok((
-        [round(r * dx), round(r * dy), z],
-        [cfg.storm.motion[0], cfg.storm.motion[1], 0.0],
-    ))
+    let pos = sim_core::recommend::leading_edge_release(cfg)?;
+    Ok((pos, [cfg.storm.motion[0], cfg.storm.motion[1], 0.0]))
 }

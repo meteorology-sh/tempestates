@@ -1,6 +1,6 @@
 //! WebAssembly bindings. Thin: all logic lives in `sim-core`.
 
-use sim_core::{Attribute, Config, Sim, SweepSpec};
+use sim_core::{recommend::Job, Attribute, Case, Config, Sim, SweepSpec, FLARES};
 use wasm_bindgen::prelude::*;
 
 /// `initThreadPool(n)` in JavaScript: start `n` worker threads for the step. Only in the
@@ -91,5 +91,46 @@ impl Simulation {
     /// Cloud base used by this run, m.
     pub fn cloud_base(&self) -> f64 {
         self.sim.cloud_base()
+    }
+}
+
+/// The flare catalogue as JSON.
+#[wasm_bindgen]
+pub fn flares_json() -> String {
+    serde_json::to_string(FLARES).expect("the catalogue serialises")
+}
+
+/// The operator's answer for a case (`tempestates-case` JSON), computed in steps so the
+/// page can show progress. The result is the same for any step size and thread count.
+#[wasm_bindgen]
+pub struct Recommender {
+    job: Job,
+}
+
+#[wasm_bindgen]
+impl Recommender {
+    #[wasm_bindgen(constructor)]
+    pub fn new(case_json: &str) -> Result<Recommender, JsError> {
+        let case = Case::from_json(case_json).map_err(|e| JsError::new(&e.0))?;
+        let job = Job::new(case).map_err(|e| JsError::new(&e.0))?;
+        Ok(Recommender { job })
+    }
+
+    /// Run up to `n` more simulations (on the thread pool in the threaded build). Returns
+    /// whether the answer is ready.
+    pub fn advance(&mut self, n: u32) -> Result<bool, JsError> {
+        self.job.advance(n as usize).map_err(|e| JsError::new(&e.0))
+    }
+
+    /// Share of the work done, in [0, 1].
+    pub fn progress(&self) -> f64 {
+        self.job.progress()
+    }
+
+    /// The recommendation as JSON, once ready.
+    pub fn result_json(&self) -> Option<String> {
+        self.job
+            .recommendation()
+            .map(|r| serde_json::to_string(r).expect("a recommendation serialises"))
     }
 }

@@ -7,7 +7,7 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
-const { Simulation, sweep_run_config } = require(path.join(root, "target/wasm-node/sim_wasm.js"));
+const { Simulation, Recommender, sweep_run_config } = require(path.join(root, "target/wasm-node/sim_wasm.js"));
 
 const cases = [
   ["examples/v0-baseline.json", "crates/sim-core/tests/golden/v0_baseline.json"],
@@ -105,6 +105,32 @@ for (const [configPath, goldenPath] of cases) {
     if (!ok) failures++;
   }
   sim.free();
+}
+// The operator's answer: the small Midland case in WebAssembly, in uneven steps, against
+// the golden recommendation the native test checks.
+{
+  const dir = "crates/sim-core/tests/golden";
+  const caseJson = readFileSync(path.join(root, dir, "recommend_small.case.json"), "utf8");
+  const want = JSON.parse(readFileSync(path.join(root, dir, "recommend_small.json"), "utf8"));
+  const rec = new Recommender(caseJson);
+  while (!rec.advance(13));
+  const got = JSON.parse(rec.result_json());
+  rec.free();
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const checks = [
+    ["decision", got.decision === want.decision],
+    ["release", same(got.release, want.release)],
+    ["zone", same(got.zone, want.zone)],
+    ["member_best", same(got.member_best, want.member_best)],
+    ["grid.median_time_s", got.grid.median_time_s.every((t, i) => (t == null) === (want.grid.median_time_s[i] == null) && (t == null || close(t, want.grid.median_time_s[i])))],
+    ...want.guidance.map((g, i) => [`guidance ${g.id}`, same(got.guidance[i].position, g.position) && (g.time_to_half_s == null ? got.guidance[i].time_to_half_s == null : close(got.guidance[i].time_to_half_s.median, g.time_to_half_s.median))]),
+    ["text", same(got.text, want.text)],
+  ];
+  console.log(`${dir}/recommend_small.case.json (recommendation)`);
+  for (const [name, ok] of checks) {
+    console.log(`  ${ok ? "ok  " : "FAIL"} ${name}`);
+    if (!ok) failures++;
+  }
 }
 // The viewer's "open in 3D" path: rebuild a map's runs in WebAssembly from the spec
 // embedded in the committed map, and check they reproduce the native per-point mean.

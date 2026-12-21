@@ -37,6 +37,14 @@ The time slider seeks: going back re-runs from t = 0, so the state at a time is 
 
 ## Command line
 
+Where to light a flare under one cell (an operator case: sounding, cell motion and stage, drone ceiling; `docs/ARCHITECTURE.md`, "Operator answer"):
+
+```sh
+cargo run --release -p sim-cli -- recommend examples/cases/maf-20250804.case.json -o answer.json   # ~7 s on 8 threads
+```
+
+Research tools:
+
 ```sh
 cargo test                                   # physics checks and the golden files
 cargo test -p sim-core --features parallel   # the same, plus the thread-count identity test
@@ -110,11 +118,11 @@ tools/cm1/setup.sh ~/cm1-build                                         # fetch, 
 | Path | What |
 |---|---|
 | `crates/sim-core` | Pure Rust engine: config, flow, RNG, simulation loop, sweeps. No I/O, deterministic. Feature `parallel` steps particle chunks on a rayon pool |
-| `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json`, `tempestates dose <spec.json> -o dose.json` |
+| `crates/sim-cli` | Native runner: `tempestates recommend <case.json>`, `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json`, `tempestates dose <spec.json> -o dose.json` |
 | `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core`; feature `threads` for the browser thread pool |
 | `crates/data-prep` | Offline: observed IGRA v2 radiosonde soundings and HRRR model columns into configurations, with checks. Fixtures: one Midland sounding and two HRRR columns |
 | `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2), response-map views (plan, slice, spread, side by side), and the dose-field view. The engine runs in a Web Worker |
-| `examples/` | Run, sweep, and dose configurations (JSON), the example maps, and the example dose field |
+| `examples/` | Operator cases (`cases/`), run, sweep, and dose configurations (JSON), the example maps, and the example dose field |
 | `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor |
 | `tools/cm1/` | Cloud-resolving check: CM1 r21.1 with parcels released on the response-map lattice, ranked as tempestates ranks, and compared with tempestates matched to the CM1 storm (needs `gfortran`; see its README). Summaries of the Midland runs in `results/` |
 | `docs/` | See below |
