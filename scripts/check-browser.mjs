@@ -1,5 +1,7 @@
-// Runs every example to the end in a real browser, on the thread pool and on one thread,
-// and checks that both summaries equal the native golden file exactly. Also runs two
+// Runs every example to the end in a real browser (the research view), on the thread pool
+// and on one thread, and checks that both summaries equal the native golden file exactly.
+// On the operator page it computes the example answers and checks them against the
+// committed native answers, and checks the Advanced comparison. Also runs two
 // examples side by side, drags the release marker away and back, and reads a cell of the
 // example dose field against the file. Serve a build
 // first (cd viewer && npm run build && npx vite preview --port 4173), then
@@ -71,7 +73,7 @@ for (const [example, golden] of cases) {
     // ?t= past the end runs the whole configuration before the first frame.
     thrown = "";
     consoleLines = [];
-    await send("Page.navigate", { url: `${base}?example=${example}&threads=${th}&t=1e9` });
+    await send("Page.navigate", { url: `${base}research.html?example=${example}&threads=${th}&t=1e9` });
     let got = null, engine = "", error = "";
     const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
     while (!got && !error && Date.now() < deadline) {
@@ -102,7 +104,7 @@ for (const [example, golden] of cases) {
   const wantB = JSON.parse(readFileSync(path.join(root, "crates/sim-core/tests/golden", b[1]), "utf8"));
   thrown = "";
   consoleLines = [];
-  await send("Page.navigate", { url: `${base}?example=${a[0]}&b=${b[0]}&threads=${threads}&t=1e9` });
+  await send("Page.navigate", { url: `${base}research.html?example=${a[0]}&b=${b[0]}&threads=${threads}&t=1e9` });
   let got = null, error = "";
   const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
   while (!got && !error && Date.now() < deadline) {
@@ -130,7 +132,7 @@ for (const [example, golden] of cases) {
   const want = JSON.stringify(JSON.parse(readFileSync(path.join(root, "crates/sim-core/tests/golden", golden), "utf8")));
   thrown = "";
   consoleLines = [];
-  await send("Page.navigate", { url: `${base}?example=${example}&threads=${threads}&t=1e9` });
+  await send("Page.navigate", { url: `${base}research.html?example=${example}&threads=${threads}&t=1e9` });
   const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
   const page = () => evalJs(`JSON.stringify({ clock: document.getElementById('clock').textContent, rel: ['rel-x', 'rel-y', 'rel-z'].map((i) => document.getElementById(i).value).join(','), summary: document.getElementById('summary').textContent })`).then(JSON.parse);
   // Wait until the page shows a finished run whose release differs from `prev`'s.
@@ -178,7 +180,7 @@ for (const [example, golden] of cases) {
   const k = file.cell_fields.indexOf("ice_nuclei_m2");
   // The cell with the most ice nuclei in member 1 at the last time.
   const best = file.members[0].frames[ti].cells.reduce((a, c) => (c[2 + k] > a[2 + k] ? c : a));
-  await send("Page.navigate", { url: `${base}?view=dose&field=ice_nuclei_m2&stat=0&threads=1` });
+  await send("Page.navigate", { url: `${base}research.html?view=dose&field=ice_nuclei_m2&stat=0&threads=1` });
   let loaded = false;
   for (let i = 0; i < 240 && !loaded && !thrown; i++) {
     await sleep(250);
@@ -214,9 +216,36 @@ for (const [example, golden] of cases) {
   }
 }
 
+// Operator page: compute each example answer in the browser and compare it with the
+// committed native answer (examples/cases/answers); then the Advanced comparison table.
+for (const [name, th] of [["maf-20250804", threads], ["wk82", 1]]) {
+  const want = JSON.parse(readFileSync(path.join(root, "examples/cases/answers", `${name}.answer.json`), "utf8"));
+  thrown = "";
+  consoleLines = [];
+  await send("Page.navigate", { url: `${base}?case=${name}&threads=${th}&run=1&advanced=1` });
+  let state = "";
+  const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
+  while (!["ready", "error"].includes(state) && !thrown && Date.now() < deadline) {
+    await sleep(500);
+    state = await evalJs(`document.body.dataset.answer ?? ''`);
+  }
+  const got = state === "ready" ? await evalJs(`JSON.stringify(window.__tempestates.answer)`) : null;
+  const page = state === "ready"
+    ? await evalJs(`JSON.stringify({ threads: window.__tempestates.threads, decision: document.getElementById('decision').textContent, where: document.getElementById('where').textContent, rows: document.querySelectorAll('#compare tbody tr').length, map: document.getElementById('map').width > 0 })`).then(JSON.parse)
+    : null;
+  const same = got !== null && JSON.stringify(JSON.parse(got)) === JSON.stringify(want);
+  const shown = page && page.threads === th && page.decision === want.text.decision && page.where === (want.release ? want.text.location : "—") && page.rows === want.guidance.length && page.map;
+  const ok = same && shown;
+  console.log(`${ok ? "ok  " : "FAIL"} operator answer ${name} on ${th} thread(s): ${page ? `${page.decision}, ${page.where}, ${page.rows} comparison rows` : thrown ? `page error: ${thrown}` : state === "error" ? `page error: ${await evalJs("document.getElementById('error').textContent")}` : "timed out"}${got !== null && !same ? " (differs from the native answer)" : ""}`);
+  if (!ok) {
+    failures++;
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
 ws.close();
 chrome.kill();
 if (failures) {
-  console.error("browser runs do not match the native golden files");
+  console.error("browser runs do not match the native golden files or answers");
   process.exit(1);
 }

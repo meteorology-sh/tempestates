@@ -449,9 +449,10 @@ impl Case {
         self.perturb.validate()?;
         if self.levels().is_empty() {
             return bad(&format!(
-                "the drone's ceiling is {:.0} m above ground, below the lowest release height \
-                 ({UAV_IGNITION_LIMIT_M} m)",
-                self.ceiling_agl_m()
+                "The drone's ceiling is {} ft above ground here, below the lowest release height, \
+                 {} ft ({UAV_IGNITION_LIMIT_M} m) above ground.",
+                thousands(ft(self.ceiling_agl_m())),
+                thousands(ft(UAV_IGNITION_LIMIT_M))
             ));
         }
         Ok(())
@@ -1136,11 +1137,20 @@ fn recommend(
                 .to_string(),
         )
     } else if r.best.is_none() {
+        let ceiling = if case.ceiling_agl_m() < case.cloud_base_m() {
+            format!(
+                " ({} ft above ground; cloud base is {} ft)",
+                thousands(ft(case.ceiling_agl_m())),
+                thousands(ft(case.cloud_base_m()))
+            )
+        } else {
+            String::new()
+        };
         (
             Decision::NoGo,
             format!(
-                "No point within your drone's ceiling gets half the flare to the seeding level \
-                 within {minutes_total} min."
+                "No point within your drone's ceiling{ceiling} gets half the flare to the seeding \
+                 level within {minutes_total} min."
             ),
         )
     } else if case.cell.stage == Stage::Decaying {
@@ -1246,11 +1256,17 @@ fn recommend(
             if nz == 1 { "" } else { "s" },
             thousands(ft(zs[nz - 1]))
         ),
-        format!(
-            "The release point is the fastest. The zone holds the points within 10 % of the \
-             fastest time in at least half of the {} storm variations.",
-            nm
-        ),
+        if release.is_some() {
+            format!(
+                "The release point is the fastest. The zone holds the points within 10 % of the \
+                 fastest time in at least half of the {nm} storm variations."
+            )
+        } else {
+            format!(
+                "Every searched point takes longer than {minutes_total} min to get half the flare \
+                 there, in at least half of the {nm} storm variations."
+            )
+        },
         "The cell's motion moves the answer most: run the case again when the motion changes."
             .to_string(),
     ];

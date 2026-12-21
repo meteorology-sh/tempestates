@@ -65,7 +65,10 @@ The 3D plume, the response-map metrics, the dose field, ensemble statistics, act
 |---|---|
 | S1 | Done: `sim_core::recommend` (case, search, ranking, zone, comparison, decision, confidence, text), `tempestates recommend`, and `Recommender` in WebAssembly. Native, threaded, stepped, and WebAssembly runs give the same answer (tests; golden file) |
 | S2 | Done: the default search answers the Midland case in 7 s and the textbook case in 4 s on 8 native threads, with the same release point as a search with five times the particles (PARAMETERS.md, Operator cases) |
-| S3–S6 | Not started |
+| S3 | Done: the input screen (case, cell, drone, flare); only edited fields change the case |
+| S4 | Done: the answer screen, map, Why panel, and the Advanced section (model comparison, numbers, storm settings, save) |
+| S5 | Done: the research tools moved to `research.html`, linked from the operator page; the browser check passes on both pages and compares the operator page's answers with the committed native answers |
+| S6 | Not started |
 
 ## Decisions
 

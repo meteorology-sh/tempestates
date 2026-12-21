@@ -12,7 +12,11 @@ export default defineConfig({
   plugins: [tailwindcss()],
   server: { headers: isolation, fs: { allow: [".."] } },
   preview: { headers: isolation },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    // Two pages: the operator answer (index.html) and the research view.
+    rollupOptions: { input: { main: "index.html", research: "research.html" } },
+  },
   // Module workers: the simulation worker, and the thread pool's nested workers.
   worker: { format: "es" },
 });
