@@ -102,7 +102,15 @@ pub struct DoseSpec {
     pub members: usize,
     #[serde(default, skip_serializing_if = "Perturbations::is_empty")]
     pub perturb: Perturbations,
+    /// Thickness of the layers the peak concentrations are counted in, m (default
+    /// `DEFAULT_LAYER_M`). A concentration is per grid cell times this layer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer_m: Option<f64>,
 }
+
+/// Default layer thickness for the peak concentrations, m: the run summary's default
+/// concentration cell edge.
+pub const DEFAULT_LAYER_M: f64 = 500.0;
 
 /// Cell fields, in the order of each cell's values after its two indices.
 pub const CELL_FIELDS: &[&str] = &[
@@ -113,9 +121,11 @@ pub const CELL_FIELDS: &[&str] = &[
     "activated_o24_g_m2",
     "activated_m25_g_m2",
     "mean_height_m",
+    "ice_nuclei_peak_per_l",
 ];
-/// Appended when the flare type gives a particle number per gram.
-pub const PARTICLES_FIELD: &str = "particles_m2";
+/// Appended when the flare type gives a particle number per gram: the column, and the peak
+/// concentration over layers.
+pub const PARTICLES_FIELDS: &[&str] = &["particles_m2", "particles_peak_per_cm3"];
 
 /// One output time of one member.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -227,6 +237,9 @@ impl DoseSpec {
         if self.members == 0 {
             return bad("members must be at least 1".into());
         }
+        if !(self.layer().is_finite() && self.layer() > 0.0) {
+            return bad("layer_m must be positive".into());
+        }
         self.perturb.validate()?;
         for m in 0..self.members {
             for k in 0..self.releases.len() {
@@ -270,6 +283,11 @@ impl DoseSpec {
         cfg
     }
 
+    /// Layer thickness for the peak concentrations, m.
+    pub fn layer(&self) -> f64 {
+        self.layer_m.unwrap_or(DEFAULT_LAYER_M)
+    }
+
     fn particles_per_g(&self) -> Option<f64> {
         self.base
             .source
@@ -282,7 +300,7 @@ impl DoseSpec {
     pub fn cell_fields(&self) -> Vec<String> {
         let mut f: Vec<String> = CELL_FIELDS.iter().map(|s| s.to_string()).collect();
         if self.particles_per_g().is_some() {
-            f.push(PARTICLES_FIELD.into());
+            f.extend(PARTICLES_FIELDS.iter().map(|s| s.to_string()));
         }
         f
     }
@@ -292,6 +310,10 @@ impl DoseSpec {
         let times = self.times();
         let (member_cfg, draw) = perturb_member(&self.base, &self.perturb, m);
         let mut acc: Vec<BTreeMap<(u32, u32), CellAcc>> = vec![BTreeMap::new(); times.len()];
+        // Ice nuclei and agent mass by cell and layer, for the peak concentrations.
+        let mut layers: Vec<BTreeMap<(u32, u32, u32), [f64; 2]>> =
+            vec![BTreeMap::new(); times.len()];
+        let layer = self.layer();
         let mut emitted = vec![0.0; times.len()];
         let mut outside = vec![0.0; times.len()];
         let mut seeds = Vec::new();
@@ -311,6 +333,7 @@ impl DoseSpec {
                     sim.step();
                 }
                 let cells = &mut acc[ti];
+                let by_layer = &mut layers[ti];
                 sim.for_each_dose_particle(|p| {
                     emitted[ti] += p.mass_g;
                     match self.grid.index(p.x, p.y) {
@@ -327,6 +350,11 @@ impl DoseSpec {
                             c.o24 += p.mass_g * p.activated_o24;
                             c.m25 += p.mass_g * p.activated_m25;
                             c.mz += p.mass_g * p.z;
+                            let l = by_layer
+                                .entry((key.0, key.1, (p.z / layer) as u32))
+                                .or_default();
+                            l[0] += p.ice_nuclei;
+                            l[1] += p.mass_g;
                         }
                         None => outside[ti] += p.mass_g,
                     }
@@ -337,6 +365,20 @@ impl DoseSpec {
         }
         let area = self.grid.cell_m * self.grid.cell_m;
         let ppg = self.particles_per_g();
+        // Peak over layers of each cell: (ice nuclei, agent mass) in the densest layer of each.
+        let peaks: Vec<BTreeMap<(u32, u32), [f64; 2]>> = layers
+            .iter()
+            .map(|by_layer| {
+                let mut out: BTreeMap<(u32, u32), [f64; 2]> = BTreeMap::new();
+                for (&(ix, iy, _), v) in by_layer {
+                    let p = out.entry((ix, iy)).or_default();
+                    p[0] = p[0].max(v[0]);
+                    p[1] = p[1].max(v[1]);
+                }
+                out
+            })
+            .collect();
+        let volume = area * layer;
         let (c0, v) = (member_cfg.storm.center, member_cfg.storm.motion);
         let frames = times
             .iter()
@@ -361,8 +403,13 @@ impl DoseSpec {
                             (c.m25 / area) as f32,
                             (c.mz / c.agent) as f32,
                         ];
+                        let peak = peaks[ti].get(&(ix, iy)).copied().unwrap_or_default();
+                        // Per litre: m³ times 1000.
+                        row.push((peak[0] / (volume * 1e3)) as f32);
                         if let Some(n) = ppg {
                             row.push((c.agent * n / area) as f32);
+                            // Per cm³: m³ times 10⁶.
+                            row.push((peak[1] * n / (volume * 1e6)) as f32);
                         }
                         row
                     })
@@ -385,7 +432,8 @@ impl DoseSpec {
         let mut notes = vec![
             format!("Fidelity {fidelity}: prescribed kinematic storm; the plume is a passive tracer. Model output, not a measurement; no rain, ice growth, or precipitation."),
             "Frame: east and north of the storm centre, which moves with each member's storm motion from base.storm.center at t0; each frame gives the centre in the ground frame.".into(),
-            "Each cell value is a column total over the cell divided by its area, summed over the releases. Every field is linear in each release's mass.".into(),
+            "Each cell value is a column total over the cell divided by its area, summed over the releases, except mean_height_m and the peak concentrations. Every field but mean_height_m is linear in each release's mass.".into(),
+            format!("ice_nuclei_peak_per_l{}: the count in the densest {} m layer of the cell, divided by that volume. A volume mean: it falls as the cell or layer grows, so it is lower than the run summary's peak in 500 m cubes.", if self.particles_per_g().is_some() { " and particles_peak_per_cm3" } else { "" }, self.layer()),
         ];
         if self.base.source.agent == Agent::Agi && self.base.thermo.is_some() {
             let transfer = !self

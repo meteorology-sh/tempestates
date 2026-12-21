@@ -10,6 +10,7 @@ import v1Maf20250804 from "../../examples/v1-maf-20250804.json?raw";
 import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
 import { Orbit, RAMP, Renderer } from "./render";
 import { compose, downloadPng } from "./snapshot";
+import { DoseMode } from "./dosemode";
 import { MapMode } from "./mapmode";
 import { soundingKind } from "./mapview";
 
@@ -314,7 +315,8 @@ async function main() {
   const reply = () => new Promise<FromWorker>((resolve) => waiters.push(resolve));
 
   let playing = true;
-  let mode: "plume" | "map" = "plume";
+  type Mode = "plume" | "map" | "dose";
+  let mode: Mode = "plume";
   const setBadge = (t: string) => ($("badge").textContent = t);
   const speed = $<HTMLInputElement>("speed");
   let lastSummary = 0;
@@ -367,24 +369,28 @@ async function main() {
     if (inPlume) setBadge(plumeBadge());
   }
 
-  function setMode(m: "plume" | "map") {
+  const doseMode = new DoseMode({ badgeFor: (fid, agent, lifecycle, downdraft, sounding) => badge(fid, agent, lifecycle, downdraft, sounding), setBadge }, params);
+  (window as any).__dose = doseMode;
+
+  function setMode(m: Mode) {
     mode = m;
-    $("tab-plume").classList.toggle("tab-active", m === "plume");
-    $("tab-map").classList.toggle("tab-active", m === "map");
-    $("tab-plume").setAttribute("aria-selected", String(m === "plume"));
-    $("tab-map").setAttribute("aria-selected", String(m === "map"));
-    $("transport").hidden = m === "map";
-    $("plume-panel").classList.toggle("hidden", m !== "plume");
-    $("map-panel").classList.toggle("hidden", m !== "map");
-    $("plume-panel").hidden = m !== "plume";
-    $("map-panel").hidden = m !== "map";
+    for (const k of ["plume", "map", "dose"] as Mode[]) {
+      $(`tab-${k}`).classList.toggle("tab-active", m === k);
+      $(`tab-${k}`).setAttribute("aria-selected", String(m === k));
+      $(`${k}-panel`).classList.toggle("hidden", m !== k);
+      $(`${k}-panel`).hidden = m !== k;
+    }
+    $("transport").hidden = m !== "plume";
     $("view").hidden = m !== "plume";
     $("mapview").hidden = m !== "map";
+    $("doseview").hidden = m !== "dose";
     mapMode.show(m === "map");
+    doseMode.show(m === "dose");
     layout();
   }
   $("tab-plume").addEventListener("click", () => setMode("plume"));
   $("tab-map").addEventListener("click", () => setMode("map"));
+  $("tab-dose").addEventListener("click", () => setMode("dose"));
 
   // One colour scale for A and B, from A's configuration.
   const colourRange = (): [number, number] => (A.cfg ? MODES[colourSel.value].range(A.cfg) : [0, 1]);
@@ -797,6 +803,7 @@ async function main() {
     $("play").textContent = "Play";
   }
   if (params.get("view") === "map") setMode("map");
+  if (params.get("view") === "dose") setMode("dose");
 
   // Benchmark: skip to the end of the burn untimed, then play `?steps=N` steps per update
   // (default 1) for SECONDS after 1.5 s of warm-up. Drawing and stepping are separate:
@@ -835,7 +842,7 @@ async function main() {
   }
 
   function frame(now: number) {
-    if (mode === "map") {
+    if (mode !== "plume") {
       requestAnimationFrame(frame);
       return;
     }

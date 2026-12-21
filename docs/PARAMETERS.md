@@ -91,13 +91,20 @@ Optional. Without it the updraft is steady. With it, the whole updraft field (`w
 | Storm and sounding | `v1-wk82` | As above |
 | `releases` | Three Zeus MK2 flares (200 g, 330 s burn) at t = 0, 360 and 720 s, each 4 km west and 1 km south of the storm centre at 700 m | Flare mass and burn from the catalogue (`miller2024uav`, `hennenberger2023cloudlab`); the sequence and position are placeholders |
 | `grid` | 1 km cells, ±20 km | Unsourced input |
+| `layer_m` | 500 m (default) | Numerical choice, the run summary's `concentration_cell_m`. With 1 km cells, the peak concentration is a mean over 0.5 km³ |
 | `output_every_s` | 120 | Unsourced input |
 | `members`, `base.particles` | 6, 4000 per release | Downscaled for the laptop |
 | `perturb.w_max`, `updraft_radius`, `wind` | as `sweep-v1-wk82` | Unsourced placeholder ranges |
 | `perturb.wind_offset_m_s` | 2.72 (a disc; rms 1.92 m/s) | The rms vector wind difference between HRRR's analysis and the Midland radiosonde on 2025-08-04 00 UTC, 1.92 m/s (`v1-maf-20250804-hrrr`, VALIDATION.md). One case at one station: a starting size for B1's wind error, not an error model |
 | `perturb.release_offset_m` | not set | No source yet gives the position error of a burn record; the ledger (attribution epic WP 2) should |
 
-**What the example says.** It takes 1.4 s on 8 threads and gives a 134 kB file. By 30 min the six members put 1.4×10¹³ to 6.0×10¹⁵ ice nuclei on the grid (median 1.7×10¹⁵), and the first nuclei appear 14 to 28 min after the first flare is lit. Ingestion ranges from 1–2 % of each flare in one member to 52–80 % in another; no single draw explains it, since the updraft size, strength, wind scale, and wind offset all move the release relative to the inflow. Later flares have had less time by the end, so their fractions are lower. Every input except the flare and the wind-offset size is a placeholder, so these numbers exercise the format.
+**What the example says.** It takes 1.4 s on 8 threads and gives a 143 kB file. By 30 min the six members put 1.4×10¹³ to 6.0×10¹⁵ ice nuclei on the grid (median 1.7×10¹⁵), and the first nuclei appear 14 to 28 min after the first flare is lit. The densest grid cell and layer reaches 9 to 525 nuclei per litre over the members (an upper bound, as every ICE-yield number). Ingestion ranges from 1–2 % of each flare in one member to 52–80 % in another; no single draw explains it, since the updraft size, strength, wind scale, and wind offset all move the release relative to the inflow. Later flares have had less time by the end, so their fractions are lower. Every input except the flare and the wind-offset size is a placeholder, so these numbers exercise the format.
+
+### Example dose field on HRRR (`dose-v1-maf-20250804-hrrr`)
+
+The B1 path of the attribution epic (a plume from HRRR winds at the burn position and altitude) on the Midland case: `v1-maf-20250804-hrrr` as the base, with three `twma-agi-27` flares (27 g, 60 s burn, unsourced as above) lit at 0, 120 and 240 s at that example's Texas-rule release (the leading edge of the updraft at cloud base, the platform moving with the storm). The sequence is a placeholder; WTWMA records give the UTC minute and position of each release, but not its altitude (attribution epic §7), which is what `release_offset_m` is for once its size is known. Grid, output interval, members, particles, and perturbation ranges as `dose-v1-wk82`, with the `sweep-v1-maf-20250804-hrrr` ranges for `w_max`, `updraft_radius`, and `wind`.
+
+**What the example says.** The members split all or nothing: three ingest every flare and three ingest none. The Texas rule puts the release where the base storm's updraft at cloud base is 1.5 m/s, close to the 1 m/s ingestion threshold, so a member that draws a narrower or weaker updraft leaves the release outside it. Only one member reaches the window within 30 min (6 min after the first flare), and it carries 1.3×10¹⁵ ice nuclei. Another climbs just past −4 °C, where the ICE yield starts, without reaching the window, and carries 5×10⁹; the other four carry none. A release on the edge of a prescribed updraft is a knife edge in this model; with placeholder ranges, the split says that, not how often real releases miss.
 
 ### What the two activation schemes say
 

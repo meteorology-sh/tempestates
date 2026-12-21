@@ -94,11 +94,11 @@ The attribution epic's WP 8 exit criterion (footprint and timing scored against 
 - Fidelity badge, parameters panel, and ensemble spread always visible; export of configuration, seed, and image.
 - No rain, and no radar-reflectivity look-alike field drawn from the model: a model field drawn like radar invites a reading as a prediction.
 
-All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring by height, age, ingestion, temperature, window time, or activated fraction; the window rings; the map views with spread; comparison of two metrics or two maps; "open in 3D"; side by side of two runs in 3D (two releases from a map, two parameter sets, or two dragged releases); a time scrubber (going back re-runs from t = 0, so the state at a time is the same however it was reached); a draggable release marker (a move re-runs to the time shown); the badge; the sink partition as a readout; configuration export; and image export carrying the badge, scales, spread, release, and notes.
+All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring by height, age, ingestion, temperature, window time, or activated fraction; the window rings; the map views with spread; comparison of two metrics or two maps; "open in 3D"; side by side of two runs in 3D (two releases from a map, two parameter sets, or two dragged releases); a time scrubber (going back re-runs from t = 0, so the state at a time is the same however it was reached); a draggable release marker (a move re-runs to the time shown); the badge; the sink partition as a readout; configuration export; and image export carrying the badge, scales, spread, release, and notes. A third tab draws a dose file (WP 11) in plan view by field, time, and member, with the spread as dots.
 
 ## 8. Work packages and status
 
-Status as of 2026-12-20 (PRs #1–#22).
+Status as of 2026-12-20 (PRs #1–#23).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ Status as of 2026-12-20 (PRs #1–#22).
 | 8 | Comparison with a B2 run and a decision on V2 | 6, attribution-epic WP 9 | Comparison table; V2 go/no-go with reasons | Blocked on B2 output |
 | 9 | V2 coarse dynamic core, if approved | 8 | Direction of the `curic2006dispersion` effect reproduced, or recorded as not | Not started |
 | 10 | V3: sounding and cell extraction; replay of a recorded burn beside radar | 6, attribution-epic WP 1 and 2 | One Texas burn replayed from archived data | Started: observed IGRA v2 soundings and HRRR model columns into configurations, checked hydrostatically, against NCEI's derived parameters, and against each other; Midland examples and maps on both. Cell extraction and replay wait on the attribution epic's tracker and ledger |
-| 11 | Interface to the attribution epic: dose field and template-family export | 6, attribution-epic WP 8 | B1 consumes the file; format documented | Partly: the dose field of a burn sequence over a storm and wind ensemble, its format (`tempestates-dose-field` v1, ARCHITECTURE.md), the `dose` command, and an example. The member ensemble is the template family over storm, wind, and release error. Waiting for B1 (attribution-epic WP 8) to read it; onset delay and microphysics, the epic's other template dimensions, are not this tool's |
+| 11 | Interface to the attribution epic: dose field and template-family export | 6, attribution-epic WP 8 | B1 consumes the file; format documented | Partly: the dose field of a burn sequence over a storm and wind ensemble, its format (`tempestates-dose-field` v1, ARCHITECTURE.md), the `dose` command, a viewer tab, and examples on the WK82 storm and on HRRR winds at Midland. The member ensemble is the template family over storm, wind, and release error. Waiting for B1 (attribution-epic WP 8) to read it; onset delay and microphysics, the epic's other template dimensions, are not this tool's |
 
 ## 9. Standing rules
 
@@ -145,6 +145,7 @@ Status as of 2026-12-20 (PRs #1–#22).
 - The `xue2017les` full text: closed publisher; note only.
 - **A flare particle number yield**: ice-active nuclei per gram of mixture as a function of temperature, or a measured AgI flare size distribution with its AgI mass fraction. Without it the engine gives activated fractions and an ICE-yield transfer, but no AgI particle concentration, and the `miller2024uav` plume check stays blocked.
 - A burn-time emission profile for a flare, and the burn time and particle output of the two Texas flares. `laroche2017texas` gives only their masses and makers. `stwma2025operations` gives the agent per flare for the South Texas program (5.5 g AgI, 500 g NaCl), but not the total mass or burn time. Texas program reports and the ICE product test reports are listed in Oracle FUTURE_WORK as not obtainable.
+- The position and altitude error of a recorded release, to size the dose ensemble's `release_offset_m`. WTWMA records give the UTC minute and position but no altitude (attribution epic §7); the dose examples leave the offset unset. The wind offset's size comes from one HRRR-versus-radiosonde comparison (Midland, 2025-08-04), not from an error study.
 
 ### 11.2 Used, and what each contributes
 
@@ -212,3 +213,4 @@ Status as of 2026-12-20 (PRs #1–#22).
 | #20 | HRRR model columns (`scripts/hrrr-column.mjs`, `data-prep hrrr-config`), checked against the Midland radiosonde; the same case on HRRR, with a map on the observed grid; the badge names the sounding's source |
 | #21 | Flare sources from Hermes's search: the ICE 150 g flare's burn time and AgI content; its yield table checked against the fuller CSU table; the Texas G/H notation and agent per flare |
 | #22 | Dose field for the attribution epic (WP 11): `tempestates dose`, the file format, wind and release offsets in the ensemble; a fix to the sweep, which offset release points by the storm's starting centre twice (no example affected) |
+| #23 | Dose-field view: a tab that draws a dose file by field, time, and member, with the spread and the badge; the browser check reads a cell against the file. A dose example on the HRRR Midland case with three Texas G flares (the epic's B1 path). Peak ice-nucleus and particle concentrations over layers in each cell |
