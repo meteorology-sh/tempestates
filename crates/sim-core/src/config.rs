@@ -41,8 +41,14 @@ pub struct StormParams {
     /// be omitted, because cloud base is then the lifting condensation level of the sounding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud_base: Option<f64>,
-    /// Updraft depth: the updraft is nonzero from the ground to this height, m.
+    /// Updraft depth: the updraft is nonzero from `base` to this height, m.
     pub top: f64,
+    /// Height of the updraft's base, m above ground. Absent: the ground. A storm over a
+    /// cool layer at the ground (an elevated storm) draws its air from above that layer:
+    /// its updraft and inflow start here, and with a sounding the parcel behind the
+    /// updraft's temperatures is lifted from here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<f64>,
     /// Horizontal e-folding radius of the updraft, m.
     pub updraft_radius: f64,
     /// Peak updraft speed, m/s.
@@ -311,6 +317,11 @@ impl Config {
         }
         if s.top <= 0.0 {
             return bad("storm top must be positive");
+        }
+        if let Some(b) = s.base {
+            if !(b.is_finite() && b >= 0.0 && b < s.top) {
+                return bad("storm.base must be at least 0 and below storm.top");
+            }
         }
         if let Some(d) = &s.downdraft {
             if !(finite(&d.offset) && finite(&[d.radius, d.w_max, d.top])) {

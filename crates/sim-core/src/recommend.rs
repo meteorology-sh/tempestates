@@ -430,8 +430,8 @@ pub struct Setting {
 }
 
 /// A sounding with no CAPE from the ground and CAPE from a parcel higher up: a storm here
-/// draws its air from that height (an elevated storm). The model's updraft reaches the
-/// ground and its parcel starts there, so its answer is for a ground-fed storm.
+/// draws its air from that height (an elevated storm). Unless the case sets `storm.base`,
+/// the search starts the updraft and lifts the parcel from there.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Elevated {
     /// Where the parcel with the most CAPE starts, m above ground.
@@ -601,12 +601,27 @@ impl Case {
     }
 
     fn thermo(&self) -> Thermo {
-        Thermo::new(
+        Thermo::new_from(
             self.base
                 .thermo
                 .as_ref()
                 .expect("validated: a case has a sounding"),
+            self.base.storm.base.unwrap_or(0.0),
         )
+    }
+
+    /// The storm is elevated: no CAPE from the ground, at least
+    /// [`ELEVATED_MIN_CAPE_J_KG`] from a parcel up to [`ELEVATED_SEARCH_M`].
+    pub fn elevated(&self) -> Option<Elevated> {
+        let th = Thermo::new(self.base.thermo.as_ref()?);
+        if th.cape_j_kg() >= ELEVATED_SURFACE_CAPE_J_KG {
+            return None;
+        }
+        let (from, cape) = th.most_unstable(ELEVATED_SEARCH_M);
+        (from > 0.0 && cape >= ELEVATED_MIN_CAPE_J_KG).then_some(Elevated {
+            from_agl_m: from,
+            cape_j_kg: libm::round(cape),
+        })
     }
 
     /// Cloud base (the sounding's lifting condensation level), m above ground.
@@ -620,12 +635,14 @@ impl Case {
     }
 
     /// Release heights searched, m above ground, ascending: from cloud base (or the
-    /// ceiling, if lower) down, no lower than the platform's lowest ignition height.
+    /// ceiling, if lower) down, no lower than the platform's lowest ignition height or the
+    /// updraft's base.
     pub fn levels(&self) -> Vec<f64> {
         let top = floor10(self.cloud_base_m().min(self.ceiling_agl_m()));
+        let floor = UAV_IGNITION_LIMIT_M.max(self.base.storm.base.unwrap_or(0.0));
         let mut z: Vec<f64> = (0..self.search.levels)
             .map(|k| top - k as f64 * self.search.level_spacing_m)
-            .filter(|&z| z >= UAV_IGNITION_LIMIT_M)
+            .filter(|&z| z >= floor)
             .collect();
         z.reverse();
         z
@@ -862,7 +879,7 @@ pub fn leading_edge_release(cfg: &Config) -> Result<[f64; 3], String> {
         .thermo
         .as_ref()
         .ok_or("The leading-edge rule needs a sounding.")?;
-    let z = floor10(Thermo::new(th).lcl_m());
+    let z = floor10(Thermo::new_from(th, cfg.storm.base.unwrap_or(0.0)).lcl_m());
     let [mx, my] = cfg.storm.motion;
     let speed = mx.hypot(my);
     if speed == 0.0 {
@@ -1092,7 +1109,14 @@ pub struct Job {
 }
 
 impl Job {
-    pub fn new(case: Case) -> Result<Job, ConfigError> {
+    /// An elevated storm (see [`Case::elevated`]) is searched with its updraft and parcel
+    /// starting at the height it feeds from, unless the case sets `storm.base`.
+    pub fn new(mut case: Case) -> Result<Job, ConfigError> {
+        if case.base.storm.base.is_none() {
+            if let Some(e) = case.elevated() {
+                case.base.storm.base = Some(e.from_agl_m);
+            }
+        }
         let lattice = case.lattice()?;
         let base = case.run_base(case.search.particles);
         Ok(Job {
@@ -1507,16 +1531,7 @@ fn recommend(
     let moving = speed > 0.0;
     let env = environment_of(&case.run_base(1), case.severe_limits.as_ref())?;
     let th = case.thermo();
-    let elevated = env
-        .cape_j_kg
-        .filter(|&c| c < ELEVATED_SURFACE_CAPE_J_KG)
-        .and_then(|_| {
-            let (from, cape) = th.most_unstable(ELEVATED_SEARCH_M);
-            (from > 0.0 && cape >= ELEVATED_MIN_CAPE_J_KG).then_some(Elevated {
-                from_agl_m: from,
-                cape_j_kg: libm::round(cape),
-            })
-        });
+    let elevated = case.elevated();
     let setting = Setting {
         cloud_base_agl_m: case.cloud_base_m(),
         ceiling_agl_m: case.ceiling_agl_m(),
@@ -1616,17 +1631,6 @@ fn recommend(
                 env.severe_screen.trim_start_matches("exceeded: ")
             ),
         )
-    } else if let Some(e) = &setting.elevated {
-        (
-            Decision::Hold,
-            format!(
-                "This storm feeds from about {} ft above ground, over a cool layer at the \
-                 ground (CAPE {} J/kg from there, 0 from the ground). The model draws its \
-                 updraft from the ground, so its answer is for a ground-fed storm.",
-                thousands(ft(e.from_agl_m)),
-                e.cape_j_kg
-            ),
-        )
     } else if aim.is_none() && out_of_range {
         (
             Decision::NoGo,
@@ -1677,6 +1681,14 @@ fn recommend(
         )
     };
 
+    let reason = match &setting.elevated {
+        Some(e) => format!(
+            "This storm feeds from about {} ft above ground, over a cool layer at the ground. \
+             {reason}",
+            thousands(ft(e.from_agl_m))
+        ),
+        None => reason,
+    };
     let [cold, warm] = setting.window_c;
     let window = format!("{} to {} °C", signed(warm), signed(cold));
     let err = case.cell.position_error_m;
@@ -1692,7 +1704,7 @@ fn recommend(
         }
     };
     let alt_text = |z: f64| format!("{} ft above ground", thousands(ft(z)));
-    let plan_text = match &release {
+    let plan = match &release {
         None => "No release for this cell.".to_string(),
         Some(r) => match r.relation.as_str() {
             "ahead" => format!(
@@ -1728,11 +1740,6 @@ fn recommend(
                 alt_text(r.agl_m)
             ),
         },
-    };
-    // An elevated storm: the plan is the model's, for a ground-fed storm.
-    let plan = match (&setting.elevated, &release) {
-        (Some(_), Some(_)) => format!("For a ground-fed storm: {plan_text}"),
-        _ => plan_text,
     };
     let location = match &release {
         None => "No release point.".to_string(),
@@ -1798,9 +1805,6 @@ fn recommend(
             }
             t.push('.');
             t
-        }
-        (Decision::Hold, _) if setting.elevated.is_some() => {
-            "No release time: the model covers ground-fed storms only.".to_string()
         }
         (Decision::Hold, _) => "Wait for a growing cell, then run the case again.".to_string(),
         _ => "Stand down for this cell.".to_string(),
@@ -1931,6 +1935,19 @@ fn recommend(
         "The cell's motion moves the answer most: run the case again when the motion changes."
             .to_string(),
     ];
+    let mut why = why;
+    if let Some(e) = &setting.elevated {
+        why.insert(
+            1,
+            format!(
+                "The air with the most CAPE ({} J/kg) is at {} ft above ground, over a cool layer \
+                 at the ground. The model starts the updraft there, so a flare lit lower stays \
+                 in the cool layer.",
+                e.cape_j_kg,
+                thousands(ft(e.from_agl_m))
+            ),
+        );
+    }
     let text = Text {
         decision: match decision {
             Decision::Go => "Go",

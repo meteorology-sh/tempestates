@@ -68,6 +68,8 @@ Cell fields, each a column total over the cell divided by its area: `agent_g_m2`
 
 `sim_core::recommend` turns an operator case into a recommendation: a plan for where to light the flare, how far off the release can be, and whether to fly (docs/EPIC-SIMPLIFY.md).
 
+**Elevated storms.** A sounding with no CAPE from the ground and at least 100 J/kg from a parcel up to 3 km is an elevated storm: the search starts the updraft and the parcel at that parcel's height (`storm.base`, docs/research/PARAMETERS.md) and searches no lower. The answer says so. HRRR dew points above the temperature are capped at it.
+
 - **Case** (`tempestates-case`, version 2): a name, the ground elevation, the cell (motion over the ground, stage, optional position, and the position error: how far the updraft may be from where the operator thinks it is, 1000 m by default), the drone (ceiling above sea level, default 18,000 ft; optional range and launch point), a V1 base configuration with an AgI flare, the storm variations (`perturb`, including `motion_offset_m_s` for the error of a radar cell motion), the search, optional severe limits, and the Go threshold (`go_min_share`, 25 % by default).
 - **Search.** A grid aligned with the cell's motion: ±4.5 km along and across the track at 750 m, at three heights 600 m apart from cloud base (or the ceiling, if lower) down, none under the 105 m platform limit. The drone hovers: each release is a fixed point over the ground, given relative to the updraft centre at the moment of lighting. Every point runs in every storm variation and gives the share of the flare that reaches the seeding window within 20 min.
 - **Plan.** For each point and variation, the expected share is the mean share over a disc of the position error around it (64 points on a Vogel spiral, bilinear between grid points, zero outside the grid). The plan is the reachable point with the highest mean expected share; points tied on a plateau are told apart by the expected share over twice the radius (weight 0.25).
@@ -122,11 +124,9 @@ data-prep hrrr-config column.tsv --template examples/v1-wk82.json [igra2-config 
 - fits the motion to the echo centres of the scans in the last 20 min (least squares), and shows weatherman's scan-to-scan motion and HRRR's mean 0–6 km wind beside it;
 - takes the stage from the echo area's trend (growing while it grows, decaying while it shrinks);
 - takes the updraft at the strongest pixel, with the default 1 km position error;
-- uses the HRRR case for the nearest hour, and computes the answer.
+- uses the HRRR case for the nearest hour, and computes the answer (an elevated storm is searched from the height it feeds from).
 
 The radar picture shows the outlines over the fit window, the echo-centre track, where the updraft will be in 10 min, and the release for a Go.
-
-**Elevated storms.** When the surface parcel has no CAPE (below 1 J/kg) and a parcel lifted from up to 3 km has at least 100 J/kg (`ELEVATED_MIN_CAPE_J_KG`, a prototype choice with no source), the storm feeds from above a cool layer at the ground. The model's updraft and parcel start at the ground, so the answer is Hold and names the height the storm feeds from (`setting.elevated`). HRRR dew points above the temperature are capped at it (the source note counts them).
 
 ## HRRR on the operator page (simplification epic, S8)
 

@@ -44,6 +44,14 @@ Optional. A second column of the updraft's form with the opposite sign, `w = -w_
 
 **What the example says.** `v1-wk82-downdraft` is `v1-wk82` with the downdraft and 10 000 particles, from the same release west of the storm. No agent enters the downdraft, yet ingestion falls from 64.6 % to 41.7 %, the window share from 38.6 % to 21.4 %, and activation from 35.3 % to 19.4 % (O24) and 1.95 % to 0.96 % (M25); flank loss rises from 9.1 % to 15.0 %. In the sweep, agent passes through the downdraft only from releases at the east edge (up to 27 % at x = +8 km, y = +2 km, 200 m), and almost all of it is then ingested by the updraft: the outflow class never exceeds 1.3 % of a release. The grid-mean ingestion falls from 0.53 (steady map) to 0.44. Every input is a placeholder: these numbers exercise the engine.
 
+## Updraft base (`storm.base`)
+
+Optional. Without it the updraft and its inflow start at the ground. With it they start at `base` m above ground: `w = w_max · exp(-(r/R)²) · sin(π(z − base)/(top − base))`, with no updraft or inflow below, and with a sounding the parcel behind the updraft's temperatures (and cloud base, its LCL) is lifted from `base`. This is an elevated storm: one that feeds from above a cool layer at the ground. A flare lit below the base stays in that layer.
+
+**In the operator answer.** When the case's sounding has no CAPE from the ground (below 1 J/kg) and a parcel lifted from up to 3 km (every 100 m) has at least 100 J/kg, the search sets `base` to that parcel's height, unless the case sets it. The answer names the height. The 1 J/kg follows the zero-CAPE note; the 100 J/kg and 3 km are prototype choices with no source. Releases are searched no lower than the base.
+
+**Example.** HRRR at the 13 December 2026 storm near Austin (21 UTC analysis): no CAPE from the ground, 625 J/kg from 1300 m, so the base is 1300 m (4,270 ft).
+
 ## Storm life cycle (`storm.lifecycle`, examples `v1-wk82-lifecycle` and `sweep-v1-wk82-lifecycle`)
 
 Optional. Without it the updraft is steady. With it, the whole updraft field (`w` and the inflow that feeds it) is multiplied by a factor of cloud age, so the flow stays non-divergent at every instant. The factor is a trapezoid: 0 at birth, rising linearly to 1 at `growth_end × lifetime`, 1 until `decay_start × lifetime`, then falling linearly to 0 at the end of life.

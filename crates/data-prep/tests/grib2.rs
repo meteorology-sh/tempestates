@@ -208,7 +208,7 @@ fn a_sounding_with_no_cape_says_so() {
 }
 
 #[test]
-fn an_elevated_storm_is_a_hold() {
+fn an_elevated_storm_is_searched_from_its_inflow_height() {
     // Near Austin, 2026-12-13 21 UTC (HRRR analysis): cool air at the ground under a warm,
     // moist layer; a storm here feeds from above that layer. Two dew points above the
     // temperature are capped at it.
@@ -232,7 +232,6 @@ fn an_elevated_storm_is_a_hold() {
     });
     let case = sim_core::Case::from_json(&case.to_string()).unwrap();
     let r = sim_core::recommend::Job::new(case).unwrap().run().unwrap();
-    assert_eq!(r.setting.cape_j_kg, Some(0.0));
     let e = r.setting.elevated.as_ref().expect("elevated");
     assert_eq!(e.from_agl_m, 1300.0);
     assert!(
@@ -240,9 +239,20 @@ fn an_elevated_storm_is_a_hold() {
         "{}",
         e.cape_j_kg
     );
-    assert_eq!(r.text.decision, "Hold");
+    // The search used the elevated parcel: its CAPE, a cloud base above the inflow height,
+    // and no release below it.
+    assert_eq!(r.case.base.storm.base, Some(1300.0));
+    assert!((r.setting.cape_j_kg.unwrap() - e.cape_j_kg).abs() <= 0.5);
     assert!(
-        r.text.reason.contains("feeds from about 4,270 ft"),
+        r.setting.cloud_base_agl_m >= 1300.0,
+        "{}",
+        r.setting.cloud_base_agl_m
+    );
+    assert!(r.grid.z.iter().all(|&z| z >= 1300.0), "{:?}", r.grid.z);
+    assert!(
+        r.text
+            .reason
+            .starts_with("This storm feeds from about 4,270 ft"),
         "{}",
         r.text.reason
     );

@@ -88,7 +88,14 @@ fn interp_levels(levels: &[(f64, f64)], z: f64) -> f64 {
 }
 
 impl Thermo {
+    /// The sounding with the parcel lifted from the ground.
     pub fn new(th: &ThermoParams) -> Self {
+        Self::new_from(th, 0.0)
+    }
+
+    /// The sounding with the parcel lifted from `parcel_from_m` above ground (an elevated
+    /// storm's updraft base), rounded to the 10 m grid.
+    pub fn new_from(th: &ThermoParams, parcel_from_m: f64) -> Self {
         let snd = &th.sounding;
         let t_lv: Vec<(f64, f64)> = snd.iter().map(|l| (l.z, l.t_c + T0C)).collect();
         let td_lv: Vec<(f64, f64)> = snd.iter().map(|l| (l.z, l.td_c + T0C)).collect();
@@ -111,8 +118,9 @@ impl Thermo {
             p[i] = p[i - 1] * libm::exp(-G * DZ / (RD * 0.5 * (tv0 + tv1)));
         }
 
-        // Surface parcel: dry adiabat to the LCL, pseudo-adiabat above.
-        let (t_parcel, lcl_m) = lift(&zs, &t_env, &td_env, &p, 0);
+        // The parcel: dry adiabat to its LCL, pseudo-adiabat above.
+        let i0 = ((parcel_from_m / DZ).round() as usize).min(n - 1);
+        let (t_parcel, lcl_m) = lift(&zs, &t_env, &td_env, &p, i0);
 
         Self {
             t_env,
@@ -134,7 +142,7 @@ impl Thermo {
         table[i] + f * (table[i + 1] - table[i])
     }
 
-    /// Lifting condensation level of the surface parcel, m. This is cloud base.
+    /// Lifting condensation level of the parcel, m. This is cloud base.
     pub fn lcl_m(&self) -> f64 {
         self.lcl_m
     }
@@ -165,7 +173,7 @@ impl Thermo {
         }
     }
 
-    /// Convective available potential energy of the surface parcel, J/kg: the positive
+    /// Convective available potential energy of the parcel, J/kg: the positive
     /// buoyancy area `g (T_parcel − T_env) / T_env` above the LCL, integrated to the top of
     /// the sounding. Uses temperature, not virtual temperature, and the undilute
     /// pseudo-adiabat, so it is a diagnostic of the input sounding rather than of the
@@ -175,16 +183,16 @@ impl Thermo {
     }
 
     /// The parcel with the most CAPE among those lifted from the ground up to `max_from_m`
-    /// (every 100 m): its starting height, m, and its CAPE, J/kg, by the same definition
-    /// as [`Thermo::cape_j_kg`]. A storm over a cool layer at the ground draws its air
+    /// (every 100 m), whatever parcel this `Thermo` was built with: its starting height, m,
+    /// and its CAPE, J/kg, by the same definition as [`Thermo::cape_j_kg`]. A storm over a cool layer at the ground draws its air
     /// from above that layer, where this parcel starts.
     pub fn most_unstable(&self, max_from_m: f64) -> (f64, f64) {
         let n = self.t_env.len();
         let zs: Vec<f64> = (0..n).map(|i| i as f64 * DZ).collect();
         let step = (100.0 / DZ) as usize;
         let last = ((max_from_m / DZ) as usize).min(n.saturating_sub(2));
-        let mut best = (0.0, self.cape_j_kg());
-        for i0 in (step..=last).step_by(step) {
+        let mut best = (0.0, f64::NEG_INFINITY);
+        for i0 in (0..=last).step_by(step) {
             let (t_parcel, lcl_m) = lift(&zs, &self.t_env, &self.td_env, &self.p, i0);
             let cape = cape_of(&self.t_env, &t_parcel, lcl_m);
             if cape > best.1 {
@@ -403,6 +411,10 @@ mod tests {
         let t = Thermo::new(&th);
         let (from, cape) = t.most_unstable(3000.0);
         assert_eq!(t.cape_j_kg(), 0.0);
+        // Lifted from there, the parcel has that CAPE and a cloud base at or above it.
+        let elevated = Thermo::new_from(&th, from);
+        assert_eq!(elevated.cape_j_kg(), cape);
+        assert!(elevated.lcl_m() >= from);
         assert!((500.0..=1500.0).contains(&from), "{from}");
         assert!(cape > 100.0, "{cape}");
     }

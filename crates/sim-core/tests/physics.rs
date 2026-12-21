@@ -395,3 +395,47 @@ fn w_at_release_is_the_updraft_at_the_source_when_the_burn_starts() {
         "{got} vs {want}"
     );
 }
+
+#[test]
+fn an_elevated_updraft_starts_at_its_base_and_stays_non_divergent() {
+    let mut cfg = baseline();
+    cfg.storm.base = Some(1500.0);
+    let flow = KinematicStorm::new(&cfg);
+    // No updraft or inflow below the base; updraft above it.
+    for z in [10.0, 800.0, 1499.0] {
+        let vel = flow.velocity([800.0, 400.0, z], 0.0);
+        let (u, v) = flow.env_wind(z);
+        assert_eq!(vel, [u, v, 0.0], "at {z} m");
+        assert_eq!(flow.updraft([0.0, 0.0, z], 0.0), 0.0);
+    }
+    assert!(flow.updraft([0.0, 0.0, 3000.0], 0.0) > 1.0);
+    let h = 1.0;
+    let div = |p: [f64; 3]| {
+        let f = |q: [f64; 3]| flow.velocity(q, 0.0);
+        (f([p[0] + h, p[1], p[2]])[0] - f([p[0] - h, p[1], p[2]])[0] + f([p[0], p[1] + h, p[2]])[1]
+            - f([p[0], p[1] - h, p[2]])[1]
+            + f([p[0], p[1], p[2] + h])[2]
+            - f([p[0], p[1], p[2] - h])[2])
+            / (2.0 * h)
+    };
+    for p in [
+        [500.0, 300.0, 2000.0],
+        [2500.0, -1000.0, 6000.0],
+        [10.0, 5.0, 4000.0],
+    ] {
+        assert!(div(p).abs() < 1e-6, "divergence {} at {:?}", div(p), p);
+    }
+    // A release under the base, beside the column, stays out of the updraft; one just above
+    // the base is taken in.
+    let run = |z: f64| {
+        let mut c = cfg.clone();
+        c.particles = 2000;
+        c.source.position = [-2000.0, 0.0, z];
+        c.source.burn_duration = 0.0;
+        let mut sim = Sim::new(c).unwrap();
+        sim.run();
+        sim.summary().frac_ingested
+    };
+    assert!(run(500.0) < 0.05, "{}", run(500.0));
+    assert!(run(1800.0) > 0.5, "{}", run(1800.0));
+}
