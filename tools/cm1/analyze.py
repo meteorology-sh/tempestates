@@ -96,20 +96,23 @@ def main(run):
     reached_ever = cloud.any(axis=0).reshape(shape)
 
     w3, wc = read_grads(os.path.join(run, "cm1out_w.ctl"))
-    s3, sc = read_grads(os.path.join(run, "cm1out_s.ctl"))
     xw, yw = axis(wc["xdef"]) * 1000, axis(wc["ydef"]) * 1000
     zf = axis(wc["zdef"]) * 1000
-    zh = axis(sc["zdef"]) * 1000
     tap = 300.0  # tapfrq in namelist.input
     w = w3["w"]
-    cond = s3["qc"] + s3["qi"]
+    # A second pass may write no scalars (the flow repeats the first pass).
+    cond, zh = None, None
+    if os.path.exists(os.path.join(run, "cm1out_s.ctl")):
+        s3, sc = read_grads(os.path.join(run, "cm1out_s.ctl"))
+        if "qc" in s3 and "qi" in s3:
+            cond, zh = s3["qc"] + s3["qi"], axis(sc["zdef"]) * 1000
 
     storm = []
     for it in range(w.shape[0]):
         kb = int(np.argmin(abs(zf - levels[-1])))
         wb = w[it, kb]
         j, i = np.unravel_index(int(np.argmax(wb)), wb.shape)
-        top = zh[np.nonzero((cond[it] >= CLOUD_Q).any(axis=(1, 2)))[0]]
+        top = zh[np.nonzero((cond[it] >= CLOUD_Q).any(axis=(1, 2)))[0]] if cond is not None else np.array([])
         storm.append(
             {
                 "t_s": it * tap,
@@ -133,7 +136,15 @@ def main(run):
             kz = int(np.argmin(abs(zf - z)))
             wl = w[it, kz]
             j, i = np.unravel_index(int(np.argmax(wl)), wl.shape)
-            ref = (float(xw[i]), float(yw[j]))
+            level_max = (float(xw[i]), float(yw[j]), float(wl.max()))
+            if "centres_m" in lat:
+                # Second pass: the lattice centre is the cloud-base maximum; use it at
+                # every level, so all levels share one reference.
+                ref = (float(cx), float(cy))
+                ii, jj = int(np.abs(xw - cx).argmin()), int(np.abs(yw - cy).argmin())
+                ref_w = float(wl[jj, ii])
+            else:
+                ref, ref_w = (float(xw[i]), float(yw[j])), float(wl.max())
             a = np.sort(arrive[ir, :, il], axis=0)  # [burn, y, x]
             t_half = a[half - 1]
             # Felt updraft at each lattice point (nearest grid column).
@@ -156,7 +167,8 @@ def main(run):
                             "w_felt_m_s": float(felt[jy, jx]),
                         }
                     )
-            entry = {"release_s": t0, "level_m": z, "w_level_m": float(zf[kz]), "ref_xy_m": ref, "ref_w_m_s": float(wl.max())}
+            entry = {"release_s": t0, "level_m": z, "w_level_m": float(zf[kz]), "ref_xy_m": ref, "ref_w_m_s": ref_w,
+                     "level_max_xyw": level_max}
             if ok.any():
                 best = float(t_half[ok].min())
                 jb, ib = np.unravel_index(int(np.argmin(np.where(ok, t_half, np.inf))), t_half.shape)

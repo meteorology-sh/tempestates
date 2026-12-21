@@ -8,7 +8,7 @@ The CM1 updraft is dynamically consistent with the sounding: its strength, width
 
 - `gfortran` (any version with OpenMP), `make`, `cpp`, `patch`, `curl`.
 - Python 3 with `numpy`.
-- About 1 GB of disk per run. On an 8-core laptop, 80 model minutes take about 35 min on 6 threads.
+- About 0.5 GB of disk for a first pass with scalar output, 0.2 GB for a second pass. On an 8-core laptop, 80 model minutes take 20 to 35 min.
 
 ## Use
 
@@ -19,15 +19,28 @@ tools/cm1/run.sh ~/cm1-build /path/to/run examples/v1-maf-20250804.json --half-w
 
 `run.sh` writes the inputs, runs CM1, and calls `analyze.py`, which prints the storm's evolution and the ranking and writes `ranking.json` in the run directory.
 
+The storm drifts in the moving frame, so a lattice fixed at the domain centre can miss it. The check therefore runs twice. The first pass locates the strongest cloud-base updraft at each output time. The second pass centres one lattice on that updraft per release time (`--centres T:x:y,...`). CM1 repeats bit for bit across thread counts and parcel sets (checked: identical `w` output), so the second pass sees the same storm.
+
+```sh
+tools/cm1/run.sh ~/cm1-build /path/to/pass1 examples/v1-maf-20250804.json --spacing 4000 --levels 2770 --releases 600 --burn 0
+tools/cm1/run.sh ~/cm1-build /path/to/pass2 examples/v1-maf-20250804.json --half-width 8000 --centres 1500:-250:3250,1800:1250:250
+python3 tools/cm1/compare.py /path/to/pass2 0 examples/v1-maf-20250804.json /path/to/cmp0 --first-pass /path/to/pass1
+```
+
+`compare.py` builds a tempestates sweep on the same lattice with its prescribed updraft matched to CM1 at that release time (cloud-base updraft speed, equivalent radius, cloud top, motion), runs it, and compares the two rankings point for point.
+
+Namelist `&param8` sets the trigger without rebuilding: `var1`..`var4` the warm bubble's centre height, horizontal and vertical radius (m), and perturbation (K) for `iinit = 1`; `var5`..`var8` the nudging's horizontal radius, target `w`, centre height, and vertical radius for `iinit = 12`. Zero keeps CM1's default.
+
 ## Files
 
 | File | What it is |
 |---|---|
 | `setup.sh` | Downloads CM1 r21.1 from GitHub, checks its SHA-256, applies the patch, builds `cm1.exe` with OpenMP. |
-| `tempestates-cm1.patch` | Reads parcel positions and release times from `parcels.txt`; a parcel stays at its position until the model time reaches its release time. Four files: `input.F` (two module variables), `init3d.F` (reading the file), `parcel.F` (holding a parcel until release), `solve3.F` (passing the model time). |
+| `tempestates-cm1.patch` | Reads parcel positions and release times from `parcels.txt`; a parcel stays at its position until the model time reaches its release time. Lets `&param8` set the bubble and nudging. Four files: `input.F` (two module variables), `init3d.F` (reading the file; trigger settings), `parcel.F` (holding a parcel until release), `solve3.F` (passing the model time). |
 | `make_inputs.py` | Writes `input_sounding` (CM1 `isnd = 7`), `parcels.txt`, `namelist.input`, and `lattice.json` from a tempestates example. |
 | `namelist.input` | The run configuration (template; `make_inputs.py` fills in the parcel count and storm motion). |
 | `analyze.py` | Reads CM1's GrADS output and ranks the lattice. |
+| `compare.py` | Ranks the same lattice in tempestates with the storm matched to CM1, and compares. |
 
 ## Choices
 
@@ -38,11 +51,13 @@ tools/cm1/run.sh ~/cm1-build /path/to/run examples/v1-maf-20250804.json --half-w
 | Domain motion | the example's `storm.motion` | Keeps the storm near the domain centre. |
 | Microphysics | Morrison double-moment with hail (`ptype = 5`) | CM1's default. |
 | Turbulence | 1.5-order TKE closure, no boundary-layer scheme, no surface fluxes, no radiation, no Coriolis | CM1's idealised-storm defaults. |
-| Initiation | Updraft nudging (`iinit = 12`, which CM1's README.namelist attributes to Naylor and Gilmore 2012) with CM1's default settings: 10 m/s target, 10 km radius, centred 1.5 km above ground, off after 20 min | CM1's documented initiation for storms in sheared environments. A placeholder for how real cells start. |
+| Initiation | Updraft nudging (`iinit = 12`, which CM1's README.namelist attributes to Naylor and Gilmore 2012), off after 20 min. Wide: CM1's defaults (10 m/s target, 10 km radius, centred 1.5 km above ground). Narrow: 3 km radius. Sustained: 4 m/s toward a 3 km radius centred at 2.5 km, 1 km deep. A 1 K warm bubble of 5 km radius made no cloud | CM1's documented initiation for storms in sheared environments. A placeholder for how real cells start; the three settings span strong to weak cells. |
 | Sounding | The example's sounding and wind; pressure from the hypsometric equation with virtual temperature; mixing ratio from the dew point (Bolton 1980, as `thermo.rs`) | Same profile tempestates uses. The afternoon surface layer is superadiabatic; potential temperature is set to the mixed-layer value below it, because CM1's base state must be statically stable or neutral. |
 | Release lattice | 500 m spacing, ±8 km around the domain centre, at the example sweep's release heights, at three release times; each point releases three parcels 0, 30, and 60 s after its release time | Matches the tempestates fine grid and a one-minute burn. |
 | Arrival in the window | First parcel output (every 60 s) at which the parcel is in cloud (cloud water plus cloud ice ≥ 0.01 g/kg) at a temperature in the window, timed from its own release | As `sim.rs` counts arrival (in cloud, particle temperature in the window). |
 | Half delivery | The second-fastest of a point's three parcels | As `time_to_half_in_window_s`. |
 | Reference point | The strongest updraft at the release level at the release time | Where a pilot flying cloud base finds the best updraft. |
+
+Results for the Midland sounding are in `docs/VALIDATION.md` (Cloud-resolving check) and `results/maf-20250804/`.
 
 Each parcel follows the resolved wind only; CM1 parcels have no subgrid dispersion. A point's three parcels sample the storm's evolution over the burn, not plume spread.

@@ -70,6 +70,24 @@
          ! By default, CM1 sets qv=constant at a constant height level for 
          ! this value of iinit.  If you would rather have rh=constant at 
          ! a constant height level, then set this to .true.
+@@ -1384,6 +1387,17 @@
+         t1_wnudge     =    900.0                   ! time (s) to start ramping down nudging
+         t2_wnudge     =   1200.0                   ! time (s) to turn off nudging
+ 
++        ! tempestates: namelist param8 var5..var8, when positive, set the
++        ! nudging's horizontal radius (x and y), target w, and the centre
++        ! height and vertical radius (m, m/s).
++        if( var5.gt.0.0 )then
++          xr_wnudge = var5
++          yr_wnudge = var5
++        endif
++        if( var6.gt.0.0 ) wmax_wnudge = var6
++        if( var7.gt.0.0 ) zc_wnudge   = var7
++        if( var8.gt.0.0 ) zr_wnudge   = var8
++
+ 
+         ! Don't change anything below here:
+         wnudge = 1
 --- a/src/parcel.F
 +++ b/src/parcel.F
 @@ -137,6 +137,9 @@
