@@ -620,6 +620,10 @@ async function main() {
     // Going back restores the example's own numbers.
     c.source.position = exact ? m : [Math.round(m[0] / 10) * 10, Math.round(m[1] / 10) * 10, Math.max(0, Math.round(m[2]))];
     box.value = JSON.stringify(c, null, 2);
+    rerunAtSameTime();
+  }
+  /** Runs the configurations again and returns to the time on the clock. */
+  function rerunAtSameTime() {
     const t = A.cur?.time ?? 0;
     moves = moves.then(async () => {
       if ((await start()) && t > 0) {
@@ -760,7 +764,7 @@ async function main() {
         if (EXAMPLES[compareSel.value]) origin.b = flared(EXAMPLES[compareSel.value]);
         configBoxB.value = flared(configBoxB.value);
       }
-      void start();
+      rerunAtSameTime();
     });
   compareSel.addEventListener("change", () => {
     if (!compareSel.value) return stopB();
