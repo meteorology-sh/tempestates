@@ -27,6 +27,10 @@ const cases = [
   ["v1-wk82-downdraft", "v1_wk82_downdraft.json"],
   ["v1-maf-20250804", "v1_maf_20250804.json"],
   ["v1-maf-20250804-hrrr", "v1_maf_20250804_hrrr.json"],
+  ["v1-wk82-growing", "v1_wk82_growing.json"],
+  ["v1-wk82-dying", "v1_wk82_dying.json"],
+  ["v1-wk82-elevated", "v1_wk82_elevated.json"],
+  ["v1-wk82-no-updraft", "v1_wk82_no_updraft.json"],
 ];
 const port = 9300 + Math.floor(Math.random() * 600);
 const flags = (process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean);
@@ -214,6 +218,46 @@ for (const [example, golden] of cases) {
   }
   const what = moved ? `release ${first.rel} -> ${moved.rel}, taken in ${JSON.parse(moved.summary).frac_ingested} -> ${back?.rel ?? "?"}` : thrown ? `page error: ${thrown}` : "did not move";
   console.log(`${ok ? "ok  " : "FAIL"} ${example}: drag the flare into the updraft in the top view and back (${what})`);
+  if (!ok) {
+    failures++;
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
+// The flare tabs: Salt swaps the source for the salt flare at the same release; Ice brings
+// back the example exactly.
+{
+  const [example, golden] = cases[1];
+  const want = JSON.stringify(JSON.parse(readFileSync(path.join(root, "crates/sim-core/tests/golden", golden), "utf8")));
+  thrown = "";
+  consoleLines = [];
+  await send("Page.navigate", { url: `${base}research.html?example=${example}&threads=${threads}&t=1e9` });
+  const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
+  const page = () => evalJs(`JSON.stringify({ clock: document.getElementById('clock').textContent, summary: document.getElementById('summary').textContent, cfg: document.getElementById('config').value })`).then(JSON.parse);
+  async function settle(prev) {
+    while (Date.now() < deadline && !thrown) {
+      await sleep(250);
+      const p = await page();
+      if (p.clock.includes("finished") && p.summary && (!prev || p.summary !== prev.summary)) return p;
+    }
+    return null;
+  }
+  const first = await settle();
+  let ok = first !== null && JSON.stringify(JSON.parse(first.summary)) === want;
+  let salt = null, ice = null;
+  if (ok) {
+    await evalJs(`document.getElementById('flare-salt').click()`);
+    salt = await settle(first);
+    const a = JSON.parse(first.cfg).source, b = salt ? JSON.parse(salt.cfg).source : null;
+    ok = salt !== null && b.agent === "hygroscopic" && JSON.stringify(b.position) === JSON.stringify(a.position) && !!JSON.parse(salt.summary).ccn_increment;
+  }
+  if (ok) {
+    await evalJs(`document.getElementById('flare-ice').click()`);
+    ice = await settle(salt);
+    ok = ice !== null && JSON.stringify(JSON.parse(ice.summary)) === want;
+  }
+  const what = salt ? `salt taken in ${JSON.parse(salt.summary).frac_ingested}, ice ${ice ? "matches the golden file" : "?"}` : thrown ? `page error: ${thrown}` : "salt run did not finish";
+  console.log(`${ok ? "ok  " : "FAIL"} ${example}: the flare tabs swap the flare and come back exactly (${what})`);
   if (!ok) {
     failures++;
     for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);

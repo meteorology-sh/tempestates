@@ -252,3 +252,4 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #37 | Research view: plan view over the ground in latitude and longitude; drag the flare to re-run from any point |
 | #38 | Research view: scenarios with one-line notes, one-change comparisons and a settings table; the top view moves with the storm and has no latitude or longitude; shorter text |
 | #40 | Elevated storms: an updraft base (`storm.base`) with the parcel lifted from it; the operator answer detects a storm that feeds from above a cool layer and searches from there; HRRR dew points capped at the temperature |
+| #41 | Research view: the Storm menu is updraft scenarios in one sounding (steady, growing, dying, downdraft, elevated, none); ice/salt flare tabs; a strip under the 3D view with A and B top views and the peak updraft over time |

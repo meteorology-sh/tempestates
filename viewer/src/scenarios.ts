@@ -1,72 +1,72 @@
-// The research view's scenarios: a one-line note each, the comparisons that change one
-// thing, and a settings table read from each run's configuration (rows where B differs
-// from A are marked).
+// The research view's scenarios: updraft scenarios in one sounding, each with a one-line
+// note and the comparisons that change one thing; the flare (ice or salt) is chosen
+// separately; and a settings table read from each run's configuration (rows where B
+// differs from A are marked).
 
 export type Scenario = {
   label: string;
-  group: string;
   /** One line. */
   note: string;
-  /** Scenarios that differ from this one in one thing, and what that thing is. */
+  /** Scenarios to compare with, and what differs. */
   compare: { id: string; why: string }[];
 };
 
-export const GROUPS = ["Textbook storm", "West Texas summer sounding", "No storm"];
-
+/** Updraft scenarios, all in the textbook (Weisman–Klemp) sounding, in menu order. */
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-wk82": {
-    group: "Textbook storm",
     label: "Steady updraft (start here)",
-    note: "Start here: a steady updraft in a textbook sounding.",
+    note: "Start here: an updraft that holds at 20 m/s for the whole run.",
     compare: [
-      { id: "v1-wk82-lifecycle", why: "grows and dies" },
+      { id: "v1-wk82-growing", why: "growing cell" },
+      { id: "v1-wk82-dying", why: "dying cell" },
       { id: "v1-wk82-downdraft", why: "with a downdraft" },
-      { id: "v1-wk82-hygroscopic", why: "salt flare" },
+      { id: "v1-wk82-elevated", why: "elevated" },
     ],
   },
-  "v1-wk82-lifecycle": {
-    group: "Textbook storm",
-    label: "Updraft grows and dies",
-    note: "The updraft grows, peaks, and dies. Try lighting the flare later in its life.",
-    compare: [{ id: "v1-wk82", why: "steady updraft" }],
+  "v1-wk82-growing": {
+    label: "Growing cell",
+    note: "The cell is born when the flare is lit: its updraft builds over the first 17 min.",
+    compare: [{ id: "v1-wk82", why: "steady updraft" }, { id: "v1-wk82-dying", why: "dying cell" }],
+  },
+  "v1-wk82-dying": {
+    label: "Dying cell",
+    note: "The cell is 26 min old when the flare is lit: its updraft fades from 9 min and is gone by 17 min.",
+    compare: [{ id: "v1-wk82", why: "steady updraft" }, { id: "v1-wk82-growing", why: "growing cell" }],
   },
   "v1-wk82-downdraft": {
-    group: "Textbook storm",
     label: "With a downdraft",
     note: "Adds a downdraft and the outflow it spreads along the ground.",
-    compare: [{ id: "v1-wk82", why: "no downdraft" }],
+    compare: [{ id: "v1-wk82", why: "steady updraft" }],
   },
-  "v1-wk82-hygroscopic": {
-    group: "Textbook storm",
-    label: "Salt flare",
-    note: "A salt flare. Salt makes cloud droplets, not ice.",
-    compare: [{ id: "v1-wk82", why: "silver iodide flare" }],
+  "v1-wk82-elevated": {
+    label: "Elevated storm",
+    note: "The updraft starts 1.5 km up, over a cool layer at the ground. Raise the flare above 1,500 m to feed it.",
+    compare: [{ id: "v1-wk82", why: "ground-fed" }],
   },
-  "v0-baseline": {
-    group: "Textbook storm",
-    label: "Wind and updraft only",
-    note: "No temperatures, so no cloud base or seeding window: only where the particles go.",
-    compare: [{ id: "v1-wk82", why: "with temperatures" }],
-  },
-  "v1-maf-20250804": {
-    group: "West Texas summer sounding",
-    label: "Balloon sounding",
-    note: "A real West Texas summer sounding from a weather balloon. The flare is lit at cloud base from a plane, the way Texas crews seed.",
-    compare: [{ id: "v1-maf-20250804-hrrr", why: "HRRR model sounding" }],
-  },
-  "v1-maf-20250804-hrrr": {
-    group: "West Texas summer sounding",
-    label: "HRRR model sounding",
-    note: "The same day from the HRRR weather model, the source the operator page uses.",
-    compare: [{ id: "v1-maf-20250804", why: "balloon sounding" }],
-  },
-  "v0-cloudlab-hover": {
-    group: "No storm",
+  "v1-wk82-no-updraft": {
     label: "No updraft",
-    note: "No updraft: see how the plume spreads in the wind alone.",
-    compare: [],
+    note: "No updraft: the plume spreads in the wind alone.",
+    compare: [{ id: "v1-wk82", why: "steady updraft" }],
   },
 };
+
+export type FlareKind = "ice" | "salt";
+
+/** The flare a run carries, from its configuration. */
+export const flareOf = (cfg: any): FlareKind => (cfg?.source?.agent === "hygroscopic" ? "salt" : "ice");
+
+/** The configuration with the other flare: the source of `ice` or `salt` (an example's),
+ * at this configuration's release position and platform velocity. Unchanged text when the
+ * flare already matches, so an example runs exactly as written. */
+export function withFlare(json: string, kind: FlareKind, ice: string, salt: string): string {
+  const cfg = JSON.parse(json);
+  if (flareOf(cfg) === kind) return json;
+  const from = JSON.parse(kind === "salt" ? salt : ice);
+  cfg.source = { ...from.source, position: cfg.source.position, platform_velocity: cfg.source.platform_velocity };
+  if (kind === "salt") cfg.background_ccn = from.background_ccn;
+  else delete cfg.background_ccn;
+  return JSON.stringify(cfg, null, 2);
+}
 
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
@@ -84,8 +84,13 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
     !th ? "none (plume only)" : source.startsWith("observed") ? `weather balloon, ${when}` : source.startsWith("model: HRRR") ? `HRRR model, ${when}` : "textbook (Weisman and Klemp 1982)",
   ]);
   rows.push(["Cloud base", th && cloudBaseM != null ? `${km(cloudBaseM)} above ground` : s.cloud_base != null ? `${km(s.cloud_base)} (set)` : "—"]);
-  const extras = [s.lifecycle ? "grows and decays" : "steady", s.downdraft ? "with downdraft and outflow" : ""].filter(Boolean).join(", ");
-  rows.push(["Updraft", s.w_max > 0 ? `${s.w_max} m/s peak, ${km(s.updraft_radius)} radius, top ${km(s.top)}; ${extras}` : "none"]);
+  const lc = s.lifecycle;
+  const life = lc
+    ? `cell ${Math.round(lc.age_at_start_s / 60)} min old at release, lives ${Math.round(lc.lifetime_s / 60)} min`
+    : "steady";
+  const extras = [life, s.downdraft ? "with downdraft and outflow" : ""].filter(Boolean).join(", ");
+  const span = s.base ? `from ${km(s.base)} to ${km(s.top)}` : `up to ${km(s.top)}`;
+  rows.push(["Updraft", s.w_max > 0 ? `${s.w_max} m/s peak, ${km(s.updraft_radius)} radius, ${span}; ${extras}` : "none"]);
   const [u, v] = s.motion ?? [0, 0];
   const sp = Math.hypot(u, v);
   const toward = ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360;
