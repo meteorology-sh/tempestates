@@ -245,6 +245,12 @@ The only change from `sweep-v1-maf-20250804` is the updraft strength. The placeh
 
 **What this rests on.** The updraft is an upright column, and the environmental wind acts inside it. A real weak updraft in this shear would tilt, and the air rising in it would not be blown out the way the model's agent is. Releasing upwind of the mid-level core is what an upright column needs in order to imitate a tilted one, so the direction of the answer (release upshear, as `wctma2002ops` and `twdb1996texarc` describe) may hold while the 2 km offset is a property of the model. Testing that needs a storm whose updraft is dynamically consistent (PLAN.md §6).
 
+### The same with a measured updraft radius (`sweep-v1-maf-20250804-texarc-narrow`)
+
+As `sweep-v1-maf-20250804-texarc`, with the updraft radius 1750 m perturbed by 0.857 to 1.143 (1.5 to 2 km). Huston et al. (1991, §4c) report "updraft radii estimated from variometer rate-of-climb measurements from the cloud-base seeding aircraft ranged from 1.5 to 2 km" for a seeded Great Plains cumulus congestus. That quotation is from the `huston1991seeded` note in Oracle; the paper itself is not in Oracle (no reuse licence), so tempestates has not checked it against the text. Using it as the Gaussian e-folding radius is a choice.
+
+**Result.** Only two of six members get half the flare into the window from any release point in 30 min, both from 2 km north of the axis (9.2 and 11.3 min), where the updraft felt at release is 0.9 m/s, under the 300 ft/min ignition rule. On the axis every member ingests all of the agent and none gets any of it to the window: it is blown out of the column on the way up. In real seeded congestus tracer does reach the upper cloud (the same note reports SF6 detected aloft 4 to 11 min after base release), and pilots release where they feel the updraft. With an updraft as weak and narrow as the observations suggest, in Midland's 20 m/s of 0–6 km shear, the upright column contradicts both, so it cannot answer where to release in this regime.
+
 ### The same case on HRRR (`v1-maf-20250804-hrrr`, `sweep-v1-maf-20250804-hrrr`)
 
 ```sh
