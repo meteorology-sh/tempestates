@@ -430,7 +430,7 @@ impl DoseSpec {
     pub fn assemble(&self, members: Vec<MemberDose>) -> DoseField {
         let fidelity = self.base.fidelity().to_string();
         let mut notes = vec![
-            format!("Fidelity {fidelity}: prescribed kinematic storm; the plume is a passive tracer. Model output, not a measurement; no rain, ice growth, or precipitation."),
+            format!("Fidelity {fidelity}: prescribed kinematic storm; the plume is a passive tracer. Model output: a modelled exposure. Ice growth and precipitation are outside the simulation."),
             "Frame: east and north of the storm centre, which moves with each member's storm motion from base.storm.center at t0; each frame gives the centre in the ground frame.".into(),
             "Each cell value is a column total over the cell divided by its area, summed over the releases, except mean_height_m and the peak concentrations. Every field but mean_height_m is linear in each release's mass.".into(),
             format!("ice_nuclei_peak_per_l{}: the count in the densest {} m layer of the cell, divided by that volume. A volume mean: it falls as the cell or layer grows, so it is lower than the run summary's peak in 500 m cubes.", if self.particles_per_g().is_some() { " and particles_peak_per_cm3" } else { "" }, self.layer()),
@@ -445,12 +445,12 @@ impl DoseSpec {
                 .is_some_and(|f| f.ice_yield_formulation);
             notes.push("activated_o24_g_m2 and activated_m25_g_m2: mass times the ice-nucleated fraction at each particle's coldest in-cloud temperature below 0 C, under the two schemes, which disagree by one to two orders of magnitude and are mostly extrapolated (docs/PARAMETERS.md).".into());
             notes.push(format!(
-                "ice_nuclei_m2: mass times the ICE chamber yield at each particle's coldest in-cloud temperature so far (gilbert2016alberta; zero warmer than -4.0 C, held at the -10.5 C value when colder); an upper bound with no activation time, growth, or fallout.{}",
-                if transfer { " The yield was measured on another formulation than this flare: a transfer." } else { "" }
+                "ice_nuclei_m2: mass times the ICE chamber yield at each particle's coldest in-cloud temperature so far (gilbert2016alberta; zero warmer than -4.0 C, held at the -10.5 C value when colder); an upper bound: activation time, growth, and fallout are set to zero.{}",
+                if transfer { " The yield was measured on a different formulation: a transfer to this flare." } else { "" }
             ));
         }
         if self.perturb.wind_offset_m_s.is_some() {
-            notes.push("wind_offset_m_s perturbs the wind but not the storm motion, which stands for an observed cell motion.".into());
+            notes.push("wind_offset_m_s perturbs the environmental wind; the storm motion stays fixed, standing for an observed cell motion.".into());
         }
         DoseField {
             format: DOSE_FORMAT.into(),

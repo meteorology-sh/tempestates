@@ -459,13 +459,13 @@ impl SweepSpec {
     /// The caveats a map carries, for its agent and flare type.
     fn notes(&self) -> Vec<String> {
         let mut notes: Vec<String> = vec![
-            "Model output from a prescribed storm: delivery and activation only; no rain. It ranks release points within this model; whether the ranking holds in real storms is not yet validated.".into(),
+            "Model output from a prescribed storm. Outputs: agent delivery to the seeding window and ice-nucleation activation; ice growth and precipitation are outside the simulation. The release-point ranking holds within this model and is provisional until it is checked against real storms.".into(),
             "Positions are relative to the storm centre at release start (t = 0).".into(),
         ];
         notes.insert(1, if self.base.storm.lifecycle.is_some() {
             "The updraft follows a prescribed life cycle (a trapezoid in cloud age whose shape is assumed); cloud age at release start is the map's age axis.".into()
         } else {
-            "The storm is steady, so release time and cloud age are not dimensions of this map.".into()
+            "The storm is steady: every point of this map shares one release time and cloud age.".into()
         });
         let flare = self
             .base
@@ -477,13 +477,13 @@ impl SweepSpec {
             Agent::Agi => {
                 notes.push("Activation is reported under two schemes (O24 laboratory, M25 field) that differ by one to two orders of magnitude.".into());
                 notes.push(if flare.is_some_and(|f| f.ice_yield_formulation) {
-                    "Ice-nucleus numbers use a cloud-chamber yield measured for this pyrotechnic formulation (ICE); concentrations ignore growth, fallout, and activation time, and depend on the cell size.".into()
+                    "Ice-nucleus numbers use a cloud-chamber yield measured for this pyrotechnic formulation (ICE); concentrations are upper bounds (growth, fallout, and activation time set to zero) and depend on the cell size.".into()
                 } else {
-                    "Ice-nucleus numbers use a cloud-chamber yield measured for one pyrotechnic formulation (ICE), transferred to the configured flare; concentrations ignore growth, fallout, and activation time, and depend on the cell size.".into()
+                    "Ice-nucleus numbers use a cloud-chamber yield measured for one pyrotechnic formulation (ICE), transferred to the configured flare; concentrations are upper bounds (growth, fallout, and activation time set to zero) and depend on the cell size.".into()
                 });
             }
             Agent::Hygroscopic => {
-                notes.push("Hygroscopic: flare particles are a passive dry tracer. The CCN increment is their concentration where they enter cloud base in the updraft; no droplet activation, growth, or rain is computed, and the numbers depend on the counting-cube size.".into());
+                notes.push("Hygroscopic: flare particles are a passive dry tracer. The CCN increment is their concentration where they enter cloud base in the updraft; droplet activation, growth, and rain are outside the simulation, and the numbers depend on the counting-cube size.".into());
             }
         }
         notes.push(format!("near_best.*: the share of storm realisations (members) in which releasing at this point does at least {:.0} % as well as the best point of the same realisation and cloud age (for the half-delivery time, takes at most 1/{:.1} of the best time). member_values holds every member's value, so a reader can rank with another threshold.", NEAR_BEST * 100.0, NEAR_BEST));
@@ -597,7 +597,7 @@ impl SweepSpec {
         let cape = probe.thermo().map(|t| t.cape_j_kg());
         let lcl = probe.thermo().map(|t| t.lcl_m());
         let screen = match &self.severe_screen {
-            None => "not set".to_string(),
+            None => "unset".to_string(),
             Some(s) => {
                 let mut why = Vec::new();
                 if let (Some(max), Some(c)) = (s.max_cape_j_kg, cape) {
