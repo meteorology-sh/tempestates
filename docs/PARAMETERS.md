@@ -84,6 +84,21 @@ Optional. Without it the updraft is steady. With it, the whole updraft field (`w
 | `perturb.w_max`, `perturb.updraft_radius`, `perturb.wind` | ×[0.75, 1.25], ×[0.8, 1.2], ×[0.8, 1.2] | Unsourced placeholder ranges, to exercise the ensemble. The spread they produce is not an uncertainty estimate until the ranges are sourced |
 | `severe_screen` | not set | No sourced thresholds (see Known gaps) |
 
+### Example dose field (`dose-v1-wk82`, WP 11)
+
+| Parameter | Value | Source |
+|---|---|---|
+| Storm and sounding | `v1-wk82` | As above |
+| `releases` | Three Zeus MK2 flares (200 g, 330 s burn) at t = 0, 360 and 720 s, each 4 km west and 1 km south of the storm centre at 700 m | Flare mass and burn from the catalogue (`miller2024uav`, `hennenberger2023cloudlab`); the sequence and position are placeholders |
+| `grid` | 1 km cells, ±20 km | Unsourced input |
+| `output_every_s` | 120 | Unsourced input |
+| `members`, `base.particles` | 6, 4000 per release | Downscaled for the laptop |
+| `perturb.w_max`, `updraft_radius`, `wind` | as `sweep-v1-wk82` | Unsourced placeholder ranges |
+| `perturb.wind_offset_m_s` | 2.72 (a disc; rms 1.92 m/s) | The rms vector wind difference between HRRR's analysis and the Midland radiosonde on 2025-08-04 00 UTC, 1.92 m/s (`v1-maf-20250804-hrrr`, VALIDATION.md). One case at one station: a starting size for B1's wind error, not an error model |
+| `perturb.release_offset_m` | not set | No source yet gives the position error of a burn record; the ledger (attribution epic WP 2) should |
+
+**What the example says.** It takes 1.4 s on 8 threads and gives a 134 kB file. By 30 min the six members put 1.4×10¹³ to 6.0×10¹⁵ ice nuclei on the grid (median 1.7×10¹⁵), and the first nuclei appear 14 to 28 min after the first flare is lit. Ingestion ranges from 1–2 % of each flare in one member to 52–80 % in another; no single draw explains it, since the updraft size, strength, wind scale, and wind offset all move the release relative to the inflow. Later flares have had less time by the end, so their fractions are lower. Every input except the flare and the wind-offset size is a placeholder, so these numbers exercise the format.
+
 ### What the two activation schemes say
 
 | T (°C) | O24 (lab) | M25 (field) | O24 / M25 |

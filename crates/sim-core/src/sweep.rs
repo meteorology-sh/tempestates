@@ -53,8 +53,9 @@ impl Axis {
     }
 }
 
-/// Multiplicative perturbations, each drawn uniformly from `[lo, hi]` once per member.
-/// Absent means no perturbation. These ranges are inputs; none has a sourced default.
+/// Perturbations drawn once per member. The four factors are multiplicative, each drawn
+/// uniformly from `[lo, hi]`; the two offsets are additive. Absent means no perturbation.
+/// These ranges are inputs; none has a sourced default.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Perturbations {
@@ -68,6 +69,17 @@ pub struct Perturbations {
     /// Scales `k_h`, `k_v`, and every level of `k_v_profile` together.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diffusion: Option<[f64; 2]>,
+    /// Adds one vector, uniform in a disc of this radius (m/s), to every wind level. The
+    /// storm motion is not changed: it stands for an observed (tracked) cell motion, and
+    /// the error is in the model wind around it. The rms of the added vector is
+    /// radius / √2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind_offset_m_s: Option<f64>,
+    /// Moves the release by `[horizontal, vertical]` m: horizontally uniform in a disc of
+    /// the first radius, vertically uniform in ± the second. One offset per member, shared
+    /// by every release of that member (a systematic error, such as an unrecorded altitude).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_offset_m: Option<[f64; 2]>,
 }
 
 impl Perturbations {
@@ -76,7 +88,126 @@ impl Perturbations {
             && self.updraft_radius.is_none()
             && self.wind.is_none()
             && self.diffusion.is_none()
+            && self.wind_offset_m_s.is_none()
+            && self.release_offset_m.is_none()
     }
+
+    /// Check the ranges.
+    pub fn validate(&self) -> Result<(), ConfigError> {
+        let bad = |m: String| Err(ConfigError(m));
+        for (name, r) in [
+            ("w_max", self.w_max),
+            ("updraft_radius", self.updraft_radius),
+            ("wind", self.wind),
+            ("diffusion", self.diffusion),
+        ] {
+            if let Some([lo, hi]) = r {
+                if !(lo.is_finite() && hi.is_finite() && lo > 0.0 && lo <= hi) {
+                    return bad(format!("perturb.{name} must be [lo, hi] with 0 < lo <= hi"));
+                }
+            }
+        }
+        if let Some(r) = self.wind_offset_m_s {
+            if !(r.is_finite() && r >= 0.0) {
+                return bad("perturb.wind_offset_m_s must be a radius >= 0".into());
+            }
+        }
+        if let Some([h, v]) = self.release_offset_m {
+            if !(h.is_finite() && v.is_finite() && h >= 0.0 && v >= 0.0) {
+                return bad("perturb.release_offset_m must be [horizontal, vertical] >= 0".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What one member drew. Factors are 1 and offsets 0 where a perturbation is absent.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MemberDraw {
+    pub w_max: f64,
+    pub updraft_radius: f64,
+    pub wind: f64,
+    pub diffusion: f64,
+    /// Added to every wind level (east, north), m/s.
+    pub wind_offset_m_s: [f64; 2],
+    /// Added to every release position (east, north, up), m.
+    pub release_offset_m: [f64; 3],
+}
+
+/// `base` with member `m`'s perturbations applied (all but the release offset, which the
+/// caller adds to its release positions), and what was drawn. The draws depend only on
+/// `base.seed`, `m`, and the order below.
+pub fn perturb_member(base: &Config, p: &Perturbations, m: usize) -> (Config, MemberDraw) {
+    let mut cfg = base.clone();
+    let mut d = MemberDraw {
+        w_max: 1.0,
+        updraft_radius: 1.0,
+        wind: 1.0,
+        diffusion: 1.0,
+        wind_offset_m_s: [0.0, 0.0],
+        release_offset_m: [0.0, 0.0, 0.0],
+    };
+    if p.is_empty() {
+        return (cfg, d);
+    }
+    let mut rng = Rng::new(mix(base.seed ^ mix(0xA11CE ^ m as u64)));
+    // Draw every value in a fixed order, used or not, so adding a perturbation does not
+    // shift the others. New perturbations are appended after the existing draws.
+    let mut u = || rng.uniform();
+    let (u_w, u_r, u_v, u_d) = (u(), u(), u(), u());
+    let (u_or, u_oa, u_rr, u_ra, u_rz) = (u(), u(), u(), u(), u());
+    let factor = |r: Option<[f64; 2]>, u: f64| r.map_or(1.0, |[lo, hi]| lo + (hi - lo) * u);
+    d.w_max = factor(p.w_max, u_w);
+    d.updraft_radius = factor(p.updraft_radius, u_r);
+    d.wind = factor(p.wind, u_v);
+    d.diffusion = factor(p.diffusion, u_d);
+    // Uniform in a disc: radius r·√u, angle 2πu.
+    let disc = |r: f64, ur: f64, ua: f64| {
+        let (s, c) = (
+            libm::sin(std::f64::consts::TAU * ua),
+            libm::cos(std::f64::consts::TAU * ua),
+        );
+        let rho = r * libm::sqrt(ur);
+        [rho * c, rho * s]
+    };
+    if let Some(r) = p.wind_offset_m_s {
+        d.wind_offset_m_s = disc(r, u_or, u_oa);
+    }
+    if let Some([h, v]) = p.release_offset_m {
+        let [dx, dy] = disc(h, u_rr, u_ra);
+        d.release_offset_m = [dx, dy, v * (2.0 * u_rz - 1.0)];
+    }
+    if p.w_max.is_some() {
+        cfg.storm.w_max *= d.w_max;
+    }
+    if p.updraft_radius.is_some() {
+        cfg.storm.updraft_radius *= d.updraft_radius;
+    }
+    if p.wind.is_some() {
+        for l in &mut cfg.wind {
+            l.u *= d.wind;
+            l.v *= d.wind;
+        }
+        cfg.storm.motion = [cfg.storm.motion[0] * d.wind, cfg.storm.motion[1] * d.wind];
+    }
+    if p.diffusion.is_some() {
+        let f = d.diffusion;
+        cfg.diffusion.k_h *= f;
+        cfg.diffusion.k_v *= f;
+        if let Some(levels) = &mut cfg.diffusion.k_v_profile {
+            for l in levels {
+                l.k *= f;
+            }
+        }
+    }
+    if p.wind_offset_m_s.is_some() {
+        let [du, dv] = d.wind_offset_m_s;
+        for l in &mut cfg.wind {
+            l.u += du;
+            l.v += dv;
+        }
+    }
+    (cfg, d)
 }
 
 /// Optional screen for severe or hail-capable environments (plan §9). There are no
@@ -170,7 +301,7 @@ pub struct ResponseMap {
 }
 
 /// SplitMix64 finaliser, used to derive independent seeds.
-fn mix(mut z: u64) -> u64 {
+pub(crate) fn mix(mut z: u64) -> u64 {
     z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -318,21 +449,7 @@ impl SweepSpec {
                 return bad("cloud_age_s needs base.storm.lifecycle");
             }
         }
-        let p = &self.perturb;
-        for (name, r) in [
-            ("w_max", p.w_max),
-            ("updraft_radius", p.updraft_radius),
-            ("wind", p.wind),
-            ("diffusion", p.diffusion),
-        ] {
-            if let Some([lo, hi]) = r {
-                if !(lo.is_finite() && hi.is_finite() && lo > 0.0 && lo <= hi) {
-                    return bad(&format!(
-                        "perturb.{name} must be [lo, hi] with 0 < lo <= hi"
-                    ));
-                }
-            }
-        }
+        self.perturb.validate()?;
         // Every member configuration must itself be valid (for example a perturbed
         // updraft radius must stay positive).
         for m in 0..self.members {
@@ -372,58 +489,20 @@ impl SweepSpec {
         ]
     }
 
-    /// The base configuration with member `m`'s perturbations applied.
+    /// The base configuration with member `m`'s perturbations applied (the release
+    /// offset is added in [`Self::run_config`]).
     pub fn member_config(&self, m: usize) -> Config {
-        let mut cfg = self.base.clone();
-        let p = &self.perturb;
-        if p.is_empty() {
-            return cfg;
-        }
-        let mut rng = Rng::new(mix(self.base.seed ^ mix(0xA11CE ^ m as u64)));
-        // Draw every factor in a fixed order, used or not, so adding one perturbation
-        // does not shift the others.
-        let mut draw = |r: Option<[f64; 2]>| {
-            let u = rng.uniform();
-            r.map(|[lo, hi]| lo + (hi - lo) * u)
-        };
-        let (fw, fr, fv, fd) = (
-            draw(p.w_max),
-            draw(p.updraft_radius),
-            draw(p.wind),
-            draw(p.diffusion),
-        );
-        if let Some(f) = fw {
-            cfg.storm.w_max *= f;
-        }
-        if let Some(f) = fr {
-            cfg.storm.updraft_radius *= f;
-        }
-        if let Some(f) = fv {
-            for l in &mut cfg.wind {
-                l.u *= f;
-                l.v *= f;
-            }
-            cfg.storm.motion = [cfg.storm.motion[0] * f, cfg.storm.motion[1] * f];
-        }
-        if let Some(f) = fd {
-            cfg.diffusion.k_h *= f;
-            cfg.diffusion.k_v *= f;
-            if let Some(levels) = &mut cfg.diffusion.k_v_profile {
-                for l in levels {
-                    l.k *= f;
-                }
-            }
-        }
-        cfg
+        perturb_member(&self.base, &self.perturb, m).0
     }
 
-    /// The configuration of the run at point `i`, member `m`. The release position is the
-    /// storm-relative point plus the storm centre at t = 0, in the ground frame.
+    /// The configuration of the run at point `i`, member `m`. `source.position` is
+    /// relative to the storm centre at t = 0 (the engine adds the centre), so it is the
+    /// grid point itself.
     pub fn run_config(&self, i: usize, m: usize) -> Config {
-        let mut cfg = self.member_config(m);
+        let (mut cfg, d) = perturb_member(&self.base, &self.perturb, m);
         let [px, py, pz] = self.point(i);
-        let c = cfg.storm.center;
-        cfg.source.position = [c[0] + px, c[1] + py, pz];
+        let o = d.release_offset_m;
+        cfg.source.position = [px + o[0], py + o[1], (pz + o[2]).max(0.0)];
         if let (Some(age), Some(l)) = (self.age(i), cfg.storm.lifecycle.as_mut()) {
             l.age_at_start_s = age;
         }

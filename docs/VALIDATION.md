@@ -116,12 +116,29 @@ In `v1-wk82` (20 000 particles, release at 4 km west and 1 km south, 700 m), the
 | WK82 sounding against the paper's stated buoyancy | `v1::wk82_sounding_matches_the_papers_stated_buoyancy` | `weisman1982` p. 506 gives, for q_v0 = 11–16 g/kg, 0.5–3 °C negative buoyancy at cloud base, 4–10 °C at 500 mb, and a positive area of about 1000–3500 m²/s². With q_v0 = 14 g/kg the engine gives −1.86 K at cloud base (999 m), +7.19 K at 500 hPa (5687 m), and CAPE 2042 J/kg (temperature-based, no virtual-temperature correction). All three inside |
 
 | Committed example maps are current | `sweep::committed_example_maps_are_current` | For each of the four maps: spec, environment, and notes equal; five points recomputed (one on the last plane, so the last cloud age is covered, and one at the east edge) match the stored mean and sd |
-| Release points are storm-relative; exported configs read back equal | `sweep::release_points_are_relative_to_the_storm_centre` | Pass |
+| Release points are storm-relative; exported configs read back equal | `sweep::release_points_are_relative_to_the_storm_centre` | Pass. Until #22 the sweep added the storm's starting centre to a position the engine also offsets by it; every example starts the storm at the origin, so no map changed |
+| A storm that starts elsewhere gives the same map point | `sweep::a_storm_that_starts_elsewhere_gives_the_same_map_point` | Every metric equal within 10⁻⁶ with the storm started at (25, −12) km |
 | Run seeds survive JavaScript | `sweep::run_seeds_survive_javascript` | Every derived seed ≤ 2^53 − 1; larger input seeds refused |
 | Map runs rebuild in WASM from the embedded spec | `scripts/check-wasm-golden.mjs` | Mean ingestion over the six members at point 42 equals the native map value, for every map; for the life-cycle map also at the same position at the last cloud age |
 | Map view in a browser | headless Chrome, driven over the DevTools protocol | Plan and slice render with spread dots; a click selects a point; "Open this release in 3D" runs the exact config (position and seed checked); a map with an exceeded severe screen is withheld until the inspection switch, then stamped |
 
 The example sweep (405 points × 6 members × 1000 particles) takes 95 s on 8 threads and gives a 277 kB map. In it, releases on the east side of the storm are ingested and releases on the west side are not, because the prescribed storm moves faster than the low-level wind, so storm-relative inflow comes from the east. That is a property of the prescribed fields, not a finding.
+
+## Dose field (WP 11)
+
+| Check | Test | Result |
+|---|---|---|
+| Mass on the grid plus off it equals the agent emitted; emission follows each burn | `dose::mass_is_conserved_and_emission_follows_the_burns` | Within 10⁻⁵ at every frame; emitted mass within two particles of uniform burning; in-window ≤ in-cloud ≤ column in every cell |
+| A later release in a steady storm is the same field later | `dose::a_later_release_in_a_steady_storm_is_the_same_field_later` | Same cells and values (within 10⁻⁴) 600 s later; nothing before the release |
+| A release run starts where and when the storm is | `dose::a_release_run_starts_where_and_when_the_storm_is` | Centre moved along the motion, life cycle aged, run shortened, seed distinct |
+| Grid totals equal the run summary | `dose::ice_nuclei_on_the_grid_match_the_run_summary` | Ice nuclei, and activated mass under O24 and M25, within 10⁻⁵ of the summary's `agi.ice_nuclei.total` and `agi.activated_total` times the emitted mass |
+| Hygroscopic particle columns | `dose::hygroscopic_particle_columns_follow_the_flare_number` | `particles_m2` = agent × the flare's particles per gram; no ice nuclei |
+| Wind and release offsets | `dose::wind_and_release_offsets` | Inside their disc and range; every wind level moves by the same vector, the storm motion does not; rms 2.12 m/s for a 3 m/s disc (200 draws, expected 2.12) |
+| Invalid specs refused | `dose::invalid_specs_are_refused` | Off-step starts and outputs, a start at the end, a part flare, an oversized grid, no members, a negative offset |
+| Thread count does not change the file | `sim-cli/tests/parallel.rs` | Identical on 1, 3, and 8 threads, equal to the single-threaded reference |
+| Committed example is current | `dose::committed_example_is_current` | Spec equal; the first and last members recomputed exactly; the header reassembles |
+
+Not yet checked: footprint and arrival against a B2 run (WP 8), and that B1 can read the file (the epic's WP 8 does not exist yet).
 
 ## Downdraft, outflow pool, and sinks
 

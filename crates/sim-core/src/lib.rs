@@ -13,6 +13,7 @@
 
 pub mod ccn;
 pub mod config;
+pub mod dose;
 pub mod flares;
 pub mod flow;
 pub mod rng;
@@ -25,10 +26,11 @@ pub use config::{
     Agent, Config, ConfigError, DiffusionParams, DiffusivityLevel, Downdraft, Lifecycle,
     SoundingLevel, SourceParams, StormParams, ThermoParams, WindLevel,
 };
+pub use dose::{DoseField, DoseSpec};
 pub use flares::{FlareType, FLARES};
 pub use flow::{Flow, KinematicStorm};
 pub use sim::{
-    Aerosol, AgiSummary, Attribute, BackgroundRatio, CcnIncrement, Fate, IceNuclei,
+    Aerosol, AgiSummary, Attribute, BackgroundRatio, CcnIncrement, DoseParticle, Fate, IceNuclei,
     LifecycleSummary, Quantiles, SchemePair, Sim, Sinks, Summary, V1Summary,
 };
 pub use sweep::{ResponseMap, SweepSpec};
