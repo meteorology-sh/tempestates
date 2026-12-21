@@ -159,14 +159,21 @@ fn hygroscopic_particle_columns_follow_the_flare_number() {
     spec.validate().unwrap();
     let field = spec.run_all().unwrap();
     assert_eq!(field.agent, Agent::Hygroscopic);
-    assert_eq!(field.cell_fields.last().unwrap(), "particles_m2");
+    assert_eq!(
+        &field.cell_fields[field.cell_fields.len() - 2..],
+        ["particles_m2", "particles_peak_per_cm3"]
+    );
     let ppg = flares::find(h.source.flare.as_deref().unwrap())
         .unwrap()
         .particles_per_g
         .unwrap();
     for f in &field.members[0].frames {
         for c in &f.cells {
-            assert!((f64::from(c[9]) / (f64::from(c[2]) * ppg) - 1.0).abs() < 1e-6);
+            assert!((f64::from(c[10]) / (f64::from(c[2]) * ppg) - 1.0).abs() < 1e-6);
+            // The densest layer holds at most the column: peak per cm³ times the layer
+            // depth in cm is at most the column per cm².
+            let layer_cm = spec.layer() * 100.0;
+            assert!(f64::from(c[11]) * layer_cm <= f64::from(c[10]) / 1e4 * (1.0 + 1e-5));
             // No AgI, so no ice nuclei.
             assert_eq!(c[5], 0.0);
         }
@@ -230,21 +237,68 @@ fn invalid_specs_are_refused() {
 }
 
 #[test]
-fn committed_example_is_current() {
-    let spec = DoseSpec::from_json(SPEC).unwrap();
-    let field: DoseField = serde_json::from_str(FIELD).unwrap();
-    assert_eq!(field.format, DOSE_FORMAT);
-    assert_eq!(
-        field.spec, spec,
-        "built from a different spec: regenerate it"
-    );
-    // Members are independent; recompute two and compare exactly.
-    for m in [0, spec.members - 1] {
+fn committed_examples_are_current() {
+    for (spec, field, path) in [
+        (SPEC, FIELD, "examples/dose/dose-v1-wk82.dose.json"),
+        (
+            include_str!("../../../examples/dose-v1-maf-20250804-hrrr.json"),
+            include_str!("../../../examples/dose/dose-v1-maf-20250804-hrrr.dose.json"),
+            "examples/dose/dose-v1-maf-20250804-hrrr.dose.json",
+        ),
+    ] {
+        let spec = DoseSpec::from_json(spec).unwrap();
+        let field: DoseField = serde_json::from_str(field).unwrap();
+        assert_eq!(field.format, DOSE_FORMAT);
         assert_eq!(
-            spec.run_member(m).unwrap(),
-            field.members[m],
-            "member {m} differs: regenerate examples/dose/dose-v1-wk82.dose.json"
+            field.spec, spec,
+            "{path} was built from a different spec: regenerate it"
         );
+        // Members are independent; recompute two and compare exactly.
+        for m in [0, spec.members - 1] {
+            assert_eq!(
+                spec.run_member(m).unwrap(),
+                field.members[m],
+                "member {m} differs: regenerate {path}"
+            );
+        }
+        assert_eq!(spec.assemble(field.members.clone()), field, "{path}");
     }
-    assert_eq!(spec.assemble(field.members.clone()), field);
+}
+
+#[test]
+fn one_deep_layer_makes_the_peak_the_column_mean() {
+    // With a single layer deeper than the plume, the peak concentration is the column over
+    // the layer depth.
+    let mut spec = small(vec![release(0.0)], 1800.0);
+    spec.layer_m = Some(1e5);
+    spec.validate().unwrap();
+    let field = spec.run_all().unwrap();
+    let k = field
+        .cell_fields
+        .iter()
+        .position(|f| f == "ice_nuclei_peak_per_l")
+        .unwrap();
+    let mut n = 0;
+    for f in &field.members[0].frames {
+        for c in &f.cells {
+            let column = f64::from(c[5]);
+            let peak = f64::from(c[2 + k]);
+            assert!(
+                (peak * 1e5 * 1e3 - column).abs() <= 1e-5 * column.max(1e-30),
+                "{peak} vs {column}"
+            );
+            n += usize::from(column > 0.0);
+        }
+    }
+    assert!(n > 0);
+    // With 500 m layers, the densest layer holds at most the column and at least its share
+    // of the 30 layers below 15 km.
+    spec.layer_m = Some(500.0);
+    let thin = spec.run_all().unwrap();
+    for (f, g) in field.members[0].frames.iter().zip(&thin.members[0].frames) {
+        for (c, d) in f.cells.iter().zip(&g.cells) {
+            let (layer, column) = (f64::from(d[2 + k]) * 500.0, f64::from(c[2 + k]) * 1e5);
+            assert!(layer <= column * (1.0 + 1e-5) && layer * 30.0 >= column * (1.0 - 1e-5));
+        }
+    }
 }

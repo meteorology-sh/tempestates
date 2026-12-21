@@ -31,6 +31,7 @@
           <div role="tablist" class="tabs tabs-border tabs-sm">
             <button id="tab-plume" role="tab" aria-selected="true" class="tab tab-active">Plume 3D</button>
             <button id="tab-map" role="tab" aria-selected="false" class="tab">Response map</button>
+            <button id="tab-dose" role="tab" aria-selected="false" class="tab">Dose field</button>
           </div>
         </div>
       </header>
@@ -42,6 +43,7 @@
           <canvas id="view" class="view-canvas" aria-label="3D plume view"></canvas>
           <canvas id="view-b" class="view-canvas" hidden aria-label="Comparison plume view"></canvas>
           <canvas id="mapview" class="view-canvas" hidden aria-label="Response map"></canvas>
+          <canvas id="doseview" class="view-canvas" hidden aria-label="Dose field"></canvas>
 
           <div id="label-a" class="runlabel" hidden></div>
           <div id="label-b" class="runlabel" hidden></div>
@@ -394,6 +396,91 @@
                   <input type="file" id="map-file-b" accept=".json,application/json" class="w-full text-xs" />
                 </label>
                 <div id="map-error" role="alert" class="alert alert-error"></div>
+              </div>
+            </details>
+          </section>
+
+          <section id="dose-panel" class="hidden space-y-3" hidden>
+            <div class="panel p-4">
+              <p class="t-subheading text-secondary">Dose field</p>
+              <h2 class="t-heading mt-2">Where a burn sequence puts the agent</h2>
+              <p class="t-body-sm mt-2 text-ink-muted">
+                The column dose of a sequence of flares on a grid that moves with the storm, for each
+                storm realisation. This is the file the attribution pipeline reads as a modelled
+                exposure. It is not a forecast of a seeding effect, and it has no rain in it.
+              </p>
+            </div>
+
+            <div class="panel p-4">
+              <p class="t-subheading text-secondary">Field</p>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-20 text-ink-faint">File</span>
+                <select id="dose-source" class="select select-sm flex-1"></select>
+              </label>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-20 text-ink-faint">Field</span>
+                <select id="dose-field" class="select select-sm flex-1"></select>
+              </label>
+              <label class="label gap-2 py-2">
+                <span class="t-label w-20 text-ink-faint">Show</span>
+                <select id="dose-stat" class="select select-sm flex-1"></select>
+              </label>
+              <label class="label gap-2 py-2">
+                <input type="checkbox" id="dose-whole" class="checkbox checkbox-sm" />
+                <span>Whole grid</span>
+              </label>
+              <label class="label flex-col items-stretch gap-1 py-2">
+                <span id="dose-clock" class="t-data"></span>
+                <input id="dose-time" type="range" min="0" max="0" step="1" value="0" class="range range-accent range-sm" aria-label="Output time" />
+              </label>
+              <div class="mt-3">
+                <div class="t-label text-ink-faint" id="dose-ramp-title"></div>
+                <div id="dose-ramp" class="ramp mt-1"></div>
+                <div class="ramp-labels mt-1 flex justify-between">
+                  <span id="dose-ramp-lo"></span>
+                  <span id="dose-ramp-hi"></span>
+                </div>
+              </div>
+              <p class="mt-2 text-xs text-ink-faint">
+                Without “Whole grid” the view is zoomed to every cell any member reaches at any time.
+                The colour scale is fixed over all output times, so frames compare. Mass fields use a
+                log scale over four decades; smaller non-zero values take the lowest colour. On the
+                ensemble mean, dot size is the spread: the standard deviation over members as a share
+                of the mean, a full dot at 1 or more. Dashed circle: the prescribed updraft radius;
+                orange, the downdraft's. Numbered rings: each release's start, filled once lit.
+              </p>
+            </div>
+
+            <div class="panel p-4">
+              <p class="t-subheading text-secondary">Cell</p>
+              <div id="dose-readout" class="mt-2 text-sm text-ink-muted"></div>
+            </div>
+
+            <details class="collapse collapse-arrow">
+              <summary class="collapse-title t-label">Advanced: releases, members, notes, files, and export</summary>
+              <div class="collapse-content space-y-4 p-1 pt-2">
+                <p class="t-label text-ink-faint">Releases (run metrics at the end of the sequence, range over members)</p>
+                <div id="dose-releases" class="text-xs text-ink-muted overflow-auto"></div>
+
+                <p class="t-label text-ink-faint">Members (what each drew)</p>
+                <pre id="dose-draws" class="t-coord text-ink-muted whitespace-pre-wrap"></pre>
+
+                <p class="t-label text-ink-faint">Notes</p>
+                <ul id="dose-notes" class="pl-4 text-xs text-ink-muted list-disc"></ul>
+
+                <p class="t-label text-ink-faint">Header</p>
+                <pre id="dose-header" class="t-coord text-ink-faint max-h-64 overflow-auto whitespace-pre-wrap"></pre>
+
+                <div class="flex flex-wrap items-start gap-2">
+                  <button id="dose-export-image" class="btn btn-outline btn-sm">Export image</button>
+                  <span class="text-xs text-ink-faint">PNG of the view with the badge, colour scale, spread key, and the file's notes.</span>
+                </div>
+
+                <label class="label gap-2 py-2">
+                  <span class="t-label text-ink-faint">Load a dose file</span>
+                  <input type="file" id="dose-file" accept=".json,application/json" class="w-full text-xs" />
+                </label>
+                <div id="dose-error" role="alert" class="alert alert-error" hidden></div>
               </div>
             </details>
           </section>

@@ -17,7 +17,7 @@ npm install
 npm run dev          # builds the engine, then serves http://localhost:5173/
 ```
 
-Open http://localhost:5173/. On ChromeOS (Linux container) the same address works from the ChromeOS browser. Pick an example in the panel, or open the **Response map** tab. To try it without the dev server, `npm run build && npx vite preview` serves the production build at http://localhost:4173/.
+Open http://localhost:5173/. On ChromeOS (Linux container) the same address works from the ChromeOS browser. Pick an example in the panel, or open the **Response map** or **Dose field** tab. To try it without the dev server, `npm run build && npx vite preview` serves the production build at http://localhost:4173/.
 
 **Threads.** The engine runs in a Web Worker and, when it can, steps particles on a thread pool, which is about 4 to 6 times faster at 10⁵ particles and above. That needs two things, and the panel says which one is missing if the viewer falls back to one thread:
 1. The threaded build, which needs the pinned nightly toolchain: `rustup toolchain install nightly-2026-12-01 --component rust-src --target wasm32-unknown-unknown`. `npm run dev` and `npm run build` build it when that toolchain is present and skip it otherwise.
@@ -30,6 +30,7 @@ The time slider seeks: going back re-runs from t = 0, so the state at a time is 
 **URL parameters** open a view directly:
 - `?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-downdraft` to show a second run beside it (same camera, one colour scale); on a map, "Open as B" does the same for two release points.
 - `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3`: a response map (`z` is a level index; `&age=` picks a cloud age on a map that has them).
+- `?view=dose&field=ice_nuclei_m2&stat=mean&t=1200`: the example dose field (the **Dose field** tab), one field at one time after the first release; `stat` is `mean`, `share` (of members with any), or a member index.
 - `?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/BUDGET.md`).
 
 ## Command line
@@ -63,6 +64,7 @@ Dose field for the attribution epic: the column dose of a burn sequence on a sto
 
 ```sh
 cargo run --release -p sim-cli -- dose examples/dose-v1-wk82.json -o examples/dose/dose-v1-wk82.dose.json   # three flares, six members, ~2 s
+cargo run --release -p sim-cli -- dose examples/dose-v1-maf-20250804-hrrr.json -o examples/dose/dose-v1-maf-20250804-hrrr.dose.json   # on HRRR winds, three Texas G flares
 ```
 
 Observed soundings (`data-prep`, offline): download a station's IGRA v2 file from NOAA NCEI (`https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/access/data-por/`, for example `USM00072265-data.txt.zip` for Midland, Texas), unzip it, and build a configuration from a template:
@@ -98,7 +100,7 @@ node scripts/check-browser.mjs http://localhost:4173/                  # headles
 | `crates/sim-cli` | Native runner: `tempestates run <config.json>`, `tempestates sweep <spec.json> -o map.json`, `tempestates dose <spec.json> -o dose.json` |
 | `crates/sim-wasm` | `wasm-bindgen` bindings over `sim-core`; feature `threads` for the browser thread pool |
 | `crates/data-prep` | Offline: observed IGRA v2 radiosonde soundings and HRRR model columns into configurations, with checks. Fixtures: one Midland sounding and two HRRR columns |
-| `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2) and response-map views (plan, slice, spread, side by side). The engine runs in a Web Worker |
+| `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2), response-map views (plan, slice, spread, side by side), and the dose-field view. The engine runs in a Web Worker |
 | `examples/` | Run, sweep, and dose configurations (JSON), the example maps, and the example dose field |
 | `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor |
 | `docs/` | See below |

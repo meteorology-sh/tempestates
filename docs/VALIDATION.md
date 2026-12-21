@@ -132,11 +132,14 @@ The example sweep (405 points × 6 members × 1000 particles) takes 95 s on 8 th
 | A later release in a steady storm is the same field later | `dose::a_later_release_in_a_steady_storm_is_the_same_field_later` | Same cells and values (within 10⁻⁴) 600 s later; nothing before the release |
 | A release run starts where and when the storm is | `dose::a_release_run_starts_where_and_when_the_storm_is` | Centre moved along the motion, life cycle aged, run shortened, seed distinct |
 | Grid totals equal the run summary | `dose::ice_nuclei_on_the_grid_match_the_run_summary` | Ice nuclei, and activated mass under O24 and M25, within 10⁻⁵ of the summary's `agi.ice_nuclei.total` and `agi.activated_total` times the emitted mass |
-| Hygroscopic particle columns | `dose::hygroscopic_particle_columns_follow_the_flare_number` | `particles_m2` = agent × the flare's particles per gram; no ice nuclei |
+| Hygroscopic particle columns | `dose::hygroscopic_particle_columns_follow_the_flare_number` | `particles_m2` = agent × the flare's particles per gram; the densest layer holds no more than the column; no ice nuclei |
+| Peak concentration against the column | `dose::one_deep_layer_makes_the_peak_the_column_mean` | With one layer deeper than the plume, `ice_nuclei_peak_per_l` × depth = `ice_nuclei_m2` (within 10⁻⁵); with 500 m layers the densest holds between 1/30 of the column and all of it |
 | Wind and release offsets | `dose::wind_and_release_offsets` | Inside their disc and range; every wind level moves by the same vector, the storm motion does not; rms 2.12 m/s for a 3 m/s disc (200 draws, expected 2.12) |
 | Invalid specs refused | `dose::invalid_specs_are_refused` | Off-step starts and outputs, a start at the end, a part flare, an oversized grid, no members, a negative offset |
 | Thread count does not change the file | `sim-cli/tests/parallel.rs` | Identical on 1, 3, and 8 threads, equal to the single-threaded reference |
-| Committed example is current | `dose::committed_example_is_current` | Spec equal; the first and last members recomputed exactly; the header reassembles |
+| Committed examples are current | `dose::committed_examples_are_current` | For both examples: spec equal; the first and last members recomputed exactly; the header reassembles |
+
+| Dose view in a browser | `scripts/check-browser.mjs` (CI) | The example loads; at the last time, the readout for member 1's peak ice-nucleus cell gives every member's value as in the file (to display precision); the cell is drawn in colour |
 
 Not yet checked: footprint and arrival against a B2 run (WP 8), and that B1 can read the file (the epic's WP 8 does not exist yet).
 

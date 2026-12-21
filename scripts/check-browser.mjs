@@ -1,6 +1,7 @@
 // Runs every example to the end in a real browser, on the thread pool and on one thread,
 // and checks that both summaries equal the native golden file exactly. Also runs two
-// examples side by side, and drags the release marker away and back. Serve a build
+// examples side by side, drags the release marker away and back, and reads a cell of the
+// example dose field against the file. Serve a build
 // first (cd viewer && npm run build && npx vite preview --port 4173), then
 //   node scripts/check-browser.mjs [base-url]
 // CHROME (default google-chrome) and CHROME_FLAGS choose the browser. THREADS (default 4)
@@ -163,6 +164,52 @@ for (const [example, golden] of cases) {
   console.log(`${ok ? "ok  " : "FAIL"} ${example}: drag the release marker and back (${what})`);
   if (!ok) {
     failures++;
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
+// The dose view: the example loads, the readout for a cell shows each member's value from
+// the file, and the plan view draws coloured cells.
+{
+  thrown = "";
+  consoleLines = [];
+  const file = JSON.parse(readFileSync(path.join(root, "examples/dose/dose-v1-wk82.dose.json"), "utf8"));
+  const ti = file.times_s.length - 1;
+  const k = file.cell_fields.indexOf("ice_nuclei_m2");
+  // The cell with the most ice nuclei in member 1 at the last time.
+  const best = file.members[0].frames[ti].cells.reduce((a, c) => (c[2 + k] > a[2 + k] ? c : a));
+  await send("Page.navigate", { url: `${base}?view=dose&field=ice_nuclei_m2&stat=0&threads=1` });
+  let loaded = false;
+  for (let i = 0; i < 240 && !loaded && !thrown; i++) {
+    await sleep(250);
+    loaded = await evalJs(`!!window.__dose?.field`);
+  }
+  // Point at the cell: find its centre on the canvas from the view's own mapping.
+  const read = loaded
+    ? await evalJs(`(() => {
+        const m = window.__dose, c = document.getElementById('doseview'), r = c.getBoundingClientRect();
+        const d = m.field, b = m.box, w = m.win;
+        const x = r.left + b.x + (${best[0]} - w.i0 + 0.5) * b.cell;
+        const y = r.top + b.y + (w.k - 1 - (${best[1]} - w.j0) + 0.5) * b.cell;
+        c.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true }));
+        const rows = Array.from(document.querySelectorAll('#dose-readout tr')).map((tr) => Array.from(tr.cells).map((td) => td.textContent));
+        const px = c.getContext('2d').getImageData(Math.round((x - r.left) * devicePixelRatio), Math.round((y - r.top) * devicePixelRatio) + 3, 1, 1).data;
+        return { rows, px: Array.from(px), members: d.members.length };
+      })()`)
+    : null;
+  const want = file.members.map((m) => {
+    const c = m.frames[ti].cells.find((c) => c[0] === best[0] && c[1] === best[1]);
+    return c ? c[2 + k] : null;
+  });
+  const parse = (s) => (s === "—" ? null : Number(s.replace(/×10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/, (_, e) => "e" + [...e].map((ch) => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(ch)).map((d) => (d === 0 ? "-" : d - 1)).join(""))));
+  const got = read ? read.rows.slice(1).map((r) => parse(r[1 + k])) : [];
+  const close = got.length === want.length && got.every((g, i) => (g === null) === (want[i] === null) && (g === null || g === want[i] || Math.abs(g / want[i] - 1) < 0.006));
+  const coloured = read && read.px[3] === 255 && !(read.px[0] === 14 && read.px[1] === 17 && read.px[2] === 22);
+  const ok = loaded && read?.members === file.members.length && close && coloured;
+  console.log(`${ok ? "ok  " : "FAIL"} dose view: cell [${best[0]}, ${best[1]}] reads ${JSON.stringify(got)} (file ${JSON.stringify(want.map((v) => v && +v.toPrecision(3)))}), pixel ${read?.px}`);
+  if (!ok) {
+    failures++;
+    if (thrown) console.log(`     page error: ${thrown}`);
     for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
   }
 }

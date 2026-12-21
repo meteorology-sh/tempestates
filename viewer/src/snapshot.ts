@@ -13,8 +13,10 @@ export type Snapshot = {
   scale?: number;
   badge: string;
   ramps: Ramp[];
-  // Draw the map's spread key: dot diameter is the member sd as a share of the colour range.
+  // Draw the spread key: by default, dot diameter is the member sd as a share of the colour range.
   spreadDots: boolean;
+  // The key's lead-in and the label of its largest dot, when the dots mean something else.
+  spreadKey?: [string, string];
   lines: string[];
 };
 
@@ -101,9 +103,10 @@ export function compose(s: Snapshot): HTMLCanvasElement {
     c.font = small;
     c.fillStyle = MUTED;
     let x = pad;
-    c.fillText("ensemble sd:", x, y + 2 * k);
-    x += c.measureText("ensemble sd:").width + 10 * k;
-    for (const [d, label] of [[4, "small"], [10, ""], [18, "half the colour range"]] as [number, string][]) {
+    const [lead, big] = s.spreadKey ?? ["ensemble sd:", "half the colour range"];
+    c.fillText(lead, x, y + 2 * k);
+    x += c.measureText(lead).width + 10 * k;
+    for (const [d, label] of [[4, "small"], [10, ""], [18, big]] as [number, string][]) {
       c.beginPath();
       c.arc(x + (d / 2) * k, y + 8 * k, (d / 2) * k, 0, 2 * Math.PI);
       c.fillStyle = "rgba(255,255,255,0.85)";
