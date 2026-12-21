@@ -255,3 +255,29 @@ fn ice_nuclei_in_the_example_are_bounded() {
     .validate()
     .is_err());
 }
+
+#[test]
+fn half_delivery_time_is_the_median_over_all_emitted() {
+    // Over all emitted particles, those that never reach the window counting as never: defined
+    // only when at least half reach it, and then no earlier than the median over those that do.
+    for (path, json) in [
+        ("v1-wk82", include_str!("../../../examples/v1-wk82.json")),
+        (
+            "v1-maf-20250804",
+            include_str!("../../../examples/v1-maf-20250804.json"),
+        ),
+    ] {
+        let mut cfg = sim_core::Config::from_json(json).unwrap();
+        cfg.particles = 2000;
+        let mut sim = sim_core::Sim::new(cfg).unwrap();
+        sim.run();
+        let v1 = sim.summary().v1.unwrap();
+        match v1.time_to_half_in_window_s {
+            Some(t) => {
+                assert!(v1.frac_reached_window >= 0.5, "{path}");
+                assert!(t >= v1.time_to_window_s.unwrap().p50, "{path}");
+            }
+            None => assert!(v1.frac_reached_window < 0.5, "{path}"),
+        }
+    }
+}

@@ -298,6 +298,70 @@ pub struct ResponseMap {
     /// Per point: release height below the `miller2024uav` 105 m UAV ignition limit.
     pub below_uav_ignition_limit: Vec<bool>,
     pub metrics: BTreeMap<String, MetricField>,
+    /// For each of [`OBJECTIVES`] the map defines, every member's value at every point,
+    /// `[point][member]`, stored as 32-bit floats, so a reader can rank release points within
+    /// one storm realisation. The `near_best.*` metrics are computed from these values.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub member_values: BTreeMap<String, Vec<Vec<Option<f32>>>>,
+}
+
+/// Delivery objectives that release points are ranked by, within each member and cloud age,
+/// and whether a smaller value is better. The half-delivery time is the main one: it rewards
+/// both how much of the flare reaches the window and how soon. Activation is not an
+/// objective: under both schemes it rises with how cold the agent gets, past the window.
+pub const OBJECTIVES: &[(&str, bool)] = &[
+    ("time_to_half_in_window_s", true),
+    ("frac_reached_window", false),
+    ("frac_ingested", false),
+    ("lifecycle.frac_ingested_first_half_life", false),
+];
+
+/// A point is near the best when it delivers at least this share of what the best point of
+/// the same member (storm realisation) and cloud age delivers; for a time, when it takes at
+/// most the best time divided by this share.
+pub const NEAR_BEST: f64 = 0.9;
+
+/// Near-best indicators from member values (`[point][member]`) on a grid of `per_age`
+/// points per cloud age. For each point and member: `Some(true)` when the value is at least
+/// `share` of the best value of that member and age (with `smaller_is_better`, at most the
+/// best divided by `share`; a missing time never is); `None` when no point of that member
+/// and age delivers anything.
+pub fn near_best(
+    values: &[Vec<Option<f32>>],
+    per_age: usize,
+    members: usize,
+    share: f64,
+    smaller_is_better: bool,
+) -> Vec<Vec<Option<bool>>> {
+    let mut out = vec![vec![None; members]; values.len()];
+    for start in (0..values.len()).step_by(per_age.max(1)) {
+        let slice = start..(start + per_age).min(values.len());
+        for m in 0..members {
+            let vals = slice
+                .clone()
+                .filter_map(|i| values[i][m])
+                .map(f64::from)
+                .filter(|v| v.is_finite());
+            if smaller_is_better {
+                let Some(best) = vals.filter(|&v| v > 0.0).reduce(f64::min) else {
+                    continue;
+                };
+                for i in slice.clone() {
+                    out[i][m] = Some(values[i][m].is_some_and(|v| f64::from(v) <= best / share));
+                }
+            } else {
+                let best = vals.fold(0.0_f64, f64::max);
+                if best <= 0.0 {
+                    continue;
+                }
+                for i in slice.clone() {
+                    let v = values[i][m].map_or(0.0, f64::from);
+                    out[i][m] = Some(v >= share * best);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// SplitMix64 finaliser, used to derive independent seeds.
@@ -339,6 +403,7 @@ pub const METRICS: &[&str] = &[
     "sinks.downdraft",
     "sinks.outflow",
     "sinks.ever_in_downdraft",
+    "time_to_half_in_window_s",
 ];
 
 /// The metrics of one run, in the order of [`METRICS`].
@@ -384,6 +449,7 @@ pub fn metrics_of(s: &Summary) -> RunMetrics {
         s.sinks.downdraft,
         s.sinks.outflow,
         s.sinks.ever_in_downdraft,
+        v1.and_then(|v| v.time_to_half_in_window_s),
     ]
 }
 
@@ -391,7 +457,7 @@ impl SweepSpec {
     /// The caveats a map carries, for its agent and flare type.
     fn notes(&self) -> Vec<String> {
         let mut notes: Vec<String> = vec![
-            "Model output from a prescribed storm: delivery and activation only; no rain, not a release recommendation.".into(),
+            "Model output from a prescribed storm: delivery and activation only; no rain. It ranks release points within this model; whether the ranking holds in real storms is not yet validated.".into(),
             "Positions are relative to the storm centre at release start (t = 0).".into(),
         ];
         notes.insert(1, if self.base.storm.lifecycle.is_some() {
@@ -418,6 +484,7 @@ impl SweepSpec {
                 notes.push("Hygroscopic: flare particles are a passive dry tracer. The CCN increment is their concentration where they enter cloud base in the updraft; no droplet activation, growth, or rain is computed, and the numbers depend on the counting-cube size.".into());
             }
         }
+        notes.push(format!("near_best.*: the share of storm realisations (members) in which releasing at this point does at least {:.0} % as well as the best point of the same realisation and cloud age (for the half-delivery time, takes at most 1/{:.1} of the best time). member_values holds every member's value, so a reader can rank with another threshold.", NEAR_BEST * 100.0, NEAR_BEST));
         notes
     }
 
@@ -604,6 +671,63 @@ impl SweepSpec {
                 metrics.insert(name.to_string(), f);
             }
         }
+        // Member values of the objectives, and the near-best shares computed from them.
+        let mut member_values = BTreeMap::new();
+        for &(name, smaller) in OBJECTIVES {
+            let Some(k) = METRICS.iter().position(|m| *m == name) else {
+                continue;
+            };
+            let values: Vec<Vec<Option<f32>>> = (0..np)
+                .map(|i| {
+                    (0..nm)
+                        .map(|m| {
+                            results[i * nm + m][k]
+                                .filter(|v| v.is_finite())
+                                .map(|v| v as f32)
+                        })
+                        .collect()
+                })
+                .collect();
+            if !values.iter().flatten().any(Option::is_some) {
+                continue;
+            }
+            let near = near_best(&values, np / self.n_ages(), nm, NEAR_BEST, smaller);
+            let mut f = MetricField {
+                mean: Vec::with_capacity(np),
+                sd: Vec::with_capacity(np),
+                min: Vec::with_capacity(np),
+                max: Vec::with_capacity(np),
+                n: Vec::with_capacity(np),
+            };
+            for row in &near {
+                let vals: Vec<f64> = row
+                    .iter()
+                    .flatten()
+                    .map(|&b| f64::from(u8::from(b)))
+                    .collect();
+                let n = vals.len();
+                f.n.push(n as u32);
+                if n == 0 {
+                    f.mean.push(None);
+                    f.sd.push(None);
+                    f.min.push(None);
+                    f.max.push(None);
+                    continue;
+                }
+                let mean = vals.iter().sum::<f64>() / n as f64;
+                let sd = if n > 1 {
+                    (vals.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt()
+                } else {
+                    0.0
+                };
+                f.mean.push(Some(mean));
+                f.sd.push(Some(sd));
+                f.min.push(vals.iter().copied().reduce(f64::min));
+                f.max.push(vals.iter().copied().reduce(f64::max));
+            }
+            metrics.insert(format!("near_best.{name}"), f);
+            member_values.insert(name.to_string(), values);
+        }
         let spread = if self.perturb.is_empty() {
             "particle sampling only (members differ only in seed)"
         } else {
@@ -630,6 +754,7 @@ impl SweepSpec {
                 .map(|i| self.point(i)[2] < UAV_IGNITION_LIMIT_M)
                 .collect(),
             metrics,
+            member_values,
         })
     }
 

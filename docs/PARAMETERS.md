@@ -83,6 +83,7 @@ Optional. Without it the updraft is steady. With it, the whole updraft field (`w
 | `base.particles` | 1000 | Numerical choice; a fraction's sampling error is about 0.015 per run |
 | `perturb.w_max`, `perturb.updraft_radius`, `perturb.wind` | ×[0.75, 1.25], ×[0.8, 1.2], ×[0.8, 1.2] | Unsourced placeholder ranges, to exercise the ensemble. The spread they produce is not an uncertainty estimate until the ranges are sourced |
 | `severe_screen` | not set | No sourced thresholds (see Known gaps) |
+| Release ranking threshold `NEAR_BEST` | 0.9 | Numerical choice: "near the best" means at least 90 % of the best point's delivery in the same storm realisation. `member_values` lets a reader use another threshold |
 
 ### Example dose field (`dose-v1-wk82`, WP 11)
 
@@ -217,6 +218,14 @@ The one sounding used is in `crates/data-prep/tests/data/`, and a test rebuilds 
 | `burn_duration` | 60 s | Input, unsourced: no source gives the 27 g flare's burn time |
 | Release | 3352 m east, 2677 m south of the axis, 2770 m above ground, moving with the storm | The Texas rule (`laroche2017texas`; ARCHITECTURE.md): cloud base, the leading edge's 300 ft/min point |
 | Map grid | 9 × 9 points, 2 km apart, at 1970–2770 m (cloud base and 800 m below); 6 members; 1000 particles | Downscaled to run in 3 min on the reference laptop |
+
+### Where to release at Midland (`sweep-v1-maf-20250804-fine`)
+
+The observed Midland case on a 500 m grid around the best point of `sweep-v1-maf-20250804`: x −2 to 4 km, y −3 to 3 km, release 2370 to 2770 m (cloud base, the LCL, is 2773 m), the platform moving with the storm, one 27 g flare, six members with the same perturbation ranges. 845 points, 5.4 min on 8 threads, a 1 MB map.
+
+**What the ranking says.** Every member puts the fastest delivery at the same point: on the updraft axis (0, 0.5 km) at cloud base, where half the flare is in the window after 2.8 to 3.9 min. Within about 1 km of the axis the median member is within 20 % of its best time and every member within 1.5 times. From 1.6 to 2.1 km out, about one member in six never gets half the flare into the window; from 3.6 to 4.1 km, about two in six never do and none comes within 1.5 times the best. At the grid point nearest the Texas-rule release (3.5, −2.5 km, the leading edge where the base storm's updraft is 1.5 m/s), no member gets half the flare into the window in 30 min. Releasing 400 m below cloud base on the axis costs 0.5 to 0.75 min (about 19 %).
+
+All of this follows from the prescribed updraft: a Gaussian of radius 3 km (±20 %) peaking at 20 m/s (±25 %), both unsourced. The answer to "where" is therefore only as good as that shape at cloud base, which is what validation has to test first (PLAN.md §6). The model also has no reason an aircraft could not fly on the axis (turbulence, hail, icing), which Texas practice may reflect.
 
 ### The same case on HRRR (`v1-maf-20250804-hrrr`, `sweep-v1-maf-20250804-hrrr`)
 

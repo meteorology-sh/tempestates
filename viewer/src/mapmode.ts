@@ -7,6 +7,7 @@ import lifecycleMapUrl from "../../examples/maps/sweep-v1-wk82-lifecycle.map.jso
 import downdraftMapUrl from "../../examples/maps/sweep-v1-wk82-downdraft.map.json?url";
 import mafMapUrl from "../../examples/maps/sweep-v1-maf-20250804.map.json?url";
 import mafHrrrMapUrl from "../../examples/maps/sweep-v1-maf-20250804-hrrr.map.json?url";
+import mafFineMapUrl from "../../examples/maps/sweep-v1-maf-20250804-fine.map.json?url";
 import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, rampCss, ResponseMap, severeExceeded, soundingKind } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,6 +19,7 @@ export const MAP_EXAMPLES: Record<string, string> = {
   "sweep-v1-wk82-downdraft": downdraftMapUrl,
   "sweep-v1-maf-20250804": mafMapUrl,
   "sweep-v1-maf-20250804-hrrr": mafHrrrMapUrl,
+  "sweep-v1-maf-20250804-fine": mafFineMapUrl,
 };
 
 const MAP_LABELS: Record<string, string> = {
@@ -27,10 +29,16 @@ const MAP_LABELS: Record<string, string> = {
   "sweep-v1-wk82-downdraft": "V1 · downdraft and outflow",
   "sweep-v1-maf-20250804": "V1 · observed sounding, Midland 2025-08-04 00 UTC",
   "sweep-v1-maf-20250804-hrrr": "V1 · HRRR model sounding, Midland 2025-08-04 00 UTC (same grid)",
+  "sweep-v1-maf-20250804-fine": "V1 · observed Midland sounding, 500 m grid around the best release",
 };
 
 /** Metrics shown in the readout for every point, when the map has them. */
 const READOUT = [
+  "near_best.time_to_half_in_window_s",
+  "near_best.frac_reached_window",
+  "near_best.frac_ingested",
+  "near_best.lifecycle.frac_ingested_first_half_life",
+  "time_to_half_in_window_s",
   "frac_ingested",
   "frac_reached_window",
   "time_to_window_p50_s",

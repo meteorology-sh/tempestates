@@ -29,6 +29,7 @@ The time slider seeks: going back re-runs from t = 0, so the state at a time is 
 
 **URL parameters** open a view directly:
 - `?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-downdraft` to show a second run beside it (same camera, one colour scale); on a map, "Open as B" does the same for two release points.
+- `?view=map&map=sweep-v1-maf-20250804-fine&z=4`: the release ranking (the default metric, `near_best.time_to_half_in_window_s`) at cloud base around the best Midland release.
 - `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3`: a response map (`z` is a level index; `&age=` picks a cloud age on a map that has them).
 - `?view=dose&field=ice_nuclei_m2&stat=mean&t=1200`: the example dose field (the **Dose field** tab), one field at one time after the first release; `stat` is `mean`, `share` (of members with any), or a member index.
 - `?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/BUDGET.md`).
@@ -58,6 +59,7 @@ cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-lifecycle.json -o
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-downdraft.json -o examples/maps/sweep-v1-wk82-downdraft.map.json       # same grid as sweep-v1-wk82, to compare
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804.json -o examples/maps/sweep-v1-maf-20250804.map.json           # observed Midland sounding, ~3 min
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804-hrrr.json -o examples/maps/sweep-v1-maf-20250804-hrrr.map.json # same grid on HRRR, ~3 min
+cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804-fine.json -o examples/maps/sweep-v1-maf-20250804-fine.map.json # 500 m grid around the best release, ~5.5 min
 ```
 
 Dose field for the attribution epic: the column dose of a burn sequence on a storm-relative grid, for every member of a storm and wind ensemble (format in `docs/ARCHITECTURE.md`):
