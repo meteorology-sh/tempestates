@@ -46,6 +46,12 @@
           <canvas id="mapview" class="view-canvas" hidden aria-label="Response map"></canvas>
           <canvas id="doseview" class="view-canvas" hidden aria-label="Dose field"></canvas>
 
+          <div id="planbox" class="planbox">
+            <p class="t-label planbox-title">Plan view · drag the flare</p>
+            <canvas id="plan" class="planbox-canvas" aria-label="Plan view: drag the flare to move the release"></canvas>
+            <p id="plan-readout" class="planbox-readout"></p>
+          </div>
+
           <div id="label-a" class="runlabel" hidden></div>
           <div id="label-b" class="runlabel" hidden></div>
 
@@ -118,8 +124,30 @@
                 </label>
               </div>
               <p class="mt-1 text-xs text-ink-faint">
-                Relative to the storm centre at t = 0. The white marker in the 3D view is this point: drag
-                it to move the release at the same height. The run restarts and re-runs to the time shown.
+                Relative to the storm centre at t = 0. The white marker in the 3D view and the flare in the
+                plan view are this point: drag either to move the release at the same height. The run
+                restarts and re-runs to the time shown.
+              </p>
+              <div class="mt-2 grid grid-cols-2 gap-2">
+                <label class="flex flex-col gap-1 text-xs text-ink-faint">release latitude
+                  <input id="rel-lat" type="number" step="0.001" class="input input-sm w-full font-mono" />
+                </label>
+                <label class="flex flex-col gap-1 text-xs text-ink-faint">release longitude
+                  <input id="rel-lon" type="number" step="0.001" class="input input-sm w-full font-mono" />
+                </label>
+              </div>
+              <p class="t-label mt-3 text-ink-faint">Updraft centre at t = 0</p>
+              <div class="mt-1 grid grid-cols-2 gap-2">
+                <label class="flex flex-col gap-1 text-xs text-ink-faint">latitude
+                  <input id="anchor-lat" type="number" step="any" min="-90" max="90" class="input input-sm w-full font-mono" placeholder="none" />
+                </label>
+                <label class="flex flex-col gap-1 text-xs text-ink-faint">longitude
+                  <input id="anchor-lon" type="number" step="any" min="-180" max="180" class="input input-sm w-full font-mono" placeholder="none" />
+                </label>
+              </div>
+              <p class="mt-1 text-xs text-ink-faint">
+                Places the storm on the ground, so the plan view and the release read in latitude and
+                longitude. The observed-sounding examples start at the sounding's site.
               </p>
               <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the example's release</button>
               <div class="mt-2 flex flex-wrap gap-2">
