@@ -17,7 +17,7 @@ export const DOSE_EXAMPLES: Record<string, string> = {
 
 const DOSE_LABELS: Record<string, string> = {
   "dose-v1-wk82": "V1 · standard storm, three Zeus MK2 flares",
-  "dose-v1-maf-20250804-hrrr": "V1 · HRRR Midland 2025-08-04, three Texas G flares at cloud base",
+  "dose-v1-maf-20250804-hrrr": "V1 · West Texas summer, HRRR model sounding: three Texas silver iodide flares at cloud base",
 };
 
 interface DoseFrame {

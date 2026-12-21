@@ -118,8 +118,11 @@ for (const [example, golden] of cases) {
         JSON.parse(await evalJs(`document.getElementById('summary-b').textContent`)),
       ];
   }
-  const ok = got !== null && JSON.stringify(got[0]) === JSON.stringify(wantA) && JSON.stringify(got[1]) === JSON.stringify(wantB);
-  console.log(`${ok ? "ok  " : "FAIL"} ${a[0]} beside ${b[0]} (A and B) on ${threads} thread(s)${got === null ? (error ? `: page error: ${error}` : ": timed out") : ""}`);
+  // The scenario table marks the rows where B differs from A: the downdraft, and B's
+  // smaller particle count.
+  const differs = await evalJs(`[...document.querySelectorAll('#scenario-table tr.differs th')].map((t) => t.textContent).join(',')`);
+  const ok = got !== null && JSON.stringify(got[0]) === JSON.stringify(wantA) && JSON.stringify(got[1]) === JSON.stringify(wantB) && differs === "Updraft,Run";
+  console.log(`${ok ? "ok  " : "FAIL"} ${a[0]} beside ${b[0]} (A and B) on ${threads} thread(s); rows that differ: ${differs}${got === null ? (error ? `: page error: ${error}` : ": timed out") : ""}`);
   if (!ok) {
     failures++;
     for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
@@ -171,8 +174,8 @@ for (const [example, golden] of cases) {
   }
 }
 
-// The plan view: drag the flare over the ground; the release moves (in km and in latitude
-// and longitude about the example's site) and the run re-runs; back gives the golden again.
+// The top view: drag the flare into the updraft. The release moves there, the run re-runs,
+// and the updraft takes in nearly all of it; back gives the golden again.
 {
   const [example, golden] = cases[5];
   const want = JSON.stringify(JSON.parse(readFileSync(path.join(root, "crates/sim-core/tests/golden", golden), "utf8")));
@@ -180,7 +183,7 @@ for (const [example, golden] of cases) {
   consoleLines = [];
   await send("Page.navigate", { url: `${base}research.html?example=${example}&threads=${threads}&t=1e9` });
   const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
-  const page = () => evalJs(`JSON.stringify({ clock: document.getElementById('clock').textContent, rel: ['rel-x', 'rel-y', 'rel-z'].map((i) => document.getElementById(i).value).join(','), ll: [document.getElementById('rel-lat').value, document.getElementById('rel-lon').value], readout: document.getElementById('plan-readout').textContent, summary: document.getElementById('summary').textContent })`).then(JSON.parse);
+  const page = () => evalJs(`JSON.stringify({ clock: document.getElementById('clock').textContent, rel: ['rel-x', 'rel-y', 'rel-z'].map((i) => document.getElementById(i).value).join(','), readout: document.getElementById('plan-readout').textContent, summary: document.getElementById('summary').textContent })`).then(JSON.parse);
   async function settle(prev) {
     while (Date.now() < deadline && !thrown) {
       await sleep(250);
@@ -189,33 +192,28 @@ for (const [example, golden] of cases) {
     }
     return null;
   }
-  // Latitude and longitude of a release in km about Midland (the page's projection).
-  const ll = (rel) => {
-    const [x, y] = rel.split(",").map(Number);
-    const k = (Math.PI * 6371.0088) / 180;
-    return [31.9425 + y / k, -102.1891 + x / (k * Math.cos((31.9425 * Math.PI) / 180))];
-  };
-  const near = (p) => Math.abs(Number(p.ll[0]) - ll(p.rel)[0]) < 0.0006 && Math.abs(Number(p.ll[1]) - ll(p.rel)[1]) < 0.0006;
   const first = await settle();
-  let ok = first !== null && JSON.stringify(JSON.parse(first.summary)) === want && near(first);
+  let ok = first !== null && JSON.stringify(JSON.parse(first.summary)) === want;
   let moved = null, back = null;
   if (ok) {
-    const at = await evalJs(`window.__planRelease()`);
+    const from = await evalJs(`window.__planRelease()`);
+    const to = await evalJs(`window.__planAt(0.5, 0.5)`);
     const mouse = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
-    await mouse("mouseMoved", at[0], at[1]);
-    await mouse("mousePressed", at[0], at[1]);
-    for (let k = 1; k <= 6; k++) await mouse("mouseMoved", at[0] - 6 * k, at[1] - 5 * k);
-    await mouse("mouseReleased", at[0] - 36, at[1] - 30);
+    await mouse("mouseMoved", from[0], from[1]);
+    await mouse("mousePressed", from[0], from[1]);
+    for (let k = 1; k <= 6; k++) await mouse("mouseMoved", from[0] + ((to[0] - from[0]) * k) / 6, from[1] + ((to[1] - from[1]) * k) / 6);
+    await mouse("mouseReleased", to[0], to[1]);
     moved = await settle(first);
-    ok = moved !== null && JSON.stringify(JSON.parse(moved.summary)) !== want && near(moved) && moved.readout.includes("° N");
+    const [x, y] = (moved?.rel ?? "").split(",").map(Number);
+    ok = moved !== null && Math.abs(x - 0.5) <= 0.1 && Math.abs(y - 0.5) <= 0.1 && moved.readout.includes("of the updraft") && JSON.parse(moved.summary).frac_ingested >= 0.9;
   }
   if (ok) {
     await evalJs(`document.getElementById('rel-restore').click()`);
     back = await settle(moved);
     ok = back !== null && back.rel === first.rel && JSON.stringify(JSON.parse(back.summary)) === want;
   }
-  const what = moved ? `release ${first.rel} (${first.ll}) -> ${moved.rel} (${moved.ll}) -> ${back?.rel ?? "?"}` : thrown ? `page error: ${thrown}` : "did not move";
-  console.log(`${ok ? "ok  " : "FAIL"} ${example}: drag the flare in the plan view and back (${what})`);
+  const what = moved ? `release ${first.rel} -> ${moved.rel}, taken in ${JSON.parse(moved.summary).frac_ingested} -> ${back?.rel ?? "?"}` : thrown ? `page error: ${thrown}` : "did not move";
+  console.log(`${ok ? "ok  " : "FAIL"} ${example}: drag the flare into the updraft in the top view and back (${what})`);
   if (!ok) {
     failures++;
     for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);

@@ -14,7 +14,8 @@ import { compose, downloadPng } from "./snapshot";
 import { DoseMode } from "./dosemode";
 import { MapMode } from "./mapmode";
 import { soundingKind } from "./mapview";
-import { PlanBox, fromLatLon, toLatLon, type LatLon } from "./planbox";
+import { PlanBox } from "./planbox";
+import { GROUPS, SCENARIOS, describe, renderTable } from "./scenarios";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -27,40 +28,6 @@ const EXAMPLES: Record<string, string> = {
   "v1-maf-20250804-hrrr": v1Maf20250804Hrrr,
   "v0-baseline": v0Baseline,
   "v0-cloudlab-hover": v0Cloudlab,
-};
-
-const EXAMPLE_LABELS: Record<string, string> = {
-  "v1-wk82": "V1 · standard storm",
-  "v1-wk82-hygroscopic": "V1 · hygroscopic flare",
-  "v1-wk82-lifecycle": "V1 · storm life cycle",
-  "v1-wk82-downdraft": "V1 · downdraft and outflow",
-  "v1-maf-20250804": "V1 · observed sounding, Midland",
-  "v1-maf-20250804-hrrr": "V1 · HRRR model sounding, Midland",
-  "v0-baseline": "V0 · plume transport only",
-  "v0-cloudlab-hover": "V0 · hovering platform",
-};
-
-const EXAMPLE_NOTES: Record<string, string> = {
-  "v1-wk82": "V1 · prescribed storm and sounding · AgI activation from two schemes.",
-  "v1-wk82-hygroscopic":
-    "V1 · prescribed storm and sounding · hygroscopic flare particles as a passive tracer.",
-  "v1-wk82-lifecycle":
-    "V1 · prescribed storm with an assumed life cycle · AgI activation.",
-  "v1-wk82-downdraft":
-    "V1 · prescribed storm with a downdraft and outflow pool · AgI activation.",
-  "v1-maf-20250804":
-    "V1 · the observed Midland, Texas sounding of 2025-08-04 00 UTC (IGRA v2) with a prescribed storm · one 27 g Texas AgI flare lit at cloud base on the updraft's leading edge.",
-  "v1-maf-20250804-hrrr":
-    "V1 · the same storm and flare as the observed Midland example, on HRRR's analysis for that place and hour instead of the radiosonde · compare with it as B.",
-  "v0-baseline": "V0 · plume transport only · the agent as a passive tracer.",
-  "v0-cloudlab-hover": "V0 · plume transport only · hovering platform.",
-};
-
-/** Where an example's updraft starts on the ground: the sounding's site, for the examples
- * built on an observed or model sounding. The textbook examples have no place. */
-const EXAMPLE_ANCHORS: Record<string, LatLon> = {
-  "v1-maf-20250804": { lat: 31.9425, lon: -102.1891 },
-  "v1-maf-20250804-hrrr": { lat: 31.9425, lon: -102.1891 },
 };
 
 // The badge is always visible: every picture carries its fidelity layer and what it leaves out.
@@ -258,6 +225,8 @@ type Run = {
   renderer: Renderer;
   badge: string;
   pending: boolean; // a step request is out
+  /** Cloud base of the loaded run, m above ground (V1). */
+  cloudBase?: number;
 };
 
 async function main() {
@@ -279,12 +248,32 @@ async function main() {
   const exampleSel = $<HTMLSelectElement>("example");
   const compareSel = $<HTMLSelectElement>("compare-b");
   const colourSel = $<HTMLSelectElement>("colour");
-  for (const name of Object.keys(EXAMPLES)) {
-    exampleSel.add(new Option(EXAMPLE_LABELS[name] ?? name, name));
-    compareSel.add(new Option(EXAMPLE_LABELS[name] ?? name, name));
+  // Scenarios in groups; the first is the one to start from.
+  for (const group of GROUPS) {
+    for (const sel of [exampleSel, compareSel]) {
+      const og = document.createElement("optgroup");
+      og.label = group;
+      for (const [id, sc] of Object.entries(SCENARIOS))
+        if (sc.group === group && EXAMPLES[id]) og.append(new Option(`${sc.label}`, id));
+      sel.append(og);
+    }
   }
   const updateExampleNote = () => {
-    $("example-note").textContent = EXAMPLE_NOTES[exampleSel.value] ?? "";
+    $("example-note").textContent = SCENARIOS[exampleSel.value]?.note ?? "";
+    // Comparisons that change one thing.
+    const hints = $("compare-hints");
+    hints.replaceChildren();
+    for (const c of SCENARIOS[exampleSel.value]?.compare ?? []) {
+      const b = document.createElement("button");
+      b.className = "btn btn-outline btn-xs normal-case";
+      b.textContent = c.why;
+      b.title = `Compare with: ${SCENARIOS[c.id].label}`;
+      b.addEventListener("click", () => {
+        compareSel.value = c.id;
+        compareSel.dispatchEvent(new Event("change"));
+      });
+      hints.append(b);
+    }
   };
   for (const [key, m] of Object.entries(MODES)) colourSel.add(new Option(m.label, key));
   // URL parameters open a view directly: ?example=v1-wk82&colour=temperature&t=900, with
@@ -367,7 +356,15 @@ async function main() {
     params,
   );
 
+  function scenarioTable() {
+    if (!A.cfg) return;
+    const two = comparing && B.cfg;
+    renderTable($("scenario-table") as HTMLTableElement, describe(A.cfg, A.cloudBase), two ? describe(B.cfg, B.cloudBase) : undefined);
+    if (two) ($("scenario-details") as HTMLDetailsElement).open = true;
+  }
+
   function layout() {
+    scenarioTable();
     const split = comparing && mode === "plume";
     const inPlume = mode === "plume";
     $("stage").classList.toggle("split", split);
@@ -449,7 +446,7 @@ async function main() {
   function onFrame(r: Run, f: Frame) {
     const t0 = performance.now();
     r.renderer.setParticles(f.positions, f.values, colourRange());
-    if (r.slot === "a") plan.setParticles(f.positions, f.values, colourRange(), f.time);
+    if (r.slot === "a") plan.setParticles(f.positions, f.values, colourRange());
     const upload = performance.now() - t0;
     r.cur = { fidelity: r.cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? r.cur?.summary ?? "" };
     placeFrame(r);
@@ -532,7 +529,7 @@ async function main() {
     const v1 = JSON.parse(m.summary).v1;
     r.renderer.setStorm({
       radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
-      cloudBaseKm: m.cloudBase / 1000,
+      cloudBaseKm: (r.cloudBase = m.cloudBase) / 1000,
       topKm: cfg.storm.top / 1000,
       windowKm: v1 ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
       downdraft: cfg.storm.downdraft
@@ -549,7 +546,6 @@ async function main() {
         {
           radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
           motion: cfg.storm.motion ?? [0, 0],
-          durationS: cfg.duration,
           downdraft: cfg.storm.downdraft
             ? { offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000], radiusKm: cfg.storm.downdraft.radius / 1000 }
             : undefined,
@@ -582,11 +578,6 @@ async function main() {
     relInputs[1].value = (m[1] / 1000).toFixed(1);
     relInputs[2].value = String(Math.round(m[2]));
     plan.setRelease([m[0] / 1000, m[1] / 1000]);
-    const a = plan.getAnchor();
-    const ll = a ? toLatLon(a, m[0] / 1000, m[1] / 1000) : null;
-    $<HTMLInputElement>("rel-lat").value = ll ? ll.lat.toFixed(4) : "";
-    $<HTMLInputElement>("rel-lon").value = ll ? ll.lon.toFixed(4) : "";
-    $<HTMLInputElement>("rel-lat").disabled = $<HTMLInputElement>("rel-lon").disabled = !a;
     $("rel-restore").hidden = !A.cfg || samePosition(origin.a, A.cfg.source.position);
   }
   let moves = Promise.resolve();
@@ -624,35 +615,9 @@ async function main() {
     showRelease(m);
     if (done) moveRelease("a", m);
   };
-  for (const id of ["rel-lat", "rel-lon"])
-    $(id).addEventListener("change", () => {
-      const a = plan.getAnchor();
-      const lat = Number($<HTMLInputElement>("rel-lat").value), lon = Number($<HTMLInputElement>("rel-lon").value);
-      if (!a || !A.cfg || !Number.isFinite(lat) || !Number.isFinite(lon)) return A.cfg && showRelease(A.cfg.source.position);
-      const [x, y] = fromLatLon(a, { lat, lon });
-      moveRelease("a", [x * 1000, y * 1000, A.cfg.source.position[2]]);
-    });
-  // The anchor: the example's site, or ?lat=&lon=, or what the operator types.
-  const anchorInputs = ["anchor-lat", "anchor-lon"].map((id) => $<HTMLInputElement>(id));
-  function setAnchor(a: LatLon | null) {
-    anchorInputs[0].value = a ? String(a.lat) : "";
-    anchorInputs[1].value = a ? String(a.lon) : "";
-    plan.setAnchor(a);
-    if (A.cfg) showRelease(A.cfg.source.position);
-  }
-  for (const input of anchorInputs)
-    input.addEventListener("change", () => {
-      const lat = Number(anchorInputs[0].value), lon = Number(anchorInputs[1].value);
-      const ok = anchorInputs[0].value !== "" && anchorInputs[1].value !== "" && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
-      plan.setAnchor(ok ? { lat, lon } : null);
-      if (A.cfg) showRelease(A.cfg.source.position);
-    });
-  {
-    const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
-    setAnchor(params.get("lat") && params.get("lon") && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : EXAMPLE_ANCHORS[exampleSel.value] ?? null);
-  }
   // For the browser check: where the flare is in the plan view.
   (window as any).__planRelease = () => plan.releaseScreen();
+  (window as any).__planAt = (x: number, y: number) => plan.screenOf(x, y);
   for (const r of [A, B])
     r.renderer.onRelease = (p, done) => {
       const m = p.map((k) => k * 1000);
@@ -745,7 +710,6 @@ async function main() {
     if (!EXAMPLES[exampleSel.value]) return;
     updateExampleNote();
     configBox.value = origin.a = EXAMPLES[exampleSel.value];
-    setAnchor(EXAMPLE_ANCHORS[exampleSel.value] ?? null);
     void start();
   });
   compareSel.addEventListener("change", () => {

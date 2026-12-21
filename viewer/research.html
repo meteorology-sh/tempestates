@@ -47,8 +47,8 @@
           <canvas id="doseview" class="view-canvas" hidden aria-label="Dose field"></canvas>
 
           <div id="planbox" class="planbox">
-            <p class="t-label planbox-title">Plan view · drag the flare</p>
-            <canvas id="plan" class="planbox-canvas" aria-label="Plan view: drag the flare to move the release"></canvas>
+            <p class="t-label planbox-title">Top view · drag the flare</p>
+            <canvas id="plan" class="planbox-canvas" aria-label="Top view: drag the flare to move it"></canvas>
             <p id="plan-readout" class="planbox-readout"></p>
           </div>
 
@@ -81,37 +81,31 @@
         <aside class="sidebar p-3">
           <section id="plume-panel" class="space-y-3">
             <section class="panel p-4">
-              <p class="t-subheading text-secondary">The question</p>
-              <h1 class="t-heading mt-2">Where does the flare go?</h1>
-              <p class="t-body-sm mt-2 text-ink-muted">
-                A flare releases particles. This view follows one release through a storm. The coloured
-                dots show where the particles are. The main number shows how many the storm's updraft
-                takes in.
-              </p>
+              <h1 class="t-heading">Where does the flare go?</h1>
+              <p class="t-body-sm mt-2 text-ink-muted">Drag the flare in the top view. The big number is how much of it the updraft takes in.</p>
               <div id="error" role="alert" class="alert alert-error mt-3"></div>
-              <div class="alert alert-outline mt-3 text-xs">
-                <span>
-                  Model output from prescribed storm fields. Release-point ranking is provisional
-                  until it is checked against real storms. Outputs: agent transport and
-                  ice-nucleation activation; ice growth and precipitation are outside the simulation.
-                </span>
-              </div>
             </section>
 
             <section class="panel p-4">
-              <p class="t-subheading text-secondary">This release</p>
-              <label class="label gap-2 py-2">
-                <span class="t-label w-24 text-ink-faint">Storm</span>
-                <select id="example" class="select select-sm flex-1"></select>
-              </label>
-              <p id="example-note" class="mt-1 text-xs text-ink-faint"></p>
-              <label class="label gap-2 py-2">
+              <p class="t-subheading text-secondary">Storm</p>
+              <select id="example" class="select select-sm mt-2 w-full" aria-label="Storm"></select>
+              <p id="example-note" class="mt-2 text-xs text-ink-muted"></p>
+              <label class="label mt-2 gap-2 py-1">
                 <span class="t-label w-24 text-ink-faint">Compare with</span>
                 <select id="compare-b" class="select select-sm flex-1">
                   <option value="">none</option>
                 </select>
               </label>
-              <p class="t-label mt-2 text-ink-faint">Release start</p>
+              <div id="compare-hints" class="mt-1 flex flex-wrap gap-1"></div>
+              <details id="scenario-details" class="mt-2">
+                <summary class="cursor-pointer text-xs text-ink-faint">Settings</summary>
+                <table id="scenario-table" class="scenario-table mt-1"></table>
+              </details>
+            </section>
+
+            <section class="panel p-4">
+              <p class="t-subheading text-secondary">Flare</p>
+              <p class="mt-2 text-xs text-ink-faint">Relative to the storm updraft</p>
               <div class="mt-1 grid grid-cols-3 gap-2">
                 <label class="flex flex-col gap-1 text-xs text-ink-faint">east, km
                   <input id="rel-x" type="number" step="0.5" class="input input-sm w-full font-mono" />
@@ -123,33 +117,7 @@
                   <input id="rel-z" type="number" step="50" min="0" class="input input-sm w-full font-mono" />
                 </label>
               </div>
-              <p class="mt-1 text-xs text-ink-faint">
-                Relative to the storm centre at t = 0. The white marker in the 3D view and the flare in the
-                plan view are this point: drag either to move the release at the same height. The run
-                restarts and re-runs to the time shown.
-              </p>
-              <div class="mt-2 grid grid-cols-2 gap-2">
-                <label class="flex flex-col gap-1 text-xs text-ink-faint">release latitude
-                  <input id="rel-lat" type="number" step="0.001" class="input input-sm w-full font-mono" />
-                </label>
-                <label class="flex flex-col gap-1 text-xs text-ink-faint">release longitude
-                  <input id="rel-lon" type="number" step="0.001" class="input input-sm w-full font-mono" />
-                </label>
-              </div>
-              <p class="t-label mt-3 text-ink-faint">Updraft centre at t = 0</p>
-              <div class="mt-1 grid grid-cols-2 gap-2">
-                <label class="flex flex-col gap-1 text-xs text-ink-faint">latitude
-                  <input id="anchor-lat" type="number" step="any" min="-90" max="90" class="input input-sm w-full font-mono" placeholder="none" />
-                </label>
-                <label class="flex flex-col gap-1 text-xs text-ink-faint">longitude
-                  <input id="anchor-lon" type="number" step="any" min="-180" max="180" class="input input-sm w-full font-mono" placeholder="none" />
-                </label>
-              </div>
-              <p class="mt-1 text-xs text-ink-faint">
-                Places the storm on the ground, so the plan view and the release read in latitude and
-                longitude. The observed-sounding examples start at the sounding's site.
-              </p>
-              <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the example's release</button>
+              <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the storm's flare</button>
               <div class="mt-2 flex flex-wrap gap-2">
                 <button id="reset" class="btn btn-outline btn-sm flex-1">Reset</button>
                 <button id="export" class="btn btn-ghost btn-sm flex-1">Export run</button>
@@ -157,7 +125,7 @@
             </section>
 
             <section class="panel p-4">
-              <p class="t-subheading text-secondary">This release, at this time</p>
+              <p class="t-subheading text-secondary">Result</p>
               <div class="stats stats-vertical mt-2">
                 <div class="stat">
                   <div class="stat-title text-ink-muted">Ever taken in by the updraft</div>
@@ -183,14 +151,7 @@
 
               <p class="t-label text-ink-faint mt-4">Where they are now</p>
               <div id="fate-bars" class="mt-2 space-y-2"></div>
-              <p class="mt-2 text-xs text-ink-faint">
-                The main number counts every particle the updraft took in at any time. The bars show
-                where each released particle is now; they add up to 100 %. Hover a bar for its definition.
-              </p>
-              <p class="mt-3 text-xs text-ink-faint">
-                One run, one seed. A response map carries the spread
-                over storm realisations.
-              </p>
+              <p class="mt-2 text-xs text-ink-faint">Hover a bar to see what it counts.</p>
             </section>
 
             <section class="panel p-4">
@@ -207,7 +168,7 @@
                 <span class="t-label w-16 text-ink-faint">Frame</span>
                 <select id="frame" class="select select-sm flex-1">
                   <option value="storm">storm-relative</option>
-                  <option value="ground">ground (origin: storm centre at t = 0)</option>
+                  <option value="ground">ground</option>
                 </select>
               </label>
             </section>
@@ -245,9 +206,6 @@
 
                 <div>
                   <button id="export-image" class="btn btn-outline btn-sm">Export image</button>
-                  <p class="mt-1 text-xs text-ink-faint">
-                    PNG of the view with the badge, colour scales, and the notes on this page.
-                  </p>
                 </div>
 
                 <div>
@@ -260,25 +218,11 @@
             <details class="collapse collapse-arrow">
               <summary class="collapse-title t-label">How to use this view</summary>
               <div class="collapse-content">
-                <ol class="space-y-2 pl-4 text-xs text-ink-muted list-decimal">
-                  <li>Choose a storm. The default is a V1 run with a prescribed storm and a sounding.</li>
-                  <li>
-                    Press Play. Drag the time slider to move between times. Going back re-runs from the
-                    start, so the picture at a time is the same however you got there.
-                  </li>
-                  <li>
-                    Move the release: drag the white marker in the 3D view, or type the release start.
-                    Pick a second storm under “Compare with” and drag each marker to compare two releases.
-                  </li>
-                  <li>
-                    Read the main number. “Ever taken in by the updraft” is the fraction of released
-                    particles the updraft has carried at any time. The bars show where every particle is now;
-                    hover a bar for its definition.
-                  </li>
-                  <li>
-                    For a map, open the Response map tab. Click a cell to read it, then “Open this release
-                    in 3D”.
-                  </li>
+                <ol class="space-y-1 pl-4 text-xs text-ink-muted list-decimal">
+                  <li>Pick a storm.</li>
+                  <li>Press Play.</li>
+                  <li>Drag the flare in the top view or the 3D view.</li>
+                  <li>To compare, pick a second storm under Compare with.</li>
                 </ol>
               </div>
             </details>

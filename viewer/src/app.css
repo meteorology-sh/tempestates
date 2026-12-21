@@ -72,6 +72,46 @@ body {
   width: 50%;
 }
 
+/* The scenario's settings; with B, the rows that differ are marked. */
+.scenario-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.scenario-table th,
+.scenario-table td {
+  padding: 3px 4px;
+  border-top: 1px solid var(--color-hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.scenario-table tbody th {
+  width: 5.5rem;
+  color: var(--color-ink-faint);
+  font-weight: 400;
+}
+
+.scenario-table thead th {
+  color: var(--color-ink-faint);
+  font-weight: 500;
+  border-top: 0;
+}
+
+.scenario-table td {
+  color: var(--color-ink-muted);
+}
+
+.scenario-table tr.differs td {
+  color: var(--color-ink);
+}
+
+.scenario-table tr.differs th {
+  color: var(--color-accent);
+}
+
 /* Plan view, over the top-left of the scene. */
 .planbox {
   position: absolute;
