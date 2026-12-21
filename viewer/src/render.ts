@@ -4,17 +4,18 @@
 // axis). Particles and storm lines are storm-relative; `setOffset` moves them together
 // over the fixed ground grid, which draws the ground frame. The release marker sits where
 // the release starts, relative to the storm centre at t = 0, and can be dragged.
+//
+// Every colour comes from the brand palette in theme.css (see palette.ts): the ground
+// grid, the updraft, the seeding window, the prescribed downdraft and the release marker
+// are brand roles, and the particle ramp is the brand-derived sequential scale.
 import { lookAt, multiply, perspective, type Mat4 } from "./mat4";
+import { palette, type RGB } from "./palette";
 
-// Colour ramp shared by the shader and the legend: violet -> blue -> teal -> yellow.
-// Its dark end is kept light enough to read on the dark background.
-export const RAMP: [number, number, number][] = [
-  [0.45, 0.36, 0.9],
-  [0.25, 0.58, 0.95],
-  [0.2, 0.78, 0.7],
-  [0.68, 0.87, 0.3],
-  [1.0, 0.85, 0.2],
-];
+type RGBA = [number, number, number, number];
+
+// How close (CSS px) a press must be to the marker to drag it rather than turn the camera.
+const GRAB_PX = 18;
+const FOVY = 0.9;
 
 const PARTICLE_VS = `#version 300 es
 uniform mat4 u_vp;
@@ -34,11 +35,12 @@ void main() {
 const PARTICLE_FS = `#version 300 es
 precision mediump float;
 uniform vec3 u_ramp[5];
+uniform vec3 u_unknown;
 in float v_t;
 in float v_nan;
 out vec4 o;
 void main() {
-  if (v_nan > 0.5) { o = vec4(0.6, 0.6, 0.6, 0.6); return; }
+  if (v_nan > 0.5) { o = vec4(u_unknown, 0.6); return; }
   float x = v_t * 4.0;
   int i = int(min(floor(x), 3.0));
   vec3 c = mix(u_ramp[i], u_ramp[i + 1], x - float(i));
@@ -99,12 +101,6 @@ export class Orbit {
   dist = 30;
 }
 
-// The release marker: where the release starts. Warm white, apart from the storm lines.
-const RELEASE_COLOR: [number, number, number, number] = [1.0, 0.93, 0.62, 0.95];
-// How close (CSS px) a press must be to the marker to drag it rather than turn the camera.
-const GRAB_PX = 18;
-const FOVY = 0.9;
-
 export class Renderer {
   private gl: WebGL2RenderingContext;
   private pProg: WebGLProgram;
@@ -124,6 +120,8 @@ export class Renderer {
   private release: [number, number, number] | null = null;
   // The camera of the last draw, for picking.
   private cam: { vp: Mat4; eye: number[]; target: number[]; w: number; h: number } | null = null;
+  /** Brand colours for the storm lines and the release marker, read once at construction. */
+  private readonly storm: { grid: RGBA; updraft: RGBA; window: RGBA; downdraft: RGBA; release: RGBA; unknown: RGB };
   /** Called while the release marker is dragged (`done` false) and once on release (`done`
    * true), with the new release start in km. Unset: the marker cannot be dragged. */
   onRelease: ((p: [number, number, number], done: boolean) => void) | null = null;
@@ -139,6 +137,18 @@ export class Renderer {
     this.pBuf = gl.createBuffer()!;
     this.vBuf = gl.createBuffer()!;
     this.lBuf = gl.createBuffer()!;
+
+    // Brand roles: grid hairline, updraft primary, window accent, downdraft secondary,
+    // release marker ink, particles with no value inked-muted.
+    const t = palette();
+    this.storm = {
+      grid: [...t.hairline, 0.7],
+      updraft: [...t.primary, 1],
+      window: [...t.accent, 0.9],
+      downdraft: [...t.secondary, 0.9],
+      release: [...t.ink, 0.95],
+      unknown: t["ink-muted"],
+    };
 
     this.pVao = gl.createVertexArray()!;
     gl.bindVertexArray(this.pVao);
@@ -275,7 +285,7 @@ export class Renderer {
       seg([i, -half, 0], [i, half, 0]);
       seg([-half, i, 0], [half, i, 0]);
     }
-    end(first, [0.35, 0.4, 0.5, 0.7], false);
+    end(first, this.storm.grid, false);
     // No updraft (radius 0): no column to draw.
     first = begin();
     if (g.radiusKm > 0) {
@@ -283,7 +293,7 @@ export class Renderer {
       ring(g.cloudBaseKm, g.radiusKm);
       ring(g.topKm, g.radiusKm);
     }
-    end(first, [0.35, 0.4, 0.5, 0.7]);
+    end(first, this.storm.updraft);
 
     // Prescribed downdraft: its axis, a ring at its top, and a ring near the ground where
     // its outflow spreads.
@@ -294,7 +304,7 @@ export class Renderer {
       ring(d.topKm, d.radiusKm, d.offsetKm[0], d.offsetKm[1]);
       ring(0.05, d.radiusKm, d.offsetKm[0], d.offsetKm[1]);
       ring(0.05, 2 * d.radiusKm, d.offsetKm[0], d.offsetKm[1]);
-      end(first, [1.0, 0.55, 0.35, 0.8]);
+      end(first, this.storm.downdraft);
     }
 
     if (g.windowKm) {
@@ -308,7 +318,7 @@ export class Renderer {
           seg([r * Math.cos(a), r * Math.sin(a), w], [r * Math.cos(a), r * Math.sin(a), c]);
         }
       }
-      end(first, [0.4, 0.85, 1.0, 0.8]);
+      end(first, this.storm.window);
     }
 
     this.zmax = g.topKm;
@@ -338,7 +348,7 @@ export class Renderer {
         const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
         seg([x + rr * Math.cos(a0), y + rr * Math.sin(a0), z], [x + rr * Math.cos(a1), y + rr * Math.sin(a1), z]);
       }
-      this.lines.push({ first, count: v.length / 3 - first, color: RELEASE_COLOR, moves: false });
+      this.lines.push({ first, count: v.length / 3 - first, color: this.storm.release, moves: false });
     }
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lBuf);
@@ -377,6 +387,7 @@ export class Renderer {
 
   draw() {
     const gl = this.gl;
+    const t = palette();
     const dpr = window.devicePixelRatio || 1;
     const w = Math.floor(this.canvas.clientWidth * dpr), h = Math.floor(this.canvas.clientHeight * dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -384,7 +395,7 @@ export class Renderer {
       this.canvas.height = h;
     }
     gl.viewport(0, 0, w, h);
-    gl.clearColor(0.055, 0.067, 0.086, 1);
+    gl.clearColor(t.ground[0], t.ground[1], t.ground[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     const { yaw, pitch, dist } = this.orbit;
     const target = [0, this.zmax * 0.4, 0];
@@ -411,7 +422,8 @@ export class Renderer {
     gl.uniformMatrix4fv(gl.getUniformLocation(this.pProg, "u_vp"), false, vp);
     gl.uniform2f(gl.getUniformLocation(this.pProg, "u_range"), this.range[0], this.range[1]);
     gl.uniform2f(gl.getUniformLocation(this.pProg, "u_offset"), this.offset[0], this.offset[1]);
-    gl.uniform3fv(gl.getUniformLocation(this.pProg, "u_ramp"), RAMP.flat());
+    gl.uniform3fv(gl.getUniformLocation(this.pProg, "u_ramp"), t.ramp.flat());
+    gl.uniform3fv(gl.getUniformLocation(this.pProg, "u_unknown"), t["ink-muted"]);
     gl.bindVertexArray(this.pVao);
     gl.drawArrays(gl.POINTS, 0, this.count);
     gl.bindVertexArray(null);

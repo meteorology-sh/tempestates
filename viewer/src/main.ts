@@ -8,7 +8,8 @@ import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
 import v1Wk82Downdraft from "../../examples/v1-wk82-downdraft.json?raw";
 import v1Maf20250804 from "../../examples/v1-maf-20250804.json?raw";
 import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
-import { Orbit, RAMP, Renderer } from "./render";
+import { Orbit, Renderer } from "./render";
+import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
 import { DoseMode } from "./dosemode";
 import { MapMode } from "./mapmode";
@@ -399,8 +400,7 @@ async function main() {
   function legend() {
     const m = MODES[colourSel.value];
     const [lo, hi] = colourRange();
-    const stops = RAMP.map(([r, g, b], i) => `rgb(${r * 255},${g * 255},${b * 255}) ${(i / (RAMP.length - 1)) * 100}%`);
-    $("ramp").style.background = `linear-gradient(to right, ${stops.join(",")})`;
+    $("ramp").style.background = rampCss();
     $("ramp-lo").textContent = `${lo} ${m.unit}`;
     $("ramp-hi").textContent = `${hi} ${m.unit}${comparing ? " (A and B on one scale)" : ""}`;
   }
@@ -534,7 +534,7 @@ async function main() {
     if (r.slot === "a") showRelease(cfg.source.position);
     if (r.slot === "a")
       $("window-note").textContent = v1
-        ? `Cyan rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
+        ? `Green rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
         : "";
     if (r.slot === "a" && cfg.thermo?.source) $("window-note").textContent += ` Sounding: ${cfg.thermo.source}.`;
     return true;
@@ -721,6 +721,7 @@ async function main() {
     const two = comparing && !!B.cur;
     if (two) {
       // Both halves on one canvas, each with its label as on the page.
+      const t = palette();
       const viewB = $<HTMLCanvasElement>("view-b");
       scale = viewA.width / Math.max(1, viewA.clientWidth);
       canvas = document.createElement("canvas");
@@ -729,7 +730,7 @@ async function main() {
       const c = canvas.getContext("2d")!;
       c.drawImage(viewA, 0, 0);
       c.drawImage(viewB, viewA.width, 0);
-      c.strokeStyle = "#323b4b";
+      c.strokeStyle = rgb(t.border);
       c.lineWidth = scale;
       c.beginPath();
       c.moveTo(viewA.width, 0);
@@ -739,9 +740,9 @@ async function main() {
       c.textBaseline = "bottom";
       for (const [x, label] of [[0, text("label-a")], [viewA.width, text("label-b")]] as [number, string][]) {
         const w = c.measureText(label).width + 14 * scale;
-        c.fillStyle = "rgba(14,17,22,0.8)";
+        c.fillStyle = rgb(t.surface);
         c.fillRect(x + 10 * scale, canvas.height - 34 * scale, w, 22 * scale);
-        c.fillStyle = "#d7dde5";
+        c.fillStyle = rgb(t.ink);
         c.fillText(label, x + 17 * scale, canvas.height - 16 * scale);
       }
     }

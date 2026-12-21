@@ -3,7 +3,7 @@
 // (or the fact that a single run has none), and the caveats (docs/PLAN.md §9: every
 // screenshot carries the layer badge and the ensemble spread).
 
-import { RAMP } from "./render";
+import { palette, rgb } from "./palette";
 
 export type Ramp = { title: string; lo: string; hi: string };
 
@@ -19,10 +19,6 @@ export type Snapshot = {
   spreadKey?: [string, string];
   lines: string[];
 };
-
-const BG = "#0e1116";
-const TEXT = "#c4ccd8";
-const MUTED = "#9aa4b2";
 
 function wrap(c: CanvasRenderingContext2D, text: string, width: number): string[] {
   const out: string[] = [];
@@ -42,6 +38,7 @@ function wrap(c: CanvasRenderingContext2D, text: string, width: number): string[
 
 /** Composes the view and its legend into one canvas. */
 export function compose(s: Snapshot): HTMLCanvasElement {
+  const t = palette();
   const W = s.canvas.width;
   const k = s.scale ?? W / Math.max(1, s.canvas.clientWidth || W);
   const pad = 12 * k;
@@ -62,7 +59,7 @@ export function compose(s: Snapshot): HTMLCanvasElement {
   out.width = W;
   out.height = s.canvas.height + Math.ceil(footer);
 
-  c.fillStyle = BG;
+  c.fillStyle = rgb(t.ground);
   c.fillRect(0, 0, out.width, out.height);
   c.drawImage(s.canvas, 0, 0);
 
@@ -71,27 +68,30 @@ export function compose(s: Snapshot): HTMLCanvasElement {
   c.textBaseline = "top";
   const bw = Math.max(...badge.map((l) => c.measureText(l).width)) + 16 * k;
   const bh = badge.length * lh + 12 * k;
-  c.fillStyle = "#2a2210";
-  c.strokeStyle = "#8a6d1d";
+  c.fillStyle = rgb(t["surface-raised"]);
+  c.strokeStyle = rgb(t.border);
   c.lineWidth = Math.max(1, k);
   c.fillRect(pad, pad, bw, bh);
   c.strokeRect(pad, pad, bw, bh);
-  c.fillStyle = "#f0d68a";
+  c.fillStyle = rgb(t.accent);
   badge.forEach((l, i) => c.fillText(l, pad + 8 * k, pad + 6 * k + i * lh));
 
   let y = s.canvas.height + pad;
   const rampW = Math.min(W - 2 * pad, 360 * k);
   for (const r of s.ramps) {
     c.font = small;
-    c.fillStyle = MUTED;
+    c.fillStyle = rgb(t["ink-muted"]);
     c.fillText(r.title, pad, y);
     y += lh;
     const g = c.createLinearGradient(pad, 0, pad + rampW, 0);
-    RAMP.forEach(([R, G, B], i) => g.addColorStop(i / (RAMP.length - 1), `rgb(${R * 255},${G * 255},${B * 255})`));
+    const ramp = t.ramp;
+    ramp.forEach(([R, G, B], i) =>
+      g.addColorStop(i / (ramp.length - 1), `rgb(${Math.round(R * 255)},${Math.round(G * 255)},${Math.round(B * 255)})`),
+    );
     c.fillStyle = g;
     c.fillRect(pad, y, rampW, 10 * k);
     y += 10 * k + 2 * k;
-    c.fillStyle = TEXT;
+    c.fillStyle = rgb(t.ink);
     c.textAlign = "left";
     c.fillText(r.lo, pad, y);
     c.textAlign = "right";
@@ -101,7 +101,7 @@ export function compose(s: Snapshot): HTMLCanvasElement {
   }
   if (s.spreadDots) {
     c.font = small;
-    c.fillStyle = MUTED;
+    c.fillStyle = rgb(t["ink-muted"]);
     let x = pad;
     const [lead, big] = s.spreadKey ?? ["ensemble sd:", "half the colour range"];
     c.fillText(lead, x, y + 2 * k);
@@ -109,11 +109,11 @@ export function compose(s: Snapshot): HTMLCanvasElement {
     for (const [d, label] of [[4, "small"], [10, ""], [18, big]] as [number, string][]) {
       c.beginPath();
       c.arc(x + (d / 2) * k, y + 8 * k, (d / 2) * k, 0, 2 * Math.PI);
-      c.fillStyle = "rgba(255,255,255,0.85)";
+      c.fillStyle = rgb(t.ink, 0.9);
       c.fill();
       x += d * k + 4 * k;
       if (label) {
-        c.fillStyle = MUTED;
+        c.fillStyle = rgb(t["ink-muted"]);
         c.fillText(label, x, y + 2 * k);
         x += c.measureText(label).width + 12 * k;
       } else x += 8 * k;
@@ -121,7 +121,7 @@ export function compose(s: Snapshot): HTMLCanvasElement {
     y += 2 * lh;
   }
   c.font = small;
-  c.fillStyle = TEXT;
+  c.fillStyle = rgb(t.ink);
   for (const l of lines) {
     c.fillText(l, pad, y);
     y += lh;

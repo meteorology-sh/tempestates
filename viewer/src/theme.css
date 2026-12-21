@@ -4,7 +4,10 @@
 @plugin "daisyui";
 
 /* Petrichor operations theme, mapped onto Tailwind and daisyUI.
-   Source of truth: business/code/meteorology.sh/design/tokens.json. */
+   Source of truth: business/code/meteorology.sh/design/tokens.json (version 2).
+   Five colours: ground #000000, ink #ecf9ff, primary #365b4e, accent #74c9a0,
+   secondary #c8b78f. Surfaces and text tints are ink mixed into ground at the
+   ratios tokens.json gives -- not rounded, and not transparent. */
 @theme {
   --color-ground: #000000;
   --color-ink: #ecf9ff;
@@ -13,13 +16,33 @@
   --color-secondary: #c8b78f;
 
   /* Surfaces and text tints are mixtures of the five brand colours, not extra
-     palette entries. */
-  --color-surface: color-mix(in srgb, var(--color-ink) 3%, var(--color-ground));
-  --color-surface-raised: color-mix(in srgb, var(--color-ink) 6%, var(--color-ground));
-  --color-hairline: color-mix(in srgb, var(--color-ink) 12%, var(--color-ground));
-  --color-border: color-mix(in srgb, var(--color-ink) 35%, var(--color-ground));
-  --color-ink-faint: color-mix(in srgb, var(--color-ink) 60%, transparent);
-  --color-ink-muted: color-mix(in srgb, var(--color-ink) 78%, transparent);
+     palette entries. Ratios are tokens.json's (4, 9, 14, 38, 52, 62 %), not the
+     3/6/12/35/60/78 % an earlier revision used. */
+  --color-surface: color-mix(in srgb, var(--color-ink) 4%, var(--color-ground));
+  --color-surface-raised: color-mix(in srgb, var(--color-ink) 9%, var(--color-ground));
+  --color-hairline: color-mix(in srgb, var(--color-ink) 14%, var(--color-ground));
+  --color-border: color-mix(in srgb, var(--color-ink) 38%, var(--color-ground));
+  --color-ink-faint: color-mix(in srgb, var(--color-ink) 52%, var(--color-ground));
+  --color-ink-muted: color-mix(in srgb, var(--color-ink) 62%, var(--color-ground));
+
+  /* Data scales, defined for the operations theme the viewer runs. The brand
+     defines no ramps, so these are derived from the brand hues: the sequential
+     scale runs from a near-ground dark green through primary and accent to ink,
+     monotonic in perceived lightness; the diverging scale is for a difference
+     (A minus B), secondary against accent around the neutral surface. Both are
+     read at runtime by the canvases and the WebGL shader (src/palette.ts), so
+     theme.css stays the single source. */
+  --ramp-0: color-mix(in srgb, var(--color-primary) 55%, var(--color-ground));
+  --ramp-1: var(--color-primary);
+  --ramp-2: var(--color-accent);
+  --ramp-3: color-mix(in srgb, var(--color-ink) 55%, var(--color-accent));
+  --ramp-4: var(--color-ink);
+
+  --div-0: var(--color-secondary);
+  --div-1: color-mix(in srgb, var(--color-secondary) 50%, var(--color-surface));
+  --div-2: var(--color-surface);
+  --div-3: color-mix(in srgb, var(--color-accent) 50%, var(--color-surface));
+  --div-4: var(--color-accent);
 
   --font-sans: Archivo, "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -32,8 +55,8 @@
   color-scheme: dark;
 
   --color-base-100: #000000;
-  --color-base-200: color-mix(in srgb, #ecf9ff 3%, #000000);
-  --color-base-300: color-mix(in srgb, #ecf9ff 6%, #000000);
+  --color-base-200: color-mix(in srgb, #ecf9ff 4%, #000000);
+  --color-base-300: color-mix(in srgb, #ecf9ff 9%, #000000);
   --color-base-content: #ecf9ff;
 
   --color-primary: #365b4e;
@@ -42,7 +65,8 @@
   --color-secondary-content: #000000;
   --color-accent: #74c9a0;
   --color-accent-content: #000000;
-  --color-neutral: color-mix(in srgb, #ecf9ff 6%, #000000);
+  /* Neutral is surface-raised: still a mix of the brand's two neutrals. */
+  --color-neutral: color-mix(in srgb, #ecf9ff 9%, #000000);
   --color-neutral-content: #ecf9ff;
 
   /* The palette has no status colour. Status belongs in a word; these slots are
