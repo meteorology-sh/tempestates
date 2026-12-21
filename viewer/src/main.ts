@@ -6,6 +6,10 @@ import v1Wk82 from "../../examples/v1-wk82.json?raw";
 import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
 import v1Wk82Downdraft from "../../examples/v1-wk82-downdraft.json?raw";
+import v1Wk82Growing from "../../examples/v1-wk82-growing.json?raw";
+import v1Wk82Dying from "../../examples/v1-wk82-dying.json?raw";
+import v1Wk82Elevated from "../../examples/v1-wk82-elevated.json?raw";
+import v1Wk82NoUpdraft from "../../examples/v1-wk82-no-updraft.json?raw";
 import v1Maf20250804 from "../../examples/v1-maf-20250804.json?raw";
 import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
 import { Orbit, Renderer } from "./render";
@@ -15,7 +19,8 @@ import { DoseMode } from "./dosemode";
 import { MapMode } from "./mapmode";
 import { soundingKind } from "./mapview";
 import { PlanBox } from "./planbox";
-import { GROUPS, SCENARIOS, describe, renderTable } from "./scenarios";
+import { SCENARIOS, describe, flareOf, renderTable, withFlare, type FlareKind } from "./scenarios";
+import { drawUpdraftChart } from "./updraftchart";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -24,6 +29,10 @@ const EXAMPLES: Record<string, string> = {
   "v1-wk82-hygroscopic": v1Wk82Hygro,
   "v1-wk82-lifecycle": v1Wk82Lifecycle,
   "v1-wk82-downdraft": v1Wk82Downdraft,
+  "v1-wk82-growing": v1Wk82Growing,
+  "v1-wk82-dying": v1Wk82Dying,
+  "v1-wk82-elevated": v1Wk82Elevated,
+  "v1-wk82-no-updraft": v1Wk82NoUpdraft,
   "v1-maf-20250804": v1Maf20250804,
   "v1-maf-20250804-hrrr": v1Maf20250804Hrrr,
   "v0-baseline": v0Baseline,
@@ -236,27 +245,33 @@ async function main() {
 
   const orbit = new Orbit();
   const plan = new PlanBox($("plan") as HTMLCanvasElement, $("plan-readout"));
-  window.addEventListener("resize", () => plan.invalidate());
+  const planB = new PlanBox($("plan-b") as HTMLCanvasElement, $("plan-b-readout"));
+  window.addEventListener("resize", () => {
+    plan.invalidate();
+    planB.invalidate();
+  });
   const runs: Record<Slot, Run> = {
     a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), badge: "", pending: false },
     b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), badge: "", pending: false },
   };
   const A = runs.a, B = runs.b;
+  let chartKey = "";
   const renderer = A.renderer;
   const configBox = $<HTMLTextAreaElement>("config");
   const configBoxB = $<HTMLTextAreaElement>("config-b");
   const exampleSel = $<HTMLSelectElement>("example");
   const compareSel = $<HTMLSelectElement>("compare-b");
   const colourSel = $<HTMLSelectElement>("colour");
-  // Scenarios in groups; the first is the one to start from.
-  for (const group of GROUPS) {
-    for (const sel of [exampleSel, compareSel]) {
-      const og = document.createElement("optgroup");
-      og.label = group;
-      for (const [id, sc] of Object.entries(SCENARIOS))
-        if (sc.group === group && EXAMPLES[id]) og.append(new Option(`${sc.label}`, id));
-      sel.append(og);
-    }
+  // The updraft scenarios, the first the one to start from. The other examples stay
+  // reachable by ?example= (hidden), for the checks and the response map.
+  for (const sel of [exampleSel, compareSel]) {
+    for (const [id, sc] of Object.entries(SCENARIOS)) if (EXAMPLES[id]) sel.add(new Option(sc.label, id));
+    for (const id of Object.keys(EXAMPLES))
+      if (!SCENARIOS[id]) {
+        const o = new Option(id, id);
+        o.hidden = true;
+        sel.add(o);
+      }
   }
   const updateExampleNote = () => {
     $("example-note").textContent = SCENARIOS[exampleSel.value]?.note ?? "";
@@ -285,11 +300,21 @@ async function main() {
   if (params.get("colour") && MODES[params.get("colour")!]) colourSel.value = params.get("colour")!;
   const frameSel = $<HTMLSelectElement>("frame");
   if (params.get("frame") === "ground") frameSel.value = "ground";
-  configBox.value = EXAMPLES[exampleSel.value];
+  // The flare: ?flare=ice|salt, else the example's own.
+  let flare: FlareKind = params.get("flare") === "salt" || params.get("flare") === "ice" ? (params.get("flare") as FlareKind) : flareOf(JSON.parse(EXAMPLES[exampleSel.value]));
+  const flared = (json: string) => withFlare(json, flare, v1Wk82, v1Wk82Hygro);
+  const showFlare = () => {
+    for (const k of ["ice", "salt"] as FlareKind[]) {
+      $(`flare-${k}`).classList.toggle("tab-active", flare === k);
+      $(`flare-${k}`).setAttribute("aria-selected", String(flare === k));
+    }
+  };
+  showFlare();
+  configBox.value = flared(EXAMPLES[exampleSel.value]);
   let comparing = false;
   if (params.get("b") && EXAMPLES[params.get("b")!]) {
     compareSel.value = params.get("b")!;
-    configBoxB.value = EXAMPLES[compareSel.value];
+    configBoxB.value = flared(EXAMPLES[compareSel.value]);
     comparing = true;
   }
   // The configuration each slot was opened with (an example or a map point), so a moved
@@ -368,6 +393,9 @@ async function main() {
     const split = comparing && mode === "plume";
     const inPlume = mode === "plume";
     $("stage").classList.toggle("split", split);
+    $("stage").classList.toggle("with-strip", inPlume);
+    $("planbox-b").hidden = !split;
+    planB.invalidate();
     $("view-b").hidden = !split;
     $("label-a").hidden = !split || !inPlume;
     $("label-b").hidden = !split || !inPlume;
@@ -391,7 +419,7 @@ async function main() {
       $(`${k}-panel`).hidden = m !== k;
     }
     $("transport").hidden = m !== "plume";
-    $("planbox").hidden = m !== "plume";
+    $("strip").hidden = m !== "plume";
     plan.invalidate();
     $("view").hidden = m !== "plume";
     $("mapview").hidden = m !== "map";
@@ -446,7 +474,7 @@ async function main() {
   function onFrame(r: Run, f: Frame) {
     const t0 = performance.now();
     r.renderer.setParticles(f.positions, f.values, colourRange());
-    if (r.slot === "a") plan.setParticles(f.positions, f.values, colourRange());
+    (r.slot === "a" ? plan : planB).setParticles(f.positions, f.values, colourRange());
     const upload = performance.now() - t0;
     r.cur = { fidelity: r.cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? r.cur?.summary ?? "" };
     placeFrame(r);
@@ -531,6 +559,7 @@ async function main() {
       radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
       cloudBaseKm: (r.cloudBase = m.cloudBase) / 1000,
       topKm: cfg.storm.top / 1000,
+      baseKm: (cfg.storm.base ?? 0) / 1000,
       windowKm: v1 ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
       downdraft: cfg.storm.downdraft
         ? {
@@ -541,8 +570,7 @@ async function main() {
         : undefined,
     });
     r.renderer.setRelease(cfg.source.position.map((m: number) => m / 1000) as [number, number, number]);
-    if (r.slot === "a") {
-      plan.setStorm(
+    (r.slot === "a" ? plan : planB).setStorm(
         {
           radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
           motion: cfg.storm.motion ?? [0, 0],
@@ -552,8 +580,7 @@ async function main() {
         },
         [cfg.source.position[0] / 1000, cfg.source.position[1] / 1000],
       );
-      showRelease(cfg.source.position);
-    }
+    if (r.slot === "a") showRelease(cfg.source.position);
     if (r.slot === "a")
       $("window-note").textContent = v1
         ? `Green rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
@@ -615,6 +642,12 @@ async function main() {
     showRelease(m);
     if (done) moveRelease("a", m);
   };
+  planB.onRelease = (xy, done) => {
+    if (!B.cfg) return;
+    const m = [xy[0] * 1000, xy[1] * 1000, B.cfg.source.position[2]];
+    B.renderer.setRelease([xy[0], xy[1], m[2] / 1000]);
+    if (done) moveRelease("b", m);
+  };
   // For the browser check: where the flare is in the plan view.
   (window as any).__planRelease = () => plan.releaseScreen();
   (window as any).__planAt = (x: number, y: number) => plan.screenOf(x, y);
@@ -651,7 +684,10 @@ async function main() {
     $("error").textContent = "";
     resetReadout();
     $("compare-stats").textContent = "";
-    if (!(await load(A, configBox.value))) return false;
+    if (!(await load(A, configBox.value))) {
+      layout();
+      return false;
+    }
     if (comparing && !(await load(B, configBoxB.value))) B.cur = null;
     // V1-only colourings need every run shown to be V1.
     const allV1 = active().every((r) => r.cur?.fidelity === "V1");
@@ -709,12 +745,26 @@ async function main() {
   exampleSel.addEventListener("change", () => {
     if (!EXAMPLES[exampleSel.value]) return;
     updateExampleNote();
-    configBox.value = origin.a = EXAMPLES[exampleSel.value];
+    configBox.value = origin.a = flared(EXAMPLES[exampleSel.value]);
     void start();
   });
+  // The flare tabs: the same storm (and release) with the other flare, for A and B.
+  for (const k of ["ice", "salt"] as FlareKind[])
+    $(`flare-${k}`).addEventListener("click", () => {
+      if (flare === k) return;
+      flare = k;
+      showFlare();
+      if (EXAMPLES[exampleSel.value]) origin.a = flared(EXAMPLES[exampleSel.value]);
+      configBox.value = flared(configBox.value);
+      if (comparing) {
+        if (EXAMPLES[compareSel.value]) origin.b = flared(EXAMPLES[compareSel.value]);
+        configBoxB.value = flared(configBoxB.value);
+      }
+      void start();
+    });
   compareSel.addEventListener("change", () => {
     if (!compareSel.value) return stopB();
-    if (EXAMPLES[compareSel.value]) configBoxB.value = origin.b = EXAMPLES[compareSel.value];
+    if (EXAMPLES[compareSel.value]) configBoxB.value = origin.b = flared(EXAMPLES[compareSel.value]);
     comparing = true;
     void start();
   });
@@ -902,6 +952,21 @@ async function main() {
     renderer.draw();
     if (comparing && B.cur) B.renderer.draw();
     plan.draw();
+    if (comparing) planB.draw();
+    if (mode === "plume") {
+      const key = `${A.gen}|${B.gen}|${comparing}|${A.cur?.time}|${$("updraft-chart").clientWidth}`;
+      if (key !== chartKey) {
+        chartKey = key;
+        drawUpdraftChart(
+          $("updraft-chart") as HTMLCanvasElement,
+          [
+            { cfg: A.cfg, label: `A · ${SCENARIOS[exampleSel.value]?.label ?? "your run"}` },
+            ...(comparing ? [{ cfg: B.cfg, label: `B · ${SCENARIOS[compareSel.value]?.label ?? "your run"}` }] : []),
+          ],
+          A.cur?.time ?? 0,
+        );
+      }
+    }
     if (bench) {
       renderer.finish();
       const t1 = performance.now();

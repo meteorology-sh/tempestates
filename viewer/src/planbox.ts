@@ -200,8 +200,10 @@ export class PlanBox {
         ctx.lineTo(ax - 7 * Math.cos(ang + 0.4), ay - 7 * Math.sin(ang + 0.4));
         ctx.closePath();
         ctx.fill();
-        const label = "storm motion";
-        ctx.fillText(label, bx - ctx.measureText(label).width / 2, by + (uy > 0 ? 14 : -8));
+        // Past the arrow head, on its side.
+        const label = "motion";
+        const lw = ctx.measureText(label).width;
+        ctx.fillText(label, ax + ux * 6 - (ux < 0 ? lw : 0), ay - uy * 6 + 4);
       }
     }
 
@@ -217,7 +219,10 @@ export class PlanBox {
     ctx.closePath();
     ctx.stroke();
     ctx.fill();
-    ctx.fillText("flare", rx + 8, ry + 4);
+    // On the side away from the updraft, so it clears the labels inside it.
+    const fw = ctx.measureText("flare").width;
+    const left = rx < g.px(0) && rx - 8 - fw >= 2;
+    ctx.fillText("flare", left ? rx - 8 - fw : rx + 8, ry + 4);
 
     // Scale and north.
     ctx.fillStyle = rgb(p["ink-faint"]);

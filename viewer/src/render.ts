@@ -80,6 +80,8 @@ export interface StormGeometry {
   radiusKm: number;
   cloudBaseKm: number;
   topKm: number;
+  /** Height where the updraft starts, km; 0 for the ground. */
+  baseKm?: number;
   /** Seeding-window edges on the updraft axis [warm, cold], km; absent in V0. */
   windowKm?: [number | null, number | null];
   /** Prescribed downdraft, storm-relative. */
@@ -289,7 +291,8 @@ export class Renderer {
     // No updraft (radius 0): no column to draw.
     first = begin();
     if (g.radiusKm > 0) {
-      seg([0, 0, 0], [0, 0, g.topKm]);
+      seg([0, 0, g.baseKm ?? 0], [0, 0, g.topKm]);
+      if (g.baseKm) ring(g.baseKm, g.radiusKm);
       ring(g.cloudBaseKm, g.radiusKm);
       ring(g.topKm, g.radiusKm);
     }

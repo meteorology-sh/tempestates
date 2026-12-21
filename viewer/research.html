@@ -46,10 +46,21 @@
           <canvas id="mapview" class="view-canvas" hidden aria-label="Response map"></canvas>
           <canvas id="doseview" class="view-canvas" hidden aria-label="Dose field"></canvas>
 
-          <div id="planbox" class="planbox">
-            <p class="t-label planbox-title">Top view · drag the flare</p>
-            <canvas id="plan" class="planbox-canvas" aria-label="Top view: drag the flare to move it"></canvas>
-            <p id="plan-readout" class="planbox-readout"></p>
+          <div id="strip" class="strip">
+            <div id="planbox" class="strip-panel">
+              <p class="t-label strip-title"><span class="strip-tag">A</span> Top view · drag the flare</p>
+              <canvas id="plan" class="planbox-canvas" aria-label="Top view of A: drag the flare to move it"></canvas>
+              <p id="plan-readout" class="planbox-readout"></p>
+            </div>
+            <div id="planbox-b" class="strip-panel" hidden>
+              <p class="t-label strip-title"><span class="strip-tag">B</span> Top view · drag the flare</p>
+              <canvas id="plan-b" class="planbox-canvas" aria-label="Top view of B: drag the flare to move it"></canvas>
+              <p id="plan-b-readout" class="planbox-readout"></p>
+            </div>
+            <div class="strip-panel strip-chart">
+              <p class="t-label strip-title">Peak updraft over time</p>
+              <canvas id="updraft-chart" class="updraft-chart" aria-label="Peak updraft speed over the run"></canvas>
+            </div>
           </div>
 
           <div id="label-a" class="runlabel" hidden></div>
@@ -90,6 +101,10 @@
               <p class="t-subheading text-secondary">Storm</p>
               <select id="example" class="select select-sm mt-2 w-full" aria-label="Storm"></select>
               <p id="example-note" class="mt-2 text-xs text-ink-muted"></p>
+              <div role="tablist" class="tabs tabs-box tabs-sm mt-3" aria-label="Flare">
+                <button id="flare-ice" role="tab" class="tab tab-active" aria-selected="true">Ice flare (silver iodide)</button>
+                <button id="flare-salt" role="tab" class="tab" aria-selected="false">Salt flare</button>
+              </div>
               <label class="label mt-2 gap-2 py-1">
                 <span class="t-label w-24 text-ink-faint">Compare with</span>
                 <select id="compare-b" class="select select-sm flex-1">

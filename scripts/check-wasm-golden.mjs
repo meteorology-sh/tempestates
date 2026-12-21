@@ -15,6 +15,10 @@ const cases = [
   ["examples/v1-wk82-hygroscopic.json", "crates/sim-core/tests/golden/v1_wk82_hygroscopic.json"],
   ["examples/v1-wk82-lifecycle.json", "crates/sim-core/tests/golden/v1_wk82_lifecycle.json"],
   ["examples/v1-wk82-downdraft.json", "crates/sim-core/tests/golden/v1_wk82_downdraft.json"],
+  ["examples/v1-wk82-growing.json", "crates/sim-core/tests/golden/v1_wk82_growing.json"],
+  ["examples/v1-wk82-dying.json", "crates/sim-core/tests/golden/v1_wk82_dying.json"],
+  ["examples/v1-wk82-elevated.json", "crates/sim-core/tests/golden/v1_wk82_elevated.json"],
+  ["examples/v1-wk82-no-updraft.json", "crates/sim-core/tests/golden/v1_wk82_no_updraft.json"],
   ["examples/v1-maf-20250804.json", "crates/sim-core/tests/golden/v1_maf_20250804.json"],
   ["examples/v1-maf-20250804-hrrr.json", "crates/sim-core/tests/golden/v1_maf_20250804_hrrr.json"],
 ];
