@@ -11,10 +11,10 @@ export type Scenario = {
   compare: { id: string; why: string }[];
 };
 
-/** Updraft scenarios, all in the textbook (Weisman–Klemp) sounding, in menu order. */
+/** Updraft scenarios, all in the Weisman–Klemp (1982) sounding, in menu order. */
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-wk82": {
-    label: "Steady updraft (start here)",
+    label: "Steady updraft",
     note: "Start here: an updraft that holds at 20 m/s for the whole run.",
     compare: [
       { id: "v1-wk82-growing", why: "growing cell" },
@@ -81,7 +81,7 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
   const when = /(\d{4}-\d{2}-\d{2} \d{2} UTC)/.exec(source)?.[1] ?? "";
   rows.push([
     "Sounding",
-    !th ? "none (plume only)" : source.startsWith("observed") ? `weather balloon, ${when}` : source.startsWith("model: HRRR") ? `HRRR model, ${when}` : "textbook (Weisman and Klemp 1982)",
+    !th ? "none (plume only)" : source.startsWith("observed") ? `weather balloon, ${when}` : source.startsWith("model: HRRR") ? `HRRR model, ${when}` : "Weisman–Klemp (1982)",
   ]);
   rows.push(["Cloud base", th && cloudBaseM != null ? `${km(cloudBaseM)} above ground` : s.cloud_base != null ? `${km(s.cloud_base)} (set)` : "—"]);
   const lc = s.lifecycle;
@@ -100,21 +100,15 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
     `${src.agent === "agi" ? "silver iodide" : "salt (hygroscopic)"}, ${src.mass_g} g${src.flare ? ` (${src.flare})` : ""}, burns ${Math.round(src.burn_duration)} s`,
   ]);
   const [x, y, z] = src.position;
-  let where = "at the updraft centre";
-  const d = Math.hypot(x, y);
-  if (d >= 50) {
-    if (sp >= 0.05) {
-      const ahead = (x * u + y * v) / sp, left = (-x * v + y * u) / sp;
-      const part = (val: number, pos: string, neg: string) => (Math.abs(val) < 50 ? "" : `${km(Math.abs(val))} ${val > 0 ? pos : neg}`);
-      where = [part(ahead, "ahead", "behind"), part(left, "left", "right")].filter(Boolean).join(", ") + " of the updraft centre";
-    } else where = `${km(d)} ${COMPASS[Math.round((((Math.atan2(x, y) * 180) / Math.PI + 360) % 360) / 22.5) % 16]} of the updraft centre`;
-  }
   const pv = src.platform_velocity ?? [0, 0, 0];
   const moving = Math.hypot(pv[0], pv[1]) > 0.05;
   const withCell = moving && Math.hypot(pv[0] - u, pv[1] - v) < 0.05;
-  rows.push(["Release", `${where}, ${Math.round(z)} m above ground; ${withCell ? "flown with the cell" : moving ? "moving" : "hovering"}`]);
+  const metres = (m: number) => `${Math.round(m).toLocaleString("en-US")} m`.replace("-", "−");
+  rows.push(["ΔX (east)", metres(x)]);
+  rows.push(["ΔY (north)", metres(y)]);
+  rows.push(["ΔZ (height above ground)", metres(z)]);
+  rows.push(["Release motion", withCell ? "flown with the cell" : moving ? "moving" : "hovering"]);
   rows.push(["Run", `${cfg.particles.toLocaleString("en-US")} particles, ${Math.round(cfg.duration / 60)} min`]);
-  rows.push(["Physics", th ? "V1: transport, temperatures, seeding window, activation" : "V0: transport only"]);
   return rows;
 }
 

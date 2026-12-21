@@ -316,6 +316,7 @@ async function main() {
     compareSel.value = params.get("b")!;
     configBoxB.value = flared(EXAMPLES[compareSel.value]);
     comparing = true;
+    $<HTMLDetailsElement>("compare-details").open = true;
   }
   // The configuration each slot was opened with (an example or a map point), so a moved
   // release can go back to it.
@@ -373,7 +374,10 @@ async function main() {
         (slot === "a" ? configBox : configBoxB).value = configJson;
         origin[slot] = configJson;
         if (slot === "a") $("example-note").textContent = `One run behind the response map: ${label}.`;
-        if (slot === "b") comparing = true;
+        if (slot === "b") {
+          comparing = true;
+          $<HTMLDetailsElement>("compare-details").open = true;
+        }
         setMode("plume");
         void start();
       },
@@ -397,10 +401,6 @@ async function main() {
     $("planbox-b").hidden = !split;
     planB.invalidate();
     $("view-b").hidden = !split;
-    $("label-a").hidden = !split || !inPlume;
-    $("label-b").hidden = !split || !inPlume;
-    $("label-a").textContent = `A · ${chosen("example")} · ${releaseText(A.cfg)}`;
-    $("label-b").textContent = `B · ${chosen("compare-b")} · ${releaseText(B.cfg)}`;
     $("clock-b").hidden = !comparing;
     $("compare-strip").hidden = !comparing;
     $("b-advanced").hidden = !comparing;
@@ -678,6 +678,8 @@ async function main() {
     $("metrics-b").textContent = "";
     $("summary-b").textContent = "";
     $("compare-stats").textContent = "";
+    compareSel.value = "";
+    $<HTMLDetailsElement>("compare-details").open = false;
     $("clock").textContent = $("clock").textContent!.replace(/^A: /, "");
     legend();
     layout();
@@ -768,10 +770,12 @@ async function main() {
     });
   compareSel.addEventListener("change", () => {
     if (!compareSel.value) return stopB();
+    $<HTMLDetailsElement>("compare-details").open = true;
     if (EXAMPLES[compareSel.value]) configBoxB.value = origin.b = flared(EXAMPLES[compareSel.value]);
     comparing = true;
     void start();
   });
+  $("remove-comparison").addEventListener("click", () => stopB());
   colourSel.addEventListener("change", () => {
     legend();
     refresh = true;
@@ -826,7 +830,9 @@ async function main() {
       c.stroke();
       c.font = `${12 * scale}px system-ui, sans-serif`;
       c.textBaseline = "bottom";
-      for (const [x, label] of [[0, text("label-a")], [viewA.width, text("label-b")]] as [number, string][]) {
+      const labelA = `A · ${chosen("example")} · ${releaseText(A.cfg)}`;
+      const labelB = `B · ${chosen("compare-b")} · ${releaseText(B.cfg)}`;
+      for (const [x, label] of [[0, labelA], [viewA.width, labelB]] as [number, string][]) {
         const w = c.measureText(label).width + 14 * scale;
         c.fillStyle = rgb(t.surface);
         c.fillRect(x + 10 * scale, canvas.height - 34 * scale, w, 22 * scale);
