@@ -120,7 +120,7 @@ All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring 
 
 ## 8. Work packages and status
 
-Status as of 2026-12-21 (PRs #1–#30).
+Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the simplification epic (`docs/EPIC-SIMPLIFY.md`).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
