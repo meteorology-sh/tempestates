@@ -376,3 +376,22 @@ fn bad_configs_are_rejected() {
     assert!(cfg.validate().is_err());
     assert!(Config::from_json("{\"seed\": 1}").is_err());
 }
+
+#[test]
+fn w_at_release_is_the_updraft_at_the_source_when_the_burn_starts() {
+    // The storm starts away from the origin and moves; the source is relative to its centre.
+    let mut cfg = Config::from_json(include_str!("../../../examples/v0-baseline.json")).unwrap();
+    cfg.storm.center = [1500.0, -700.0];
+    cfg.source.position = [1200.0, 900.0, 800.0];
+    cfg.particles = 50;
+    let (s, r, top) = (&cfg.storm, cfg.storm.updraft_radius, cfg.storm.top);
+    let d2 = 1200.0_f64.powi(2) + 900.0_f64.powi(2);
+    let want = s.w_max * (-d2 / (r * r)).exp() * (std::f64::consts::PI * 800.0 / top).sin();
+    let mut sim = Sim::new(cfg).unwrap();
+    sim.run();
+    let got = sim.summary().w_at_release_m_s;
+    assert!(
+        (got - want).abs() < 1e-9 * want.abs().max(1.0),
+        "{got} vs {want}"
+    );
+}

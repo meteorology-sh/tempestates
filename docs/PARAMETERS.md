@@ -227,6 +227,24 @@ The observed Midland case on a 500 m grid around the best point of `sweep-v1-maf
 
 All of this follows from the prescribed updraft: a Gaussian of radius 3 km (±20 %) peaking at 20 m/s (±25 %), both unsourced. The answer to "where" is therefore only as good as that shape at cloud base, which is what validation has to test first (PLAN.md §6). The model also has no reason an aircraft could not fly on the axis (turbulence, hail, icing), which Texas practice may reflect.
 
+### Midland with the updraft seen on Texas seeding flights (`sweep-v1-maf-20250804-texarc`)
+
+The only change from `sweep-v1-maf-20250804` is the updraft strength. The placeholder storm (`w_max` 20 m/s) has 11.8 m/s on the axis at Midland's cloud base. The TEXARC '96 seeding logs (`twdb1996texarc`) report cloud-base updrafts under West Texas seeding targets of about 500 ft/min (2.5 m/s), with momentary maxima of 1,000 ft/min (5.1 m/s), and in a case that grew to 52 dBZ "the updrafts through all of the clouds were relatively brief and rarely exceeded 1,000 ft/min. This was the case at cloud base as well" (printed pp. 52, 54, 56, 64, 89–90; checked against the report text). Here `w_max` is 6.1 m/s, perturbed by a factor 0.69 to 1.41, so the axis updraft at cloud base is drawn between 2.5 and 5.1 m/s. Updraft radius, perturbations, and grid are unchanged (radius still unsourced).
+
+| Result (cloud-base releases, 6 members) | Placeholder storm | Observed-strength storm |
+|---|---|---|
+| Best release | On the axis | 2 km north of the axis, in every member that delivers |
+| Half the flare in the window at the best point | 2.8–4.0 min | 8.4–14.3 min in five members; one member never |
+| On the axis | Every member, 2.8–4.0 min | Two members, 8.8 and 10.5 min |
+| Members that get half the flare into the window anywhere in 30 min | 6 | 5 |
+| Updraft felt at the best release (mean, min–max over members) | 11.8 m/s on the axis | 2.2 m/s (1.6–3.3), about 430 ft/min |
+
+**Why the best point moves.** Above Midland's cloud base the storm-relative wind blows from the north at 4 to 14 m/s. In a weak updraft the agent takes 10 min or more to rise the 3 to 4.7 km to the window on the updraft axis, and the wind carries it several kilometres meanwhile, so a release on the axis is blown out of the column before it gets there. A release 2 km upwind drifts across the column while it rises. In the placeholder storm the agent rises fast enough that the wind barely matters.
+
+**What the felt updraft says.** Felt updraft at the release point predicts delivery poorly in this storm: 4 km north of the axis the felt updraft is only 0.6 m/s (below the 300 ft/min ignition rule of `laroche2017texas`), yet five members get half the flare into the window there, while on the axis (3.5 m/s) four members do not. Where the agent goes depends more on the wind between cloud base and the window than on the updraft at the release point.
+
+**What this rests on.** The updraft is an upright column, and the environmental wind acts inside it. A real weak updraft in this shear would tilt, and the air rising in it would not be blown out the way the model's agent is. Releasing upwind of the mid-level core is what an upright column needs in order to imitate a tilted one, so the direction of the answer (release upshear, as `wctma2002ops` and `twdb1996texarc` describe) may hold while the 2 km offset is a property of the model. Testing that needs a storm whose updraft is dynamically consistent (PLAN.md §6).
+
 ### The same case on HRRR (`v1-maf-20250804-hrrr`, `sweep-v1-maf-20250804-hrrr`)
 
 ```sh

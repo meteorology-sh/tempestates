@@ -58,6 +58,7 @@ export const METRIC_INFO: Record<string, MetricInfo> = {
   "near_best.frac_ingested": NEAR("ingestion"),
   "near_best.lifecycle.frac_ingested_first_half_life": NEAR("ingestion in the cloud's first half-life"),
   time_to_half_in_window_s: { label: "time until half the flare is in the window", unit: "min", k: 1 / 60, digits: 1 },
+  w_at_release_m_s: { label: "updraft at the release point when the burn starts", unit: "m/s", k: 1, digits: 1 },
   frac_ingested: FRACTION("ingested by the updraft"),
   frac_reached_window: FRACTION("reached the window in cloud"),
   time_to_window_p50_s: { label: "time to the window, median", unit: "min", k: 1 / 60, digits: 1 },
@@ -169,6 +170,8 @@ interface PanelBox {
   spec: PanelSpec;
   nCols: number;
   nRows: number;
+  /** Room for the title before the next panel or the canvas edge, px. */
+  titleW: number;
 }
 
 /** Draws a grid of panels on a 2D canvas and maps the pointer back to a release point. */
@@ -220,7 +223,8 @@ export class MapView {
           w = cell * nCols;
           h = cell * nRows;
         }
-        const box = { x: ci * colW + pad.l, y: y0 + pad.t, w, h, spec, nCols, nRows };
+        const titleW = colW - pad.l - 8;
+        const box = { x: ci * colW + pad.l, y: y0 + pad.t, w, h, spec, nCols, nRows, titleW };
         this.boxes.push(box);
         this.drawPanel(box);
       });
@@ -249,7 +253,7 @@ export class MapView {
     ctx.font = "12px system-ui, sans-serif";
     ctx.fillStyle = "#d7dde5";
     ctx.textAlign = "left";
-    ctx.fillText(title, b.x, b.y - 8);
+    ctx.fillText(fitText(ctx, title, b.titleW), b.x, b.y - 8);
 
     for (let row = 0; row < b.nRows; row++) {
       for (let col = 0; col < b.nCols; col++) {
@@ -482,4 +486,12 @@ export function soundingKind(source: string | undefined): string | null {
   if (source.startsWith("observed:")) return "observed";
   if (source.startsWith("model: HRRR")) return "HRRR model";
   return "external";
+}
+
+/** `text`, cut with an ellipsis to fit `maxW` px in the current font. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let n = text.length;
+  while (n > 1 && ctx.measureText(text.slice(0, n) + "…").width > maxW) n--;
+  return text.slice(0, n) + "…";
 }

@@ -8,6 +8,7 @@ import downdraftMapUrl from "../../examples/maps/sweep-v1-wk82-downdraft.map.jso
 import mafMapUrl from "../../examples/maps/sweep-v1-maf-20250804.map.json?url";
 import mafHrrrMapUrl from "../../examples/maps/sweep-v1-maf-20250804-hrrr.map.json?url";
 import mafFineMapUrl from "../../examples/maps/sweep-v1-maf-20250804-fine.map.json?url";
+import mafTexarcMapUrl from "../../examples/maps/sweep-v1-maf-20250804-texarc.map.json?url";
 import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, rampCss, ResponseMap, severeExceeded, soundingKind } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -20,6 +21,7 @@ export const MAP_EXAMPLES: Record<string, string> = {
   "sweep-v1-maf-20250804": mafMapUrl,
   "sweep-v1-maf-20250804-hrrr": mafHrrrMapUrl,
   "sweep-v1-maf-20250804-fine": mafFineMapUrl,
+  "sweep-v1-maf-20250804-texarc": mafTexarcMapUrl,
 };
 
 const MAP_LABELS: Record<string, string> = {
@@ -30,6 +32,7 @@ const MAP_LABELS: Record<string, string> = {
   "sweep-v1-maf-20250804": "V1 · observed sounding, Midland 2025-08-04 00 UTC",
   "sweep-v1-maf-20250804-hrrr": "V1 · HRRR model sounding, Midland 2025-08-04 00 UTC (same grid)",
   "sweep-v1-maf-20250804-fine": "V1 · observed Midland sounding, 500 m grid around the best release",
+  "sweep-v1-maf-20250804-texarc": "V1 · observed Midland sounding, cloud-base updraft from Texas seeding flights (same grid)",
 };
 
 /** Metrics shown in the readout for every point, when the map has them. */
@@ -39,6 +42,7 @@ const READOUT = [
   "near_best.frac_ingested",
   "near_best.lifecycle.frac_ingested_first_half_life",
   "time_to_half_in_window_s",
+  "w_at_release_m_s",
   "frac_ingested",
   "frac_reached_window",
   "time_to_window_p50_s",
@@ -197,6 +201,14 @@ export class MapMode {
     if (p?.get("point")) this.view.selected = { map, i: Number(p.get("point")) };
     this.describe();
     this.redraw();
+    // `mapb=<example>` opens a second example map beside this one.
+    const b = p?.get("mapb");
+    if (b && MAP_EXAMPLES[b]) {
+      fetch(MAP_EXAMPLES[b])
+        .then((r) => r.json())
+        .then((j) => this.setB(check(j), MAP_LABELS[b] ?? b))
+        .catch((e) => this.error(e));
+    }
   }
 
   private setB(map: ResponseMap, name: string) {

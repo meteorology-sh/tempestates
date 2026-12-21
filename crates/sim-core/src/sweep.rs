@@ -404,6 +404,7 @@ pub const METRICS: &[&str] = &[
     "sinks.outflow",
     "sinks.ever_in_downdraft",
     "time_to_half_in_window_s",
+    "w_at_release_m_s",
 ];
 
 /// The metrics of one run, in the order of [`METRICS`].
@@ -450,6 +451,7 @@ pub fn metrics_of(s: &Summary) -> RunMetrics {
         s.sinks.outflow,
         s.sinks.ever_in_downdraft,
         v1.and_then(|v| v.time_to_half_in_window_s),
+        Some(s.w_at_release_m_s),
     ]
 }
 
