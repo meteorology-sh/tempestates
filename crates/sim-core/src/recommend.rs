@@ -1616,11 +1616,19 @@ fn recommend(
             "You marked the cell as decaying.".to_string(),
         )
     } else {
+        // The plume model takes the cell as given; a sounding with no CAPE grows none.
+        let no_cape = setting.cape_j_kg.is_some_and(|c| c < 1.0);
         (
             Decision::Go,
             format!(
                 "At least {min_share} of the flare is expected to reach the seeding level, \
-                 allowing for your position error."
+                 allowing for your position error.{}",
+                if no_cape {
+                    " CAPE in this sounding is 0 J/kg: the answer holds for a growing cell you \
+                     see on radar."
+                } else {
+                    ""
+                }
             ),
         )
     };

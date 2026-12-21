@@ -1,6 +1,6 @@
 # Simplification epic: where to light the flare
 
-Status: accepted 2026-12-21 (decisions D1–D7 below); S1–S7 done 2026-12-21; S8 not started. Research (`research/PLAN.md`) stays paused until Nathan resumes it.
+Status: accepted 2026-12-21 (decisions D1–D7 below); S1–S8 done 2026-12-21. Research (`research/PLAN.md`) stays paused until Nathan resumes it.
 
 ## Purpose
 
@@ -72,7 +72,7 @@ The 3D plume, the response-map metrics, the dose field, ensemble statistics, act
 | S5 | Done: the research tools moved to `research.html`, linked from the operator page; the browser check passes on both pages and compares the operator page's answers with the committed native answers |
 | S6 | Done: the README opens with the operator's how-to (start the page, make today's case with `data-prep ... --case`, enter the cell and drone, read the answer); the research documents are in `docs/research/` |
 | S7 | Done: see D7 |
-| S8 | Not started |
+| S8 | Done: `data_prep::grib2` and `hrrr::ColumnBuilder` decode the records in WebAssembly; the page reads each record only as far as the column's grid point (about 87 MB at Midland, 10 to 30 s); the Midland column equals the eccodes column line for line, natively and on the page |
 
 ## Decisions
 

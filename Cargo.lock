@@ -233,6 +233,7 @@ dependencies = [
 name = "sim-wasm"
 version = "0.1.0"
 dependencies = [
+ "data-prep",
  "serde_json",
  "sim-core",
  "wasm-bindgen",

@@ -351,3 +351,212 @@ pub fn source_note(c: &Column, env: &Environment, max_z: f64) -> String {
         env.below_surface,
     )
 }
+
+/// The column's name for a `wrfprs` record, from its `.idx` variable and level: eccodes
+/// short name, type of level, and level, as `scripts/hrrr-column.mjs` writes them. `None`
+/// for a record the column does not use.
+pub fn record_key(name: &str, level: &str) -> Option<(&'static str, &'static str, f64)> {
+    if let Some(mb) = level.strip_suffix(" mb") {
+        let p: f64 = mb.parse().ok()?;
+        let short = match name {
+            "HGT" => "gh",
+            "TMP" => "t",
+            "DPT" => "dpt",
+            "UGRD" => "u",
+            "VGRD" => "v",
+            _ => return None,
+        };
+        return Some((short, "isobaricInhPa", p));
+    }
+    Some(match (name, level) {
+        ("PRES", "surface") => ("sp", "surface", 0.0),
+        ("HGT", "surface") => ("orog", "surface", 0.0),
+        ("TMP", "2 m above ground") => ("2t", "heightAboveGround", 2.0),
+        ("DPT", "2 m above ground") => ("2d", "heightAboveGround", 2.0),
+        ("UGRD", "10 m above ground") => ("10u", "heightAboveGround", 10.0),
+        ("VGRD", "10 m above ground") => ("10v", "heightAboveGround", 10.0),
+        ("CAPE", "surface") => ("cape", "surface", 0.0),
+        ("HGT", "level of adiabatic condensation from sfc") => ("gh", "adiabaticCondensation", 0.0),
+        ("HGT", "equilibrium level") => ("gh", "equilibrium", 0.0),
+        _ => return None,
+    })
+}
+
+/// A column built from the GRIB2 records of one HRRR `wrfprs` file, as the operator page
+/// reads them from NOAA's archive. Records may arrive in any order; each is decoded at the
+/// grid point nearest the requested one, found on the first record.
+#[derive(Debug, Clone)]
+pub struct ColumnBuilder {
+    source_url: String,
+    cycle: String,
+    fhour: u32,
+    requested: (f64, f64),
+    grid: Option<crate::grib2::Lambert>,
+    nearest: Option<(usize, (f64, f64), f64)>,
+    /// (position in the file, record).
+    records: Vec<(u32, Record)>,
+}
+
+/// Round to `d` decimals and print as JavaScript prints a number (no trailing zeros).
+fn short(x: f64, d: usize) -> String {
+    let s = format!("{x:.d$}");
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        s
+    };
+    if s == "-0" {
+        "0".into()
+    } else {
+        s
+    }
+}
+
+/// `%.9g`, as `grib_get -F %.9g` prints a value.
+pub fn g9(x: f64) -> String {
+    if x == 0.0 {
+        return "0".into();
+    }
+    let e = format!("{x:.8e}");
+    let (m, exp) = e.split_once('e').unwrap_or((&e, "0"));
+    let exp: i32 = exp.parse().unwrap_or(0);
+    let trim = |s: &str| {
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            s.to_string()
+        }
+    };
+    if (-4..9).contains(&exp) {
+        let d = (8 - exp) as usize;
+        trim(&format!("{x:.d$}"))
+    } else {
+        format!(
+            "{}e{}{:02}",
+            trim(m),
+            if exp < 0 { '-' } else { '+' },
+            exp.abs()
+        )
+    }
+}
+
+impl ColumnBuilder {
+    /// `cycle` as YYYY-MM-DDTHH.
+    pub fn new(source_url: &str, cycle: &str, fhour: u32, lat: f64, lon: f64) -> Self {
+        ColumnBuilder {
+            source_url: source_url.to_string(),
+            cycle: cycle.to_string(),
+            fhour,
+            requested: (lat, lon),
+            grid: None,
+            nearest: None,
+            records: Vec::new(),
+        }
+    }
+
+    /// The grid index of the column's point, once the first record is in.
+    pub fn index(&self) -> Option<usize> {
+        self.nearest.map(|n| n.0)
+    }
+
+    /// How many leading bytes of a record are needed to read the column's point, given
+    /// its first `prefix.len()` bytes. When the prefix is too short to tell, the answer is
+    /// a longer prefix to ask with again; at or under `prefix.len()`, the prefix is enough
+    /// for [`ColumnBuilder::add`]. The first record sets the grid and the point.
+    pub fn needed(&mut self, prefix: &[u8]) -> Result<usize, String> {
+        match crate::grib2::Message::read(prefix) {
+            // Still inside sections 0 to 6.
+            Err(_) => crate::grib2::needed_len(prefix, 0),
+            Ok(m) => {
+                let index = self.grid_of(&m)?;
+                crate::grib2::needed_len(prefix, index)
+            }
+        }
+    }
+
+    fn grid_of(&mut self, m: &crate::grib2::Message) -> Result<usize, String> {
+        match self.grid {
+            None => {
+                let (lat, lon) = self.requested;
+                let near = m
+                    .grid
+                    .nearest(lat, lon)
+                    .ok_or_else(|| format!("{lat}, {lon} is outside the HRRR grid"))?;
+                self.grid = Some(m.grid);
+                self.nearest = Some(near);
+                Ok(near.0)
+            }
+            Some(g) if g == m.grid => Ok(self.nearest.map_or(0, |n| n.0)),
+            Some(_) => Err("a record on another grid".into()),
+        }
+    }
+
+    /// Add the record at position `order` in the file, named by its `.idx` variable and
+    /// level, from its bytes (all of them, or as many as [`crate::grib2::needed_len`] asks).
+    pub fn add(&mut self, order: u32, name: &str, level: &str, bytes: &[u8]) -> Result<(), String> {
+        let (short_name, type_of_level, lv) = record_key(name, level)
+            .ok_or_else(|| format!("{name} at {level} is not a column record"))?;
+        let m =
+            crate::grib2::Message::read(bytes).map_err(|e| format!("{name} at {level}: {e}"))?;
+        let index = self.grid_of(&m)?;
+        let value = m
+            .value_at(index)
+            .map_err(|e| format!("{name} at {level}: {e}"))?
+            .ok_or_else(|| format!("{name} at {level} is missing at the column's point"))?;
+        // The text the column file holds, so that a column built here reads as one written
+        // by scripts/hrrr-column.mjs.
+        let value: f64 = g9(value).parse().map_err(|_| "value".to_string())?;
+        self.records.retain(|(o, _)| *o != order);
+        self.records.push((
+            order,
+            Record {
+                short_name: short_name.into(),
+                type_of_level: type_of_level.into(),
+                level: lv,
+                value,
+            },
+        ));
+        Ok(())
+    }
+
+    /// The column file text (`# tempestates HRRR column v1`).
+    pub fn tsv(&self) -> Result<String, String> {
+        let g = self.grid.ok_or("no records yet")?;
+        let (index, (lat, lon), d) = self.nearest.ok_or("no records yet")?;
+        let mut recs: Vec<&(u32, Record)> = self.records.iter().collect();
+        recs.sort_by_key(|r| r.0);
+        let mut out = format!(
+            "# tempestates HRRR column v1\n# source {}\n# cycle {} fhour {}\n# requested {} {}\n\
+             # nearest {} {} distance_km {} index {index}\n\
+             # grid lambert LoV {} Latin1 {} Latin2 {} uvRelativeToGrid {}\n\
+             shortName\ttypeOfLevel\tlevel\tvalue\n",
+            self.source_url,
+            self.cycle,
+            self.fhour,
+            self.requested.0,
+            self.requested.1,
+            short(lat, 2),
+            short(lon, 2),
+            short(d, 2),
+            g.lov_deg,
+            g.latin1_deg,
+            g.latin2_deg,
+            u8::from(g.uv_relative_to_grid),
+        );
+        for (_, r) in recs {
+            out.push_str(&format!(
+                "{}\t{}\t{}\t{}\n",
+                r.short_name,
+                r.type_of_level,
+                r.level,
+                g9(r.value)
+            ));
+        }
+        Ok(out)
+    }
+
+    /// The column, as [`parse`] reads the text.
+    pub fn column(&self) -> Result<Column, String> {
+        parse(&self.tsv()?)
+    }
+}

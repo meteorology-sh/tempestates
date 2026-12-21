@@ -1,13 +1,16 @@
 // Operator page: a case in, where and when to light the flare out. The engine computes
 // the answer in a worker (recommendworker.ts); this file fills the form from a case,
-// builds the case from the form, and shows the answer. URL parameters: `case` (an example
-// id), `advanced=1`, `run=1` (compute on load), `threads=N`.
+// builds the case from the form, and shows the answer; hrrrworker.ts reads an HRRR
+// sounding from NOAA's archive. URL parameters: `case` (an example id), `advanced=1`,
+// `run=1` (compute on load), `threads=N`, and `hrrr=1` to fetch the HRRR sounding on load
+// at `lat`, `lon` and `at` (an ISO time; default now).
 
 import mafCase from "../../examples/cases/maf-20250804.case.json?raw";
 import mafHrrrCase from "../../examples/cases/maf-20250804-hrrr.case.json?raw";
 import wk82Case from "../../examples/cases/wk82.case.json?raw";
 import { drawAnswerMap } from "./answermap";
 import type { Case, Choice, Direction, Flare, LatLon, Rec } from "./rectypes";
+import type { FromHrrrWorker, ToHrrrWorker } from "./hrrrworker";
 import type { FromRecommendWorker, ToRecommendWorker } from "./recommendworker";
 
 const FT = 0.3048;
@@ -90,6 +93,8 @@ function fillExamples(): void {
   for (const ex of EXAMPLES) sel.add(new Option(ex.label, ex.id));
   sel.add(new Option("Opened file", "file"));
   sel.options[sel.options.length - 1].hidden = true;
+  sel.add(new Option("HRRR sounding", "hrrr"));
+  sel.options[sel.options.length - 1].hidden = true;
 }
 
 function fillFlares(): void {
@@ -129,6 +134,92 @@ function loadCase(c: Case): void {
   setNum("max-shear-kt", c.severe_limits?.max_bulk_shear_0_6km_m_s != null ? c.severe_limits.max_bulk_shear_0_6km_m_s / KT : undefined);
   $("case-source").textContent = `Case: ${c.name}. Ground elevation comes with the case.`;
 }
+
+// ---- HRRR sounding ----------------------------------------------------------------------
+
+const hrrrWorker = new Worker(new URL("./hrrrworker.ts", import.meta.url), { type: "module" });
+let hrrrId = 0;
+/** The radar motion and updraft position the operator entered before the fetch: the
+ * fetched case keeps them (otherwise its motion is the model's mean 0–6 km wind). */
+let hrrrKeep: { motion?: [number, number]; position?: LatLon } = {};
+const mb = (n: number) => `${(n / 1e6).toFixed(0)} MB`;
+
+function hrrrBusy(on: boolean): void {
+  $<HTMLButtonElement>("hrrr-fetch").disabled = on;
+  $<HTMLButtonElement>("hrrr-fetch").textContent = on ? "Fetching…" : "Fetch the HRRR sounding";
+  $<HTMLProgressElement>("hrrr-progress").hidden = !on;
+}
+
+function hrrrStatus(text: string, error = false): void {
+  const p = $("hrrr-status");
+  p.textContent = text;
+  p.classList.toggle("text-error", error);
+  p.setAttribute("role", error ? "alert" : "status");
+}
+
+function fetchHrrr(): void {
+  const lat = num("hrrr-lat") ?? num("cell-lat");
+  const lon = num("hrrr-lon") ?? num("cell-lon");
+  if (lat == null || lon == null) {
+    hrrrStatus("Enter a latitude and longitude, or the updraft's under Cell.", true);
+    return;
+  }
+  const t = input("hrrr-time").value;
+  const valid = t ? new Date(t) : new Date();
+  if (Number.isNaN(valid.getTime())) {
+    hrrrStatus("The time is not a date and time.", true);
+    return;
+  }
+  const template = buildCase();
+  const has = (...ids: string[]) => ids.some((id) => edited.has(id));
+  hrrrKeep = {
+    motion: has("motion-dir", "motion-kt") ? template.cell.motion_m_s : undefined,
+    position: has("cell-lat", "cell-lon") ? template.cell.position : undefined,
+  };
+  hrrrBusy(true);
+  $<HTMLProgressElement>("hrrr-progress").value = 0;
+  hrrrStatus("Finding the newest model run…");
+  const m: ToHrrrWorker = { type: "fetch", id: ++hrrrId, lat, lon, valid: valid.getTime(), template: JSON.stringify(template) };
+  hrrrWorker.postMessage(m);
+}
+
+hrrrWorker.onmessage = (e: MessageEvent<FromHrrrWorker>) => {
+  const m = e.data;
+  if (m.id !== hrrrId) return;
+  switch (m.type) {
+    case "cycle":
+      hrrrStatus(`Model run ${m.label.replace("T", " ")} UTC, ${m.fhour === 0 ? "analysis" : `${m.fhour} h forecast`}: reading…`);
+      break;
+    case "progress":
+      $<HTMLProgressElement>("hrrr-progress").value = m.records / m.of;
+      hrrrStatus(`${m.records} of ${m.of} records, ${mb(m.bytes)}`);
+      break;
+    case "done": {
+      hrrrBusy(false);
+      const c = JSON.parse(m.caseJson) as Case;
+      if (hrrrKeep.motion) c.cell.motion_m_s = hrrrKeep.motion;
+      if (hrrrKeep.position) c.cell.position = hrrrKeep.position;
+      loadCase(c);
+      const sel = $<HTMLSelectElement>("case");
+      const opt = [...sel.options].find((o) => o.value === "hrrr")!;
+      opt.textContent = c.name;
+      sel.value = "hrrr";
+      hrrrStatus(`Read ${mb(m.bytes)} in ${(m.ms / 1000).toFixed(0)} s.`);
+      if (!hrrrKeep.motion) $("case-source").textContent += " Cell motion is the model's mean 0–6 km wind: enter the radar track.";
+      $("error").hidden = true;
+      markStale();
+      (window as unknown as { __hrrr: unknown }).__hrrr = { tsv: m.tsv, cycle: m.cycle, bytes: m.bytes, ms: m.ms };
+      document.body.dataset.hrrr = "ready";
+      if (params.get("hrrr") === "1" && params.get("run") === "1" && !answer) void run();
+      break;
+    }
+    case "error":
+      hrrrBusy(false);
+      hrrrStatus(m.message, true);
+      document.body.dataset.hrrr = "error";
+      break;
+  }
+};
 
 function latLon(latId: string, lonId: string): LatLon | undefined {
   const lat = num(latId), lon = num(lonId);
@@ -505,11 +596,23 @@ $("inputs").addEventListener("submit", (e) => {
 });
 $("inputs").addEventListener("input", (e) => {
   const id = (e.target as HTMLElement).id;
-  if (id === "case-file" || id === "case") return;
+  if (id === "case-file" || id === "case" || id.startsWith("hrrr-")) return;
   if (id) edited.add(id);
   markStale();
 });
 input("advanced-toggle").addEventListener("change", applyAdvanced);
+$("hrrr-fetch").addEventListener("click", fetchHrrr);
+{
+  // The current hour, on this computer's clock.
+  const at = params.get("at") ? new Date(params.get("at")!) : new Date();
+  const t = Number.isNaN(at.getTime()) ? new Date() : at;
+  const p = (n: number) => String(n).padStart(2, "0");
+  input("hrrr-time").value = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:00`;
+  for (const k of ["lat", "lon"] as const) {
+    const v = params.get(k);
+    if (v) input(`hrrr-${k}`).value = v;
+  }
+}
 input("map-error").addEventListener("change", drawMap);
 $("save-case").addEventListener("click", () => download("case.json", JSON.stringify(buildCase(), null, 2) + "\n"));
 $("save-answer").addEventListener("click", () => answer && download("answer.json", JSON.stringify(answer, null, 2) + "\n"));
@@ -519,4 +622,5 @@ function markStale(): void {
   if (answer) $("stale").hidden = false;
 }
 
-if (params.get("run") === "1") void run();
+if (params.get("hrrr") === "1") fetchHrrr();
+else if (params.get("run") === "1") void run();

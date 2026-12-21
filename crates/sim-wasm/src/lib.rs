@@ -134,3 +134,61 @@ impl Recommender {
             .map(|r| serde_json::to_string(r).expect("a recommendation serialises"))
     }
 }
+
+/// One HRRR column read from NOAA's archive record by record (`data_prep::hrrr`). The page
+/// fetches each record's leading bytes, asks [`HrrrColumn::needed`] how many it needs for
+/// the column's point, and adds the record once it has them.
+#[wasm_bindgen]
+pub struct HrrrColumn {
+    inner: data_prep::hrrr::ColumnBuilder,
+}
+
+#[wasm_bindgen]
+impl HrrrColumn {
+    /// `cycle` as YYYY-MM-DDTHH; `fhour` the forecast hour of the file at `source_url`.
+    #[wasm_bindgen(constructor)]
+    pub fn new(source_url: &str, cycle: &str, fhour: u32, lat: f64, lon: f64) -> HrrrColumn {
+        HrrrColumn {
+            inner: data_prep::hrrr::ColumnBuilder::new(source_url, cycle, fhour, lat, lon),
+        }
+    }
+
+    /// Whether the column reads the `.idx` record `name` at `level`.
+    pub fn wants(name: &str, level: &str) -> bool {
+        data_prep::hrrr::record_key(name, level).is_some()
+    }
+
+    /// Bytes needed from the start of a record, given its first bytes; at or under
+    /// `prefix.length`, add the record.
+    pub fn needed(&mut self, prefix: &[u8]) -> Result<f64, JsError> {
+        self.inner
+            .needed(prefix)
+            .map(|n| n as f64)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Add record number `order` of the file (its `.idx` line), from its leading bytes.
+    pub fn add(
+        &mut self,
+        order: u32,
+        name: &str,
+        level: &str,
+        bytes: &[u8],
+    ) -> Result<(), JsError> {
+        self.inner
+            .add(order, name, level, bytes)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// The column file text.
+    pub fn tsv(&self) -> Result<String, JsError> {
+        self.inner.tsv().map_err(|e| JsError::new(&e))
+    }
+}
+
+/// An operator case from an HRRR column file, with `case_template` supplying everything
+/// but the sounding, wind, ground elevation and cell motion (`data_prep::case_from_hrrr`).
+#[wasm_bindgen]
+pub fn hrrr_case(case_template: &str, column_tsv: &str, name: &str) -> Result<String, JsError> {
+    data_prep::case_from_hrrr(case_template, column_tsv, name).map_err(|e| JsError::new(&e))
+}

@@ -247,3 +247,5 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #32 | Operator answer in the engine (S1, S2): case, search, zone, comparison, decision, text; `tempestates recommend`; `Recommender` in WebAssembly |
 | #33 | Operator page (S3–S5) with the Advanced switch; the research tools move to `research.html` |
 | #34 | Operator how-to in the README; `data-prep ... --case` writes today's case; research documents move to `docs/research/` |
+| #35 | Operator plan and margin (S7): the plan maximises the share expected over the position error; margins, offsets, and getting ahead of the cell against releasing under the updraft |
+| #36 | HRRR sounding on the operator page (S8): GRIB2 reader in WebAssembly, records read only as far as the grid point from NOAA's archive |

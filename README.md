@@ -6,22 +6,24 @@ tempestates tells a drone operator where and when to light a silver iodide seedi
 
 **1. Start the page** (setup in "Open it in the browser" below): `cd viewer && npm run dev`, then open http://localhost:5173/.
 
-**2. Make today's case.** A case holds the sounding for the place and time, the storm settings, and the drone and search settings. From an HRRR model column (any place in the HRRR domain, about 15 s):
+**2. Fetch today's sounding.** Under **Sounding**, enter the latitude and longitude (blank uses the updraft's, under **Cell**) and the time on this computer's clock (the current hour by default), and press **Fetch the HRRR sounding**. The page reads NOAA's HRRR model at the nearest 3 km grid point from its archive on AWS (`noaa-hrrr-bdp-pds`): the analysis for that hour if it is out, else the forecast from the newest run, up to 18 h ahead. It reads about 90 MB and takes 10 to 30 s. The case keeps the storm, drone, and flare settings on the page, and the radar motion and updraft position if you entered them; otherwise the cell motion is the model's mean 0–6 km wind until you enter the radar track. **Save case** keeps it.
+
+A case can also be made offline, from an HRRR column or a radiosonde (a station's IGRA v2 file from NOAA NCEI; `data-y2d/` holds the current year):
 
 ```sh
 node scripts/hrrr-column.mjs --cycle 2026-06-01T18 --fhour 0 --lat 31.94 --lon -102.19 -o column.tsv
 cargo run --release -p data-prep -- hrrr-config column.tsv --case examples/cases/maf-20250804.case.json --name "HRRR at Midland, 2026-06-01 18 UTC" -o today.case.json
 ```
 
-or from a radiosonde (a station's IGRA v2 file from NOAA NCEI; `data-y2d/` holds the current year):
+
 
 ```sh
 cargo run --release -p data-prep -- igra2-config USM00072265-data.txt --at 2026-06-01T00 --case examples/cases/maf-20250804.case.json -o today.case.json
 ```
 
-The case takes the storm settings, the drone default, and the search from the example case, and the ground elevation from the sounding.
+That case takes the storm settings, the drone default, and the search from the example case, and the ground elevation from the sounding; open it on the page with **Or open a case file**.
 
-**3. Enter the cell and the drone.** On the page, open the case file. Set the cell's motion from the radar track (the direction it moves toward and its speed in knots): the answer depends on it most. Set the stage (growing, mature, decaying), if known the updraft's latitude and longitude, and the position error: how far the updraft may be from where you think it is (1,000 m by default). Set the drone's ceiling in feet above sea level (18,000 ft by default, the floor of Class A airspace) and, if wanted, its range and launch point. Choose the flare. Press **Find the release point**: a few seconds.
+**3. Enter the cell and the drone.** Set the cell's motion from the radar track (the direction it moves toward and its speed in knots): the answer depends on it most. Set the stage (growing, mature, decaying), if known the updraft's latitude and longitude, and the position error: how far the updraft may be from where you think it is (1,000 m by default). Set the drone's ceiling in feet above sea level (18,000 ft by default, the floor of Class A airspace) and, if wanted, its range and launch point. Choose the flare. Press **Find the release point**: about half a minute.
 
 **4. Read the answer.**
 

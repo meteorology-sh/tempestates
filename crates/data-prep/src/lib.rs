@@ -6,6 +6,7 @@
 //! runs offline and writes small JSON files.
 
 pub mod environment;
+pub mod grib2;
 pub mod hrrr;
 pub mod igra2;
 
@@ -181,4 +182,28 @@ pub fn build_case(
     let text = ordered_json(&v);
     sim_core::Case::from_json(&text).map_err(|e| format!("built case: {e}"))?;
     Ok(text)
+}
+
+/// An operator case from an HRRR column file, as `data-prep hrrr-config <column> --case
+/// <template> --name <name>` writes it with its defaults: levels up to 16 km above the
+/// model surface, the template's release, and the cell motion set to the mean 0–6 km wind
+/// (the operator then sets the radar motion). The operator page calls this after reading
+/// the column from NOAA's archive.
+pub fn case_from_hrrr(case_template: &str, column_tsv: &str, name: &str) -> Result<String, String> {
+    const MAX_Z: f64 = 16000.0;
+    let c = hrrr::parse(column_tsv)?;
+    let env = hrrr::environment(&c, MAX_Z)?;
+    let source = hrrr::source_note(&c, &env, MAX_Z);
+    let v: Value =
+        serde_json::from_str(case_template).map_err(|e| format!("case template: {e}"))?;
+    let (u, w) = env.mean_wind(0.0, 6000.0);
+    let opts = BuildOptions {
+        set: Vec::new(),
+        motion: Some([(u * 100.0).round() / 100.0, (w * 100.0).round() / 100.0]),
+        top_m: None,
+        release: Release::Template,
+        source,
+    };
+    let config = build_config(&v["base"].to_string(), &env, &opts)?;
+    build_case(case_template, &config, env.surface_gph_m, name)
 }
