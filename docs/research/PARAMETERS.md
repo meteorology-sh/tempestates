@@ -276,13 +276,16 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 |---|---|---|
 | Drone ceiling | 18,000 ft above sea level by default | The floor of Class A airspace (decision D2); the operator lowers it to the drone's own ceiling |
 | Lowest release height | 105 m above ground | The UAV ignition limit of `miller2024uav` (as in response maps) |
-| Search grid | ±4 km at 1 km spacing; 3 heights, 500 m apart, from cloud base or the ceiling down | Numerical choice (S2): answers in seconds; the comparison below |
+| Search grid | ±4.5 km along and across the cell's track at 750 m; 3 heights, 600 m apart, from cloud base or the ceiling down | Numerical choice (S2, S7): answers in about 15 s natively and 25 s in the browser on this laptop |
 | Storm variations | 4 | Numerical choice (S2) |
 | Particles | 200 per search run, 1000 per comparison run | Numerical choice (S2) |
-| Search time | 1200 s | Choice: a point counts when half the flare reaches the window within 20 min |
-| Platform | Moves with the cell during the burn | Choice: the release is placed relative to the cell |
-| Zone | Points within 10 % of each variation's fastest time in at least half of the variations | `NEAR_BEST` as in response maps; the half is a choice |
-| Confidence | High: ≥ 80 % of variations' fastest points in the zone and a rule's point in it; medium: ≥ 50 % | Decision in docs/EPIC-SIMPLIFY.md |
+| Search time | 1200 s | Choice: the share counts the flare that reaches the window within 20 min of lighting |
+| Platform | Hovers at a fixed point over the ground during the burn | Choice (S7): the operator waits at the point for the cell |
+| Position error | 1000 m by default, uniform over a disc at the release height | Input, unsourced (a literature request is open) |
+| Plan | Highest mean expected share over the disc; ties broken by the share over twice the radius, weight 0.25 | Choice (S7) |
+| Margin | Where the mean share falls below half the plan's | Choice (S7) |
+| Go threshold | 25 % expected at the seeding level | Input, unsourced; the operator sets it under Advanced |
+| Confidence | High: in ≥ 80 % of variations the plan's expected share is ≥ 80 % of the variation's own best, and a rule's point does as well; medium: ≥ 50 % | Decision in docs/EPIC-SIMPLIFY.md |
 | Leading-edge rule | Cloud base, along the motion, where the updraft is 300 ft/min | `laroche2017texas` |
 | Cloud-model rule | 1.75 km ahead of the updraft along the motion, at cloud base | The middle of the 1 to 2.5 km the CM1 check found on the Midland sounding (VALIDATION.md); one case |
 | Cell motion error (`perturb.motion_offset_m_s`) | 2 m/s radius in the example cases | Input, unsourced |
@@ -290,16 +293,9 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 | Storm settings of `wk82` | Those of `v1-wk82` and `sweep-v1-wk82` | Placeholders (section above) |
 | Flare | `twma-agi-27` (Midland cases), `zeus-mk2` (`wk82`) | Flare catalogue; the 60 s burn of `twma-agi-27` is unsourced |
 
-**How fast, and how close to a fuller search (S2).** Native, 8 threads on this laptop. The references use the same variations with 1000 particles and 1800 s per run, on the same grid (A) and on a 500 m grid (B).
+**How fast (S2, S7).** Native, 8 threads on this laptop: `maf-20250804` 14.6 s, `wk82` 7.7 s; in headless Chrome on 8 threads, `maf-20250804` about 25 s. The S2 comparison of the earlier time-ranked search against fuller searches is in the git history (before the S7 change); the S7 search has not been compared with a fuller one yet.
 
-| Case | Fast search | Reference A | Reference B | Release point, fast vs A, B | Zone |
-|---|---|---|---|---|---|
-| `maf-20250804` | 7.1 s | 52 s | 186 s | Same as A; 500 m from B | Fast 4 points, A 5 (the fast 4 among them); 16 of B's 18 points inside the fast zone's squares |
-| `wk82` | 3.9 s | 29 s | 101 s | Same as A and B | Fast and A the same 7 points; all 26 of B's inside the fast zone's squares |
-
-At the release height, the fast and A median times rank the points they both define with Spearman 1.00 (`maf-20250804`, 6 points) and 0.9996 (`wk82`, 60 points).
-
-**What the Midland case says.** Release 2.2 km north-northeast of the updraft at cloud base (9,090 ft above ground), on the cell's left flank, upwind as in the `texarc` map; half the flare reaches the window in about 12 min in three of the four variations. Both independent rules place the release ahead of the cell, to the southeast, and the plume model delivers nothing from either point: the upright column blows the agent out of the updraft there (section above). The confidence is medium.
+**What the Midland case says.** Release on the cell's left flank, 3.4 km north-northeast of the updraft at cloud base (9,090 ft above ground): 1.5 km behind and 3 km left of the updraft centre, upwind of it in the cell's own wind at that height. With the release anywhere within 1 km, about 67 % of the flare is expected at the seeding level (1 % to 100 % over the variations; the narrowest-updraft variation misses). At least half of the point's share still arrives up to 1.9 km ahead, 2.4 km behind, 1.5 km or more left (the search edge), 3.1 km right, and 1,290 ft lower. Getting ahead of the cell delivers 16 %, under the updraft 20 %; both rules' points deliver almost nothing in the plume model, which disagrees with the CM1 check (the upright column; section above). Confidence is medium.
 
 ## Known gaps
 

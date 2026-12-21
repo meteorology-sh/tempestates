@@ -120,10 +120,13 @@ for (const [configPath, goldenPath] of cases) {
   const checks = [
     ["decision", got.decision === want.decision],
     ["release", same(got.release, want.release)],
-    ["zone", same(got.zone, want.zone)],
+    ["expected", same(got.expected, want.expected)],
+    ["margins", same(got.margins, want.margins)],
+    ["offsets", same(got.offsets, want.offsets)],
     ["member_best", same(got.member_best, want.member_best)],
-    ["grid.median_time_s", got.grid.median_time_s.every((t, i) => (t == null) === (want.grid.median_time_s[i] == null) && (t == null || close(t, want.grid.median_time_s[i])))],
-    ...want.guidance.map((g, i) => [`guidance ${g.id}`, same(got.guidance[i].position, g.position) && (g.time_to_half_s == null ? got.guidance[i].time_to_half_s == null : close(got.guidance[i].time_to_half_s.median, g.time_to_half_s.median))]),
+    ["grid.share", same(got.grid.share, want.grid.share)],
+    ["grid.expected", same(got.grid.expected, want.grid.expected)],
+    ...want.choices.map((c, i) => [`choice ${c.id}`, same(got.choices[i].position, c.position) && same(got.choices[i].expected, c.expected) && (c.time_to_half_s == null ? got.choices[i].time_to_half_s == null : close(got.choices[i].time_to_half_s.median, c.time_to_half_s.median))]),
     ["text", same(got.text, want.text)],
   ];
   console.log(`${dir}/recommend_small.case.json (recommendation)`);

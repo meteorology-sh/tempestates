@@ -1,6 +1,6 @@
 {
   "format": "tempestates-case",
-  "version": 1,
+  "version": 2,
   "name": "Weisman-Klemp textbook sounding",
   "ground_elevation_m": 0.0,
   "cell": {

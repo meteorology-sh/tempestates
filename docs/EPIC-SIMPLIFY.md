@@ -1,6 +1,6 @@
 # Simplification epic: where to light the flare
 
-Status: accepted 2026-12-21 (decisions D1–D6 below); S1–S6 done 2026-12-21. Research (`research/PLAN.md`) stays paused until Nathan resumes it.
+Status: accepted 2026-12-21 (decisions D1–D7 below); S1–S7 done 2026-12-21; S8 not started. Research (`research/PLAN.md`) stays paused until Nathan resumes it.
 
 ## Purpose
 
@@ -58,6 +58,8 @@ The 3D plume, the response-map metrics, the dose field, ensemble statistics, act
 | S4 | Answer screen: the table above, the map, the Why panel, and the Advanced section | Nathan reads the answer for a recorded case without help |
 | S5 | Research view: the current three tabs behind a separate address, out of the main navigation | The browser check still passes on the research view |
 | S6 | Operator docs: README "How to use" for the operator; science docs grouped under `docs/research/` | README readable without the science docs |
+| S7 | Plan and margin (2026-12-21 review): the answer allows for not knowing exactly where the updraft is. It compares getting ahead of the cell with releasing under the updraft, and says how far off the release can be in each direction | The plan maximises the expected share over the position error; margins and offsets agree with the share field (tests); the page shows the plan, options, margin, the "if you're off" map and table |
+| S8 | Today's sounding on the page: fetch an HRRR column for a place and time from NOAA's archive on AWS (`noaa-hrrr-bdp-pds`, the bucket `weatherman` reads) and build the case in the browser | The page's column equals the committed eccodes column for the Midland fixture |
 
 ## Status
 
@@ -69,6 +71,8 @@ The 3D plume, the response-map metrics, the dose field, ensemble statistics, act
 | S4 | Done: the answer screen, map, Why panel, and the Advanced section (model comparison, numbers, storm settings, save) |
 | S5 | Done: the research tools moved to `research.html`, linked from the operator page; the browser check passes on both pages and compares the operator page's answers with the committed native answers |
 | S6 | Done: the README opens with the operator's how-to (start the page, make today's case with `data-prep ... --case`, enter the cell and drone, read the answer); the research documents are in `docs/research/` |
+| S7 | Done: see D7 |
+| S8 | Not started |
 
 ## Decisions
 
@@ -81,4 +85,5 @@ Accepted by Nathan on 2026-12-21.
 | D3 | Where the app runs: laptop in the truck, or tablet or phone in the field | Laptop first; tablet layout in S4 |
 | D4 | Units | Feet and knots for altitude and wind, kilometres for distance, with metres alongside |
 | D5 | What sets Go, Hold, No-go | No-go: the release point is outside the drone's envelope, or the cell exceeds severe thresholds Nathan sets (no sourced values exist). Hold: the operator marks the cell as decaying. Go otherwise |
+| D7 | What the answer optimises (Nathan, 2026-12-21: "we're not going to be able to pinpoint it … whether we should get ahead of the storm and let the updraft suck it up, and what happens if we're X, Y, and Z meters off") | The plan is the point with the highest expected share of the flare at the seeding level when the release lands anywhere within the operator's position error (1000 m by default, an input). The drone hovers and lights when the updraft is at the given distance. The answer compares getting ahead of the cell (the best point within 45° ahead of its track) with releasing under the updraft centre, and gives the margin and the share 500 m to 2 km off in each direction and 500 to 2,000 ft up or down. Go needs an expected share of at least 25 % (an input). This replaces D1's zone |
 | D6 | How much of the science the operator sees | The answer screen only; the Advanced switch opens the model comparison and the numbers; the research view holds the rest |

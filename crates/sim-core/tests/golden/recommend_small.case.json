@@ -1,6 +1,6 @@
 {
   "format": "tempestates-case",
-  "version": 1,
+  "version": 2,
   "name": "Midland radiosonde, 2025-08-04 00 UTC",
   "ground_elevation_m": 874.0,
   "cell": {
@@ -1435,8 +1435,10 @@
     "motion_offset_m_s": 2.0
   },
   "search": {
-    "half_width_m": 2000.0,
-    "spacing_m": 1000.0,
+    "ahead_m": 3000.0,
+    "behind_m": 3000.0,
+    "side_m": 3000.0,
+    "spacing_m": 1500.0,
     "levels": 2,
     "members": 3,
     "particles": 60,

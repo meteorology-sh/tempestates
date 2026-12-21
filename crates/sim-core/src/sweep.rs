@@ -614,41 +614,7 @@ impl SweepSpec {
 
     /// Diagnostics of the base environment and the severe screen's verdict.
     pub fn environment(&self) -> Result<Environment, ConfigError> {
-        let probe = {
-            let mut c = self.base.clone();
-            c.particles = 1;
-            Sim::new(c)?
-        };
-        let shear = self.base.bulk_shear_m_s(0.0, 6000.0);
-        let cape = probe.thermo().map(|t| t.cape_j_kg());
-        let lcl = probe.thermo().map(|t| t.lcl_m());
-        let screen = match &self.severe_screen {
-            None => "unset".to_string(),
-            Some(s) => {
-                let mut why = Vec::new();
-                if let (Some(max), Some(c)) = (s.max_cape_j_kg, cape) {
-                    if c > max {
-                        why.push(format!("CAPE {c:.0} J/kg > {max}"));
-                    }
-                }
-                if let Some(max) = s.max_bulk_shear_0_6km_m_s {
-                    if shear > max {
-                        why.push(format!("0-6 km shear {shear:.1} m/s > {max}"));
-                    }
-                }
-                if why.is_empty() {
-                    "passed".to_string()
-                } else {
-                    format!("exceeded: {}", why.join("; "))
-                }
-            }
-        };
-        Ok(Environment {
-            bulk_shear_0_6km_m_s: shear,
-            cape_j_kg: cape,
-            lcl_m: lcl,
-            severe_screen: screen,
-        })
+        environment_of(&self.base, self.severe_screen.as_ref())
     }
 
     /// Assemble the map from every run's metrics, indexed `results[i * members + m]`.
@@ -796,4 +762,46 @@ impl SweepSpec {
         }
         self.assemble(&results)
     }
+}
+
+/// Diagnostics of an environment (`base` with its sounding) and the severe screen's verdict.
+pub fn environment_of(
+    base: &Config,
+    severe_screen: Option<&SevereScreen>,
+) -> Result<Environment, ConfigError> {
+    let probe = {
+        let mut c = base.clone();
+        c.particles = 1;
+        Sim::new(c)?
+    };
+    let shear = base.bulk_shear_m_s(0.0, 6000.0);
+    let cape = probe.thermo().map(|t| t.cape_j_kg());
+    let lcl = probe.thermo().map(|t| t.lcl_m());
+    let screen = match severe_screen {
+        None => "unset".to_string(),
+        Some(s) => {
+            let mut why = Vec::new();
+            if let (Some(max), Some(c)) = (s.max_cape_j_kg, cape) {
+                if c > max {
+                    why.push(format!("CAPE {c:.0} J/kg > {max}"));
+                }
+            }
+            if let Some(max) = s.max_bulk_shear_0_6km_m_s {
+                if shear > max {
+                    why.push(format!("0-6 km shear {shear:.1} m/s > {max}"));
+                }
+            }
+            if why.is_empty() {
+                "passed".to_string()
+            } else {
+                format!("exceeded: {}", why.join("; "))
+            }
+        }
+    };
+    Ok(Environment {
+        bulk_shear_0_6km_m_s: shear,
+        cape_j_kg: cape,
+        lcl_m: lcl,
+        severe_screen: screen,
+    })
 }
