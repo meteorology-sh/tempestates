@@ -1,6 +1,6 @@
 // Image export. A picture leaves the page without the panel around it, so the PNG carries
 // what the panel shows next to the view: the fidelity badge, the colour scale, the spread
-// (or the fact that a single run has none), and the caveats (docs/PLAN.md §9: every
+// (or the fact that a single run has none), and the caveats (docs/research/PLAN.md §9: every
 // screenshot carries the layer badge and the ensemble spread).
 
 import { palette, rgb } from "./palette";

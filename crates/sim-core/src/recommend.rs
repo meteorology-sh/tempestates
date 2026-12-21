@@ -38,7 +38,7 @@ pub const DEFAULT_CEILING_FT_MSL: f64 = 18_000.0;
 /// Texas pilots light a flare in an updraft of at least 300 ft/min (`laroche2017texas`), m/s.
 pub const TEXAS_IGNITION_W_M_S: f64 = 300.0 * M_PER_FT / 60.0;
 /// Distance of the cloud-model rule's point ahead of the updraft along the cell motion, m:
-/// the middle of the 1 to 2.5 km the CM1 check found (docs/VALIDATION.md).
+/// the middle of the 1 to 2.5 km the CM1 check found (docs/research/VALIDATION.md).
 pub const CLOUD_MODEL_RULE_M: f64 = 1750.0;
 /// A grid point is in the zone when at least this share of the storm variations rate it
 /// near their own best.
@@ -579,7 +579,7 @@ impl Case {
                    2.5 km ahead of the strongest cloud-base updraft; this point is 1.75 km ahead, \
                    at cloud base."
                 .into(),
-            source: "CM1 check, Midland 2025-08-04 (docs/VALIDATION.md)".into(),
+            source: "CM1 check, Midland 2025-08-04 (docs/research/VALIDATION.md)".into(),
             position: None,
             note: None,
             reachable: false,

@@ -9,7 +9,7 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | Parameter | Value | Source |
 |---|---|---|
 | `seed` | 20260101 | Arbitrary |
-| `dt` | 2 s | Numerical choice. Halving it moves ingestion by 0.001 and mean height by 0.4 % (`docs/VALIDATION.md`) |
+| `dt` | 2 s | Numerical choice. Halving it moves ingestion by 0.001 and mean height by 0.4 % (`docs/research/VALIDATION.md`) |
 | `duration` | 1200 s (V0), 1800 s (V1) | V1 runs longer so the plume reaches the window; median time to it is about 22 min in `v1-wk82` |
 | `particles` | 20000 | Sampling error of a fraction is about 0.003; interactive budget not yet measured |
 | `source.burn_duration` | 330 s | Inside the 5–6 min burn of one Zeus MK2 flare (`miller2024uav`); `omanovic2024wbf` models one flare as 6 min (full text) |
@@ -196,7 +196,7 @@ What these numbers are and are not:
 
 ## Observed sounding (`v1-maf-20250804`, `sweep-v1-maf-20250804`)
 
-Made by `data-prep` (ARCHITECTURE.md) from the IGRA v2 file for Midland, Texas (USM00072265), with:
+Made by `data-prep` (docs/ARCHITECTURE.md) from the IGRA v2 file for Midland, Texas (USM00072265), with:
 
 ```sh
 data-prep igra2-config USM00072265-data.txt --at 2025-08-04T00 --template examples/v1-wk82.json \
@@ -216,7 +216,7 @@ The one sounding used is in `crates/data-prep/tests/data/`, and a test rebuilds 
 | `w_max`, `updraft_radius`, `ingest_w_threshold` | 20 m/s, 3 km, 1 m/s | Template values from `v1-wk82`: unsourced placeholders |
 | Flare and mass | `twma-agi-27`, one flare (27 g) | `laroche2017texas` |
 | `burn_duration` | 60 s | Input, unsourced: no source gives the 27 g flare's burn time |
-| Release | 3352 m east, 2677 m south of the axis, 2770 m above ground, moving with the storm | The Texas rule (`laroche2017texas`; ARCHITECTURE.md): cloud base, the leading edge's 300 ft/min point |
+| Release | 3352 m east, 2677 m south of the axis, 2770 m above ground, moving with the storm | The Texas rule (`laroche2017texas`; docs/ARCHITECTURE.md): cloud base, the leading edge's 300 ft/min point |
 | Map grid | 9 × 9 points, 2 km apart, at 1970–2770 m (cloud base and 800 m below); 6 members; 1000 particles | Downscaled to run in 3 min on the reference laptop |
 
 ### Where to release at Midland (`sweep-v1-maf-20250804-fine`)
@@ -305,7 +305,7 @@ At the release height, the fast and A median times rank the points they both def
 
 - **No AgI particle number yield.** Oracle has no sourced number of particles per gram, or per second, of a glaciogenic flare mixture (the hygroscopic flare has one). Ice-nucleus numbers come from the ICE chamber yield above, a transfer from another formulation. Total particle number concentrations, and the `miller2024uav` plume-peak check, still wait on a number yield or a size distribution plus composition. `omanovic2024wbf` sidesteps this with a volumetric emission rate of 10⁶ particles m⁻³ s⁻¹ in three 130 m grid boxes for 6 min, tuned to observed ice concentrations (full text); that is a model calibration, not a flare yield. `ruizcolumbie2012dual` gives the Texas dosage target (about 100 ice nuclei per litre) once concentrations exist.
 - **Passive tracer.** The plume does not affect the flow. `zhang2026selflofting` shows seeded plumes self-loft from latent heat of ice growth, so updraft-seeded plumes reach a 600 m stratus top in 6–10 min and downdraft-seeded plumes eventually rise too (full text). After nucleation a real plume is not passive; V0/V1 stop at nucleation and do not represent this.
-- **No ice growth.** `fuchs2025growth` gives in-situ diffusional growth rates of 0.17–0.81 µm/s between −5.1 and −8.3 °C (full text). Growth is downstream of this tool's scope (the project's non-goals; docs/PLAN.md §9).
+- **No ice growth.** `fuchs2025growth` gives in-situ diffusional growth rates of 0.17–0.81 µm/s between −5.1 and −8.3 °C (full text). Growth is downstream of this tool's scope (the project's non-goals; docs/research/PLAN.md §9).
 - **No droplet activation of hygroscopic particles.** The CCN increment counts dry flare particles where they enter the cloud and compares them with `roberts2026ccn` CCN. Which ones become droplets depends on the cloud-base supersaturation and the flare's size distribution. Neither is computed: only the shares above 1 and 2 µm are sourced. The competition effect (fewer, larger cloud-base droplets) that Cooper et al. (1997) proposed, and the giant-CCN tail effect that `rosenfeld2010hygroscopic` favours, both need that step. `chen2020parceldns` warns that a bulk parcel misses the droplet-spectrum width that controls drizzle onset.
 - **105 m ignition limit** of `miller2024uav` is a UAV safety rule from that platform and is not enforced.
-- **Severe and hail-capable cells.** `papaevangelou2026hail` released AgI at 20 cm⁻³ into the cumulus-stage updraft near cloud base and found a median increase of 7.6 % in mean hail diameter, about 31 % in kinetic energy, with larger hail in 80 % of cases (full text). The response map carries the sounding CAPE and 0–6 km shear and takes an optional screen, and the viewer withholds a map that exceeds it (ARCHITECTURE.md); there are no default thresholds, because that paper found neither measure alone separates the hail response.
+- **Severe and hail-capable cells.** `papaevangelou2026hail` released AgI at 20 cm⁻³ into the cumulus-stage updraft near cloud base and found a median increase of 7.6 % in mean hail diameter, about 31 % in kinetic energy, with larger hail in 80 % of cases (full text). The response map carries the sounding CAPE and 0–6 km shear and takes an optional screen, and the viewer withholds a map that exceeds it (docs/ARCHITECTURE.md); there are no default thresholds, because that paper found neither measure alone separates the hail response.

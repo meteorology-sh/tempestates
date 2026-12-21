@@ -443,7 +443,7 @@ impl DoseSpec {
                 .as_deref()
                 .and_then(flares::find)
                 .is_some_and(|f| f.ice_yield_formulation);
-            notes.push("activated_o24_g_m2 and activated_m25_g_m2: mass times the ice-nucleated fraction at each particle's coldest in-cloud temperature below 0 C, under the two schemes, which disagree by one to two orders of magnitude and are mostly extrapolated (docs/PARAMETERS.md).".into());
+            notes.push("activated_o24_g_m2 and activated_m25_g_m2: mass times the ice-nucleated fraction at each particle's coldest in-cloud temperature below 0 C, under the two schemes, which disagree by one to two orders of magnitude and are mostly extrapolated (docs/research/PARAMETERS.md).".into());
             notes.push(format!(
                 "ice_nuclei_m2: mass times the ICE chamber yield at each particle's coldest in-cloud temperature so far (gilbert2016alberta; zero warmer than -4.0 C, held at the -10.5 C value when colder); an upper bound: activation time, growth, and fallout are set to zero.{}",
                 if transfer { " The yield was measured on a different formulation: a transfer to this flare." } else { "" }

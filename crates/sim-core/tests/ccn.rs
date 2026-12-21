@@ -163,7 +163,7 @@ fn only_a_numbered_flare_reports_an_increment() {
 }
 
 /// The example: the increment is resolved (well above one particle) and converged in
-/// particle number to a few per cent (docs/VALIDATION.md has the table).
+/// particle number to a few per cent (docs/research/VALIDATION.md has the table).
 #[test]
 fn example_increment_is_resolved() {
     let mut sim = Sim::new(Config::from_json(HYGRO).unwrap()).unwrap();

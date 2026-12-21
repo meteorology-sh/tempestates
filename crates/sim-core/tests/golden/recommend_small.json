@@ -94,7 +94,7 @@
       "id": "cloud_model_rule",
       "label": "Cloud-model rule",
       "rule": "In the cloud-model check on the Midland sounding, the fastest release was 1 to 2.5 km ahead of the strongest cloud-base updraft; this point is 1.75 km ahead, at cloud base.",
-      "source": "CM1 check, Midland 2025-08-04 (docs/VALIDATION.md)",
+      "source": "CM1 check, Midland 2025-08-04 (docs/research/VALIDATION.md)",
       "position": [
         1368.0,
         -1092.0,

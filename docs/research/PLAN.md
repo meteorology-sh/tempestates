@@ -2,7 +2,7 @@
 
 This is the software plan and status for tempestates: the fidelity layers, model components, architecture, validation, work packages, rules, risks, literature status, and open decisions. The project description (purpose, questions, non-goals, and how it relates to the seeding attribution epic) lives in the Oracle research library as `proposals/flare-plume-visualizer.md`. Citekeys below refer to Oracle publications; check a number against the full text there before quoting it elsewhere.
 
-Companion documents in this repository: `ARCHITECTURE.md` (what is built), `PARAMETERS.md` (the source of every default), `VALIDATION.md` (every check and its result), `BUDGET.md` (the measured particle budget).
+Companion documents in this repository: `docs/ARCHITECTURE.md` (what is built), `PARAMETERS.md` (the source of every default), `VALIDATION.md` (every check and its result), `BUDGET.md` (the measured particle budget).
 
 ## 1. Questions (from the description)
 
@@ -30,7 +30,7 @@ V2 is optional and gated on V0/V1 results (WP 8). Cell counts set the limit: a 1
 
 ## 3. Model components
 
-**Storm (V0).** A parameterized updraft with a convergence zone feeding it at low levels, a downdraft and outflow pool, and a storm-relative motion vector. Wind comes from a sounding profile with a hodograph. Parameters (updraft width and peak, base height, inflow depth, outflow strength, motion) are explicit inputs and are included in every export. Built: the axisymmetric updraft, an optional prescribed life cycle, and an optional prescribed downdraft whose low-level divergence is the outflow pool (ARCHITECTURE.md).
+**Storm (V0).** A parameterized updraft with a convergence zone feeding it at low levels, a downdraft and outflow pool, and a storm-relative motion vector. Wind comes from a sounding profile with a hodograph. Parameters (updraft width and peak, base height, inflow depth, outflow strength, motion) are explicit inputs and are included in every export. Built: the axisymmetric updraft, an optional prescribed life cycle, and an optional prescribed downdraft whose low-level divergence is the outflow pool (docs/ARCHITECTURE.md).
 
 **Thermodynamics (V1).** A parcel ascent from the sounding gives cloud base, the temperature profile in cloud, and the heights of the seeding window. The CCN and updraft inputs follow the parcel seedability score of `hirst2023uas`; its CCN data are from the UAE, so the Texas CCN input is `roberts2026ccn`.
 
@@ -135,7 +135,7 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | 8 | Comparison with a B2 run and a decision on V2 | 6, attribution-epic WP 9 | Comparison table; V2 go/no-go with reasons | Blocked on B2 output |
 | 9 | V2 coarse dynamic core, if approved | 8 | Direction of the `curic2006dispersion` effect reproduced, or recorded as not | Not started |
 | 10 | V3: sounding and cell extraction; replay of a recorded burn beside radar | 6, attribution-epic WP 1 and 2 | One Texas burn replayed from archived data | Started: observed IGRA v2 soundings and HRRR model columns into configurations, checked hydrostatically, against NCEI's derived parameters, and against each other; Midland examples and maps on both. Cell extraction and replay wait on the attribution epic's tracker and ledger |
-| 11 | Interface to the attribution epic: dose field and template-family export | 6, attribution-epic WP 8 | B1 consumes the file; format documented | Partly: the dose field of a burn sequence over a storm and wind ensemble, its format (`tempestates-dose-field` v1, ARCHITECTURE.md), the `dose` command, a viewer tab, and examples on the WK82 storm and on HRRR winds at Midland. The member ensemble is the template family over storm, wind, and release error. Waiting for B1 (attribution-epic WP 8) to read it; onset delay and microphysics, the epic's other template dimensions, are not this tool's |
+| 11 | Interface to the attribution epic: dose field and template-family export | 6, attribution-epic WP 8 | B1 consumes the file; format documented | Partly: the dose field of a burn sequence over a storm and wind ensemble, its format (`tempestates-dose-field` v1, docs/ARCHITECTURE.md), the `dose` command, a viewer tab, and examples on the WK82 storm and on HRRR winds at Midland. The member ensemble is the template family over storm, wind, and release error. Waiting for B1 (attribution-epic WP 8) to read it; onset delay and microphysics, the epic's other template dimensions, are not this tool's |
 
 ## 9. Standing rules
 
@@ -243,3 +243,7 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #28 | Engine notes in map and dose files in the same style; `severe_screen` "unset" |
 | #29 | Viewer colours: the Petrichor brand palette, with ramps derived from it and checked for colour-vision deficiency and contrast (Hermes); spread dots that contrast with their cell |
 | #30 | Cloud-resolving check (`tools/cm1`): CM1 on the Midland sounding with parcels on the release lattice, ranked as tempestates ranks, and compared with tempestates matched to the CM1 storm |
+| #31 | Simplification epic (`docs/EPIC-SIMPLIFY.md`) accepted; research paused |
+| #32 | Operator answer in the engine (S1, S2): case, search, zone, comparison, decision, text; `tempestates recommend`; `Recommender` in WebAssembly |
+| #33 | Operator page (S3–S5) with the Advanced switch; the research tools move to `research.html` |
+| #34 | Operator how-to in the README; `data-prep ... --case` writes today's case; research documents move to `docs/research/` |

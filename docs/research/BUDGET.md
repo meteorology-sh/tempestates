@@ -1,6 +1,6 @@
 # Particle budget
 
-The plan (`docs/PLAN.md` §5) asks for interactive runs of 10⁵ to 10⁶ particles, "measured on a stated reference machine, not assumed". This file states the machine and the measurement. Rerun the benchmark after any change to the engine's inner loop, the worker, or the renderer.
+The plan (`docs/research/PLAN.md` §5) asks for interactive runs of 10⁵ to 10⁶ particles, "measured on a stated reference machine, not assumed". This file states the machine and the measurement. Rerun the benchmark after any change to the engine's inner loop, the worker, or the renderer.
 
 ## Reference machine
 

@@ -1,6 +1,6 @@
 # Simplification epic: where to light the flare
 
-Status: accepted 2026-12-21 (decisions D1–D6 below). All other tempestates development, including the research in PLAN.md, is paused until this epic is complete.
+Status: accepted 2026-12-21 (decisions D1–D6 below); S1–S6 done 2026-12-21. Research (`research/PLAN.md`) stays paused until Nathan resumes it.
 
 ## Purpose
 
@@ -64,11 +64,11 @@ The 3D plume, the response-map metrics, the dose field, ensemble statistics, act
 | ID | State |
 |---|---|
 | S1 | Done: `sim_core::recommend` (case, search, ranking, zone, comparison, decision, confidence, text), `tempestates recommend`, and `Recommender` in WebAssembly. Native, threaded, stepped, and WebAssembly runs give the same answer (tests; golden file) |
-| S2 | Done: the default search answers the Midland case in 7 s and the textbook case in 4 s on 8 native threads, with the same release point as a search with five times the particles (PARAMETERS.md, Operator cases) |
+| S2 | Done: the default search answers the Midland case in 7 s and the textbook case in 4 s on 8 native threads, with the same release point as a search with five times the particles (research/PARAMETERS.md, Operator cases) |
 | S3 | Done: the input screen (case, cell, drone, flare); only edited fields change the case |
 | S4 | Done: the answer screen, map, Why panel, and the Advanced section (model comparison, numbers, storm settings, save) |
 | S5 | Done: the research tools moved to `research.html`, linked from the operator page; the browser check passes on both pages and compares the operator page's answers with the committed native answers |
-| S6 | Not started |
+| S6 | Done: the README opens with the operator's how-to (start the page, make today's case with `data-prep ... --case`, enter the cell and drone, read the answer); the research documents are in `docs/research/` |
 
 ## Decisions
 

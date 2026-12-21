@@ -155,3 +155,30 @@ pub fn texas_cloud_base_release(cfg: &Config) -> Result<([f64; 3], [f64; 3]), St
     let pos = sim_core::recommend::leading_edge_release(cfg)?;
     Ok((pos, [cfg.storm.motion[0], cfg.storm.motion[1], 0.0]))
 }
+
+/// An operator case (`tempestates-case`) from a case template and a built configuration:
+/// the configuration becomes the case's base, its storm motion the cell motion, and
+/// `ground_m` (the sounding's surface height above sea level) the ground elevation. The
+/// template keeps its drone, storm variations, search, and severe limits. Returns the
+/// JSON text, already validated by the engine.
+pub fn build_case(
+    case_template: &str,
+    config: &str,
+    ground_m: f64,
+    name: &str,
+) -> Result<String, String> {
+    let mut v: Value =
+        serde_json::from_str(case_template).map_err(|e| format!("case template: {e}"))?;
+    let base: Value = serde_json::from_str(config).map_err(|e| format!("configuration: {e}"))?;
+    v["cell"]["motion_m_s"] = base["storm"]["motion"].clone();
+    if let Some(cell) = v["cell"].as_object_mut() {
+        // The template's updraft position belongs to its own day.
+        cell.remove("position");
+    }
+    v["base"] = base;
+    v["ground_elevation_m"] = json!(ground_m);
+    v["name"] = json!(name);
+    let text = ordered_json(&v);
+    sim_core::Case::from_json(&text).map_err(|e| format!("built case: {e}"))?;
+    Ok(text)
+}
