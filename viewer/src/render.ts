@@ -132,7 +132,7 @@ export class Renderer {
     private orbit: Orbit = new Orbit(),
   ) {
     const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true });
-    if (!gl) throw new Error("WebGL2 is not available in this browser");
+    if (!gl) throw new Error("WebGL2 is unavailable in this browser");
     this.gl = gl;
     this.pProg = program(gl, PARTICLE_VS, PARTICLE_FS);
     this.lProg = program(gl, LINE_VS, LINE_FS);

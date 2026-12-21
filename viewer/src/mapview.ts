@@ -78,7 +78,7 @@ export const METRIC_INFO: Record<string, MetricInfo> = {
   "lifecycle.frac_ingested_first_half_life": FRACTION("ingested in the cloud's first half-life (of emitted)"),
   "lifecycle.share_of_ingested_in_first_half_life": FRACTION("share of ingested taken in the first half-life"),
   "sinks.anvil": FRACTION("sink at end: anvil (detrained above half the updraft depth)"),
-  "sinks.flank": FRACTION("sink at end: flank (never ingested, above cloud base)"),
+  "sinks.flank": FRACTION("sink at end: flank (above cloud base, outside the updraft)"),
   "sinks.downdraft": FRACTION("sink at end: in the downdraft"),
   "sinks.outflow": FRACTION("sink at end: outflow (was in the downdraft, now below base)"),
   "sinks.ever_in_downdraft": FRACTION("passed through the downdraft"),
@@ -86,8 +86,8 @@ export const METRIC_INFO: Record<string, MetricInfo> = {
   "fate.in_updraft": FRACTION("fate at end: in updraft"),
   "fate.detrained_aloft": FRACTION("fate at end: detrained aloft"),
   "fate.detrained_below_base": FRACTION("fate at end: detrained below base"),
-  "fate.missed_below_base": FRACTION("fate at end: never ingested, below base"),
-  "fate.missed_aloft": FRACTION("fate at end: never ingested, aloft"),
+  "fate.missed_below_base": FRACTION("fate at end: below base, outside the updraft"),
+  "fate.missed_aloft": FRACTION("fate at end: aloft, outside the updraft"),
 };
 
 export const info = (name: string): MetricInfo =>

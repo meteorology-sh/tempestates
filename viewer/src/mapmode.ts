@@ -76,8 +76,8 @@ export interface MapModeHost {
 }
 
 function check(map: any): ResponseMap {
-  if (map?.format !== "tempestates-response-map") throw new Error("not a tempestates response map");
-  if (map.version !== 1 && map.version !== 2) throw new Error(`map format version ${map.version} is not supported (this viewer reads 1 and 2)`);
+  if (map?.format !== "tempestates-response-map") throw new Error("expected a tempestates response map");
+  if (map.version !== 1 && map.version !== 2) throw new Error(`map format version ${map.version} is outside the versions this viewer reads (1 and 2)`);
   if (map.version === 2 && !map.cloud_age_s) throw new Error("map format version 2 needs cloud_age_s");
   return map as ResponseMap;
 }
@@ -245,9 +245,9 @@ export class MapMode {
         (a.cloud_age_s ? ` × ${a.cloud_age_s.length} cloud ages` : ""),
       `spread: ${a.spread}`,
       `0–6 km bulk shear ${env.bulk_shear_0_6km_m_s.toFixed(1)} m/s` +
-        (env.cape_j_kg !== null ? ` · CAPE ${env.cape_j_kg.toFixed(0)} J/kg (surface parcel, no virtual-temperature correction)` : "") +
+        (env.cape_j_kg !== null ? ` · CAPE ${env.cape_j_kg.toFixed(0)} J/kg (surface parcel, dry-bulb temperature)` : "") +
         (env.lcl_m !== null ? ` · cloud base ${env.lcl_m.toFixed(0)} m` : ""),
-      `severe screen: ${env.severe_screen}${env.severe_screen === "not set" ? " (thresholds are inputs; there is no default)" : ""}`,
+      `severe screen: ${env.severe_screen}${env.severe_screen === "not set" ? " (set max_cape_j_kg and max_bulk_shear_0_6km_m_s in the sweep spec to apply it)" : ""}`,
     ];
     $("map-env").textContent = lines.join("\n");
     $("map-severe").hidden = !severeExceeded(a);
@@ -284,8 +284,8 @@ export class MapMode {
     const ageOf = (map: ResponseMap) => (map.cloud_age_s ? Math.min(ia, map.cloud_age_s.length - 1) : 0);
     const stamp = severeExceeded(a)
       ? !this.inspect.checked
-        ? "Severe screen exceeded: release positions are not presented"
-        : "Severe screen exceeded: model inspection only, not candidates"
+        ? "Severe screen exceeded: release positions shown for inspection only"
+        : "Severe screen exceeded: model inspection only"
       : undefined;
     const cmp = this.compareSel.value;
     const second: { map: ResponseMap; metric: string; tag: string } | null =
@@ -356,7 +356,7 @@ export class MapMode {
     };
     if (!hit) return say("Point at a cell to read it; click to select it.");
     const map = hit.map;
-    if (severeExceeded(map) && !this.inspect.checked) return say("Withheld: the severe screen is exceeded.");
+    if (severeExceeded(map) && !this.inspect.checked) return say("Severe screen exceeded: fields withheld.");
     const i = hit.i;
     const [ix, iy, iz, ia] = pointAxes(map, i);
     say(
