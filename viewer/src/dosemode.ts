@@ -597,7 +597,7 @@ export class DoseMode {
     }
     const units = document.createElement("div");
     units.className = "text-xs text-ink-faint";
-    units.textContent = `Units: ${fields.map((f) => `${fieldInfo(f).label.split(" (")[0]} ${fieldInfo(f).unit}`).join("; ")}. A blank entry marks a point outside that member's frame.`;
+    units.textContent = `Units: ${fields.map((f) => `${fieldInfo(f).label.split(" (")[0]} ${fieldInfo(f).unit}`).join("; ")}. — marks a cell with zero agent.`;
     box.appendChild(table);
     box.appendChild(units);
     void n;

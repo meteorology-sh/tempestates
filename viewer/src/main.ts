@@ -50,7 +50,7 @@ const EXAMPLE_NOTES: Record<string, string> = {
     "V1 · the observed Midland, Texas sounding of 2025-08-04 00 UTC (IGRA v2) with a prescribed storm · one 27 g Texas AgI flare lit at cloud base on the updraft's leading edge.",
   "v1-maf-20250804-hrrr":
     "V1 · the same storm and flare as the observed Midland example, on HRRR's analysis for that place and hour instead of the radiosonde · compare with it as B.",
-  "v0-baseline": "V0 · plume transport only · passive flare particles.",
+  "v0-baseline": "V0 · plume transport only · the agent as a passive tracer.",
   "v0-cloudlab-hover": "V0 · plume transport only · hovering platform.",
 };
 
@@ -59,7 +59,7 @@ const EXAMPLE_NOTES: Record<string, string> = {
 function badge(fid: string, agent: string, lifecycle = false, downdraft = false, sounding: string | null = null): string {
   let b =
     fid === "V1" && agent === "hygroscopic"
-      ? "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · outputs: agent transport and passive flare particles; droplet activation and precipitation are outside the simulation"
+      ? "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · outputs: particle transport and the CCN increment at cloud base; droplet activation and precipitation are outside the simulation"
       : (BADGE[fid] ?? fid);
   // The life cycle is prescribed too: say so, so it is not read as a simulated storm.
   if (lifecycle) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm with an assumed life cycle");
@@ -70,7 +70,7 @@ function badge(fid: string, agent: string, lifecycle = false, downdraft = false,
 }
 
 const BADGE: Record<string, string> = {
-  V0: "V0 · prescribed kinematic storm · plume transport only · outputs: agent plume transport and passive flare particles; nucleation, ice growth and precipitation are outside the simulation",
+  V0: "V0 · prescribed kinematic storm · plume transport only · outputs: agent plume transport; nucleation, ice growth and precipitation are outside the simulation",
   V1: "V1 · prescribed kinematic storm + sounding parcel · AgI activation from two schemes that disagree, mostly extrapolated · outputs: agent transport and ice-nucleation activation; ice growth and precipitation are outside the simulation",
 };
 
@@ -180,7 +180,7 @@ function renderSinks(k: any, box: HTMLElement) {
     ["detrained_mid_level", "Mid-level", `taken in earlier; now out of the updraft between cloud base and ${anvil}`],
     ["detrained_below_base", "Below base, after", "taken in earlier; now out of the updraft below cloud base"],
     ["flank", "Flank", "above cloud base, outside the updraft: it passed the updraft on the side"],
-    ["not_ingested_below_base", "Below base, before", "below cloud base: on its way in, or passed underneath"],
+    ["not_ingested_below_base", "Below base", "below cloud base: on its way in, or passed underneath"],
   ];
   box.innerHTML = rows
     .filter(([key]) => typeof k[key] === "number")
