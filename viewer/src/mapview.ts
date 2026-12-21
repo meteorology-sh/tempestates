@@ -2,7 +2,7 @@
 // vertical slice at one northing, with the ensemble spread drawn on every cell.
 // The browser only slices the static map file; it never recomputes it (plan §4).
 
-import { palette, rgb } from "./palette";
+import { markOn, palette, rgb } from "./palette";
 
 export interface MetricField {
   mean: (number | null)[];
@@ -279,7 +279,8 @@ export class MapView {
           ctx.stroke();
           continue;
         }
-        ctx.fillStyle = rampColour((mean * m.k - range[0]) / span);
+        const u = (mean * m.k - range[0]) / span;
+        ctx.fillStyle = rampColour(u);
         ctx.fillRect(r.x, r.y, r.w - 1, r.h - 1);
         // Spread layer: a dot whose diameter is the ensemble sd as a share of the colour
         // range (full cell width = sd equal to half the range).
@@ -288,9 +289,10 @@ export class MapView {
         if (d > 0.5) {
           ctx.beginPath();
           ctx.arc(r.x + r.w / 2, r.y + r.h / 2, d / 2, 0, 2 * Math.PI);
-          ctx.fillStyle = rgb(t.ink, 0.9);
+          const mark = markOn(u);
+          ctx.fillStyle = rgb(mark.fill, 0.9);
           ctx.fill();
-          ctx.strokeStyle = rgb(t.ground, 0.6);
+          ctx.strokeStyle = rgb(mark.stroke, 0.6);
           ctx.stroke();
         }
         // Members for which the metric was undefined: a small notch in the corner.

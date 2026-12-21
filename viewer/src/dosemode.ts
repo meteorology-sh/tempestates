@@ -5,7 +5,7 @@
 import exampleDoseUrl from "../../examples/dose/dose-v1-wk82.dose.json?url";
 import mafHrrrDoseUrl from "../../examples/dose/dose-v1-maf-20250804-hrrr.dose.json?url";
 import { soundingKind } from "./mapview";
-import { palette, rampCss, rgb } from "./palette";
+import { markOn, palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -409,7 +409,8 @@ export class DoseMode {
         if (!(v[i] > 0)) continue;
         const x = x0 + (ix - i0) * cell;
         const y = y0 + (kk - 1 - (iy - j0)) * cell;
-        ctx.fillStyle = rampColour(this.scale(v[i], r));
+        const u = this.scale(v[i], r);
+        ctx.fillStyle = rampColour(u);
         ctx.fillRect(x, y, Math.max(1, cell - (cell > 6 ? 1 : 0)), Math.max(1, cell - (cell > 6 ? 1 : 0)));
         // Spread: dot diameter is the coefficient of variation over members (sd / mean), a full
         // cell at 1 or more. A log colour scale has no "share of the range" to measure sd by.
@@ -419,9 +420,10 @@ export class DoseMode {
           if (dd > 0.8) {
             ctx.beginPath();
             ctx.arc(x + cell / 2, y + cell / 2, dd / 2, 0, 2 * Math.PI);
-            ctx.fillStyle = rgb(t.ink, 0.9);
+            const mark = markOn(u);
+            ctx.fillStyle = rgb(mark.fill, 0.9);
             ctx.fill();
-            ctx.strokeStyle = rgb(t.ground, 0.55);
+            ctx.strokeStyle = rgb(mark.stroke, 0.55);
             ctx.stroke();
           }
         }

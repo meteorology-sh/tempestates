@@ -209,3 +209,21 @@ export function rampCss(stops: RGB[] = palette().ramp): string {
     .map((c, i) => `${rgb(c)} ${((i / (stops.length - 1)) * 100).toFixed(2)}%`)
     .join(", ")})`;
 }
+/** The sequential scale at position t in [0, 1], linearly between stops. */
+export function rampAt(t: number): RGB {
+  const ramp = palette().ramp;
+  const u = Math.min(1, Math.max(0, t)) * (ramp.length - 1);
+  const i = Math.min(ramp.length - 2, Math.floor(u));
+  const f = u - i;
+  return ramp[i].map((a, k) => a + f * (ramp[i + 1][k] - a)) as RGB;
+}
+
+/** Fill and outline for a mark drawn on a ramp cell at position t: ink on the dark
+ *  end, ground on the light end, so the mark keeps contrast with its cell. */
+export function markOn(t: number): { fill: RGB; stroke: RGB } {
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = rampAt(t).map(lin);
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18;
+  const p = palette();
+  return light ? { fill: p.ground, stroke: p.ink } : { fill: p.ink, stroke: p.ground };
+}
