@@ -2,7 +2,7 @@
 // vertical slice at one northing, with the ensemble spread drawn on every cell.
 // The browser only slices the static map file; it never recomputes it (plan §4).
 
-import { RAMP } from "./render";
+import { palette, rgb } from "./palette";
 
 export interface MetricField {
   mean: (number | null)[];
@@ -135,10 +135,11 @@ export function severeExceeded(map: ResponseMap): boolean {
 }
 
 function rampColour(t: number): string {
-  const u = Math.min(1, Math.max(0, t)) * (RAMP.length - 1);
-  const i = Math.min(RAMP.length - 2, Math.floor(u));
+  const ramp = palette().ramp;
+  const u = Math.min(1, Math.max(0, t)) * (ramp.length - 1);
+  const i = Math.min(ramp.length - 2, Math.floor(u));
   const f = u - i;
-  const c = RAMP[i].map((a, k) => Math.round(255 * (a + f * (RAMP[i + 1][k] - a))));
+  const c = ramp[i].map((a, k) => Math.round(255 * (a + f * (ramp[i + 1][k] - a))));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
@@ -200,7 +201,8 @@ export class MapView {
   draw(rows: PanelSpec[][]) {
     const [W, H] = this.resize();
     const ctx = this.ctx;
-    ctx.fillStyle = "#0e1116";
+    const t = palette();
+    ctx.fillStyle = rgb(t.ground);
     ctx.fillRect(0, 0, W, H);
     this.boxes = [];
     const top = 8; // the badge is a bar above the canvas
@@ -246,12 +248,13 @@ export class MapView {
 
   private drawPanel(b: PanelBox) {
     const ctx = this.ctx;
+    const t = palette();
     const { map, metric, range, title } = b.spec;
     const field = map.metrics[metric];
     const m = info(metric);
     const span = range[1] - range[0] || 1;
     ctx.font = "12px system-ui, sans-serif";
-    ctx.fillStyle = "#d7dde5";
+    ctx.fillStyle = rgb(t.ink);
     ctx.textAlign = "left";
     ctx.fillText(fitText(ctx, title, b.titleW), b.x, b.y - 8);
 
@@ -261,15 +264,15 @@ export class MapView {
         const r = this.cellRect(b, col, row);
         const mean = field?.mean[i] ?? null;
         if (!b.spec.showValues) {
-          ctx.fillStyle = "#1a1f28";
+          ctx.fillStyle = rgb(t.surface);
           ctx.fillRect(r.x, r.y, r.w - 1, r.h - 1);
           continue;
         }
         if (mean === null) {
           // Undefined for every member (for example, nothing reached the window): hatched.
-          ctx.fillStyle = "#1a1f28";
+          ctx.fillStyle = rgb(t.surface);
           ctx.fillRect(r.x, r.y, r.w - 1, r.h - 1);
-          ctx.strokeStyle = "#3a4250";
+          ctx.strokeStyle = rgb(t.border);
           ctx.beginPath();
           ctx.moveTo(r.x + 2, r.y + r.h - 3);
           ctx.lineTo(r.x + r.w - 3, r.y + 2);
@@ -285,14 +288,14 @@ export class MapView {
         if (d > 0.5) {
           ctx.beginPath();
           ctx.arc(r.x + r.w / 2, r.y + r.h / 2, d / 2, 0, 2 * Math.PI);
-          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.fillStyle = rgb(t.ink, 0.9);
           ctx.fill();
-          ctx.strokeStyle = "rgba(0,0,0,0.6)";
+          ctx.strokeStyle = rgb(t.ground, 0.6);
           ctx.stroke();
         }
         // Members for which the metric was undefined: a small notch in the corner.
         if (field.n[i] < map.spec.members) {
-          ctx.fillStyle = "#0e1116";
+          ctx.fillStyle = rgb(t.ground);
           ctx.beginPath();
           ctx.moveTo(r.x + r.w - 1, r.y);
           ctx.lineTo(r.x + r.w - 1 - Math.min(10, r.w / 4), r.y);
@@ -300,7 +303,7 @@ export class MapView {
           ctx.fill();
         }
         if (map.below_uav_ignition_limit[i]) {
-          ctx.strokeStyle = "#ff8a80";
+          ctx.strokeStyle = rgb(t.secondary);
           ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 4, r.h - 4);
         }
       }
@@ -308,14 +311,14 @@ export class MapView {
     this.drawAxes(b);
     this.drawOverlays(b);
     for (const [hit, colour, width] of [
-      [this.hover, "#ffffff", 1.5],
-      [this.selected, "#ffd54f", 2.5],
+      [this.hover, rgb(t.ink), 1.5],
+      [this.selected, rgb(t.accent), 2.5],
     ] as [Hit | null, string, number][]) {
       if (!hit || hit.map !== map) continue;
       const cr = this.locate(b, hit.i);
       if (!cr) continue;
       // Dark outer and coloured inner outline, visible on any ramp colour.
-      ctx.strokeStyle = "#000000";
+      ctx.strokeStyle = rgb(t.ground);
       ctx.lineWidth = width + 2;
       ctx.strokeRect(cr.x + 1, cr.y + 1, cr.w - 3, cr.h - 3);
       ctx.strokeStyle = colour;
@@ -328,9 +331,9 @@ export class MapView {
       ctx.font = "bold 13px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(0,0,0,0.9)";
+      ctx.strokeStyle = rgb(t.ground, 0.9);
       ctx.strokeText(b.spec.stamp, b.x + b.w / 2, b.y + b.h / 2);
-      ctx.fillStyle = "#ff8a80";
+      ctx.fillStyle = rgb(t.secondary);
       ctx.fillText(b.spec.stamp, b.x + b.w / 2, b.y + b.h / 2);
       ctx.restore();
     }
@@ -347,8 +350,9 @@ export class MapView {
 
   private drawAxes(b: PanelBox) {
     const ctx = this.ctx;
+    const t = palette();
     const { map, kind } = b.spec;
-    ctx.fillStyle = "#9aa4b2";
+    ctx.fillStyle = rgb(t["ink-muted"]);
     ctx.font = "11px system-ui, sans-serif";
     ctx.textAlign = "center";
     const xs = map.x;
@@ -389,30 +393,31 @@ export class MapView {
 
   private drawOverlays(b: PanelBox) {
     const ctx = this.ctx;
+    const t = palette();
     const { map, kind } = b.spec;
     const storm = map.spec.base.storm;
     ctx.save();
     ctx.beginPath();
     ctx.rect(b.x, b.y, b.w, b.h);
     ctx.clip();
-    ctx.shadowColor = "rgba(0,0,0,0.9)";
+    ctx.shadowColor = rgb(t.ground, 0.9);
     ctx.shadowBlur = 3;
     if (kind === "plan") {
       // Updraft radius at t = 0 (prescribed), and the storm motion.
       const [cx, cy] = this.toPanel(b, 0, 0);
       const [ex] = this.toPanel(b, storm.updraft_radius, 0);
-      ctx.strokeStyle = "rgba(255,255,255,0.8)";
+      ctx.strokeStyle = rgb(t.primary);
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
       ctx.arc(cx, cy, Math.abs(ex - cx), 0, 2 * Math.PI);
       ctx.stroke();
       ctx.setLineDash([]);
       if (storm.downdraft) {
-        // Prescribed downdraft radius at t = 0, in orange.
+        // Prescribed downdraft radius at t = 0, in secondary.
         const d = storm.downdraft;
         const [dx, dy] = this.toPanel(b, d.offset[0], d.offset[1]);
         const [dex] = this.toPanel(b, d.offset[0] + d.radius, d.offset[1]);
-        ctx.strokeStyle = "rgba(255,150,90,0.95)";
+        ctx.strokeStyle = rgb(t.secondary);
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
         ctx.arc(dx, dy, Math.abs(dex - dx), 0, 2 * Math.PI);
@@ -436,7 +441,7 @@ export class MapView {
     } else if (map.environment.lcl_m !== null) {
       // Cloud base (the sounding's LCL), where it falls inside the release heights.
       const [, py] = this.toPanel(b, 0, map.environment.lcl_m);
-      ctx.strokeStyle = "rgba(255,255,255,0.8)";
+      ctx.strokeStyle = rgb(t.ink);
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
       ctx.moveTo(b.x, py);
@@ -463,22 +468,20 @@ export class MapView {
   }
 }
 
-/** White text with a dark halo, readable over any ramp colour. */
+/** Ink text with a ground halo, readable over any ramp colour. */
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number) {
+  const t = palette();
   ctx.font = "11px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.lineWidth = 3;
-  ctx.strokeStyle = "rgba(0,0,0,0.85)";
+  ctx.strokeStyle = rgb(t.ground, 0.85);
   ctx.strokeText(text, x, y);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = rgb(t.ink);
   ctx.fillText(text, x, y);
   ctx.lineWidth = 1;
 }
 
 /** Ramp and spread legend as HTML: colour stops plus reference dot sizes. */
-export function rampCss(): string {
-  return `linear-gradient(to right, ${RAMP.map(([r, g, b], i) => `rgb(${r * 255},${g * 255},${b * 255}) ${(i / (RAMP.length - 1)) * 100}%`).join(",")})`;
-}
 
 /** Where a configuration's sounding came from, by its provenance note (`thermo.source`). */
 export function soundingKind(source: string | undefined): string | null {

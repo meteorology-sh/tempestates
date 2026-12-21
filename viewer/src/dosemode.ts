@@ -4,8 +4,8 @@
 
 import exampleDoseUrl from "../../examples/dose/dose-v1-wk82.dose.json?url";
 import mafHrrrDoseUrl from "../../examples/dose/dose-v1-maf-20250804-hrrr.dose.json?url";
-import { rampCss, soundingKind } from "./mapview";
-import { RAMP } from "./render";
+import { soundingKind } from "./mapview";
+import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -88,10 +88,11 @@ function check(d: any): DoseField {
 }
 
 function rampColour(t: number): string {
-  const u = Math.min(1, Math.max(0, t)) * (RAMP.length - 1);
-  const i = Math.min(RAMP.length - 2, Math.floor(u));
+  const ramp = palette().ramp;
+  const u = Math.min(1, Math.max(0, t)) * (ramp.length - 1);
+  const i = Math.min(ramp.length - 2, Math.floor(u));
   const f = u - i;
-  const c = RAMP[i].map((a, k) => Math.round(255 * (a + f * (RAMP[i + 1][k] - a))));
+  const c = ramp[i].map((a, k) => Math.round(255 * (a + f * (ramp[i + 1][k] - a))));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
@@ -380,7 +381,8 @@ export class DoseMode {
     const d = this.d!;
     const [W, H] = this.resize();
     const ctx = this.ctx;
-    ctx.fillStyle = "#0e1116";
+    const t = palette();
+    ctx.fillStyle = rgb(t.ground);
     ctx.fillRect(0, 0, W, H);
     const n = d.grid_side;
     this.win = this.window();
@@ -395,11 +397,11 @@ export class DoseMode {
     const f = fieldInfo(this.fieldSel.value);
     const stat = this.stat;
     ctx.font = "12px system-ui, sans-serif";
-    ctx.fillStyle = "#d7dde5";
+    ctx.fillStyle = rgb(t.ink);
     ctx.textAlign = "left";
     const statLabel = stat === "mean" ? "ensemble mean" : stat === "share" ? "share of members with any" : `member ${stat + 1}`;
     ctx.fillText(`${f.label} · ${statLabel} · ${(d.times_s[ti] / 60).toFixed(0)} min after the first release`, x0, y0 - 12);
-    ctx.fillStyle = "#151a22";
+    ctx.fillStyle = rgb(t.surface);
     ctx.fillRect(x0, y0, side, side);
     for (let ix = i0; ix < i0 + kk; ix++)
       for (let iy = j0; iy < j0 + kk; iy++) {
@@ -417,9 +419,9 @@ export class DoseMode {
           if (dd > 0.8) {
             ctx.beginPath();
             ctx.arc(x + cell / 2, y + cell / 2, dd / 2, 0, 2 * Math.PI);
-            ctx.fillStyle = "rgba(255,255,255,0.8)";
+            ctx.fillStyle = rgb(t.ink, 0.9);
             ctx.fill();
-            ctx.strokeStyle = "rgba(0,0,0,0.55)";
+            ctx.strokeStyle = rgb(t.ground, 0.55);
             ctx.stroke();
           }
         }
@@ -427,14 +429,14 @@ export class DoseMode {
     this.overlays(ti);
     this.axes();
     for (const [hit, colour, width] of [
-      [this.hover, "#ffffff", 1.5],
-      [this.selected, "#ffd54f", 2.5],
+      [this.hover, rgb(t.ink), 1.5],
+      [this.selected, rgb(t.accent), 2.5],
     ] as [[number, number] | null, string, number][]) {
       if (!hit || hit[0] < i0 || hit[1] < j0 || hit[0] >= i0 + kk || hit[1] >= j0 + kk) continue;
       const x = x0 + (hit[0] - i0) * cell;
       const y = y0 + (kk - 1 - (hit[1] - j0)) * cell;
       ctx.lineWidth = width + 2;
-      ctx.strokeStyle = "rgba(0,0,0,0.8)";
+      ctx.strokeStyle = rgb(t.ground, 0.8);
       ctx.strokeRect(x, y, cell, cell);
       ctx.lineWidth = width;
       ctx.strokeStyle = colour;
@@ -457,6 +459,7 @@ export class DoseMode {
   private overlays(ti: number) {
     const d = this.d!;
     const ctx = this.ctx;
+    const p = palette();
     const storm = d.spec.base.storm;
     const k = this.box.cell / d.grid_cell_m;
     const side = this.win.k * this.box.cell;
@@ -465,21 +468,21 @@ export class DoseMode {
     ctx.rect(this.box.x, this.box.y, side, side);
     ctx.clip();
     const [cx, cy] = this.px(0, 0);
-    // The prescribed updraft (dashed) and downdraft (orange), at their base sizes.
+    // The prescribed updraft (dashed) and downdraft (secondary), at their base sizes.
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = "rgba(255,255,255,0.7)";
+    ctx.strokeStyle = rgb(p.primary);
     ctx.beginPath();
     ctx.arc(cx, cy, storm.updraft_radius * k, 0, 2 * Math.PI);
     ctx.stroke();
     if (storm.downdraft) {
       const [dx, dy] = this.px(storm.downdraft.offset[0], storm.downdraft.offset[1]);
-      ctx.strokeStyle = "rgba(255,160,80,0.85)";
+      ctx.strokeStyle = rgb(p.secondary);
       ctx.beginPath();
       ctx.arc(dx, dy, storm.downdraft.radius * k, 0, 2 * Math.PI);
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    ctx.strokeStyle = "#ffffff";
+    ctx.strokeStyle = rgb(p.ink);
     ctx.beginPath();
     ctx.moveTo(cx - 6, cy);
     ctx.lineTo(cx + 6, cy);
@@ -503,15 +506,15 @@ export class DoseMode {
       const [x, y] = this.px(g.x, g.y);
       ctx.beginPath();
       ctx.arc(x, y, 5, 0, 2 * Math.PI);
-      ctx.strokeStyle = "#fff4d6";
+      ctx.strokeStyle = rgb(p.ink);
       ctx.lineWidth = 2;
       ctx.stroke();
       if (g.lit) {
-        ctx.fillStyle = "#fff4d6";
+        ctx.fillStyle = rgb(p.ink);
         ctx.fill();
       }
       ctx.lineWidth = 1;
-      ctx.fillStyle = "#fff4d6";
+      ctx.fillStyle = rgb(p.ink);
       ctx.textAlign = "left";
       ctx.fillText(g.ids.length > 2 ? `${g.ids[0]}–${g.ids[g.ids.length - 1]}` : g.ids.join(", "), x + 8, y - 6);
     }
@@ -521,12 +524,13 @@ export class DoseMode {
   private axes() {
     const d = this.d!;
     const ctx = this.ctx;
+    const t = palette();
     const { i0, j0, k } = this.win;
     const side = k * this.box.cell;
     const edge = (i: number) => d.grid_first_center_m - 0.5 * d.grid_cell_m + i * d.grid_cell_m;
     const spanKm = (k * d.grid_cell_m) / 1000;
     const stepKm = [0.5, 1, 2, 5, 10, 20, 50].find((s) => spanKm / s <= 8) ?? 100;
-    ctx.fillStyle = "#9aa4b2";
+    ctx.fillStyle = rgb(t["ink-muted"]);
     ctx.font = "11px system-ui, sans-serif";
     const ticks = (lo: number, draw: (km: number) => void) => {
       for (let km = Math.ceil(lo / 1000 / stepKm) * stepKm; km <= lo / 1000 + spanKm + 1e-9; km += stepKm) draw(km);

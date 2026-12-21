@@ -10,7 +10,8 @@ import mafHrrrMapUrl from "../../examples/maps/sweep-v1-maf-20250804-hrrr.map.js
 import mafFineMapUrl from "../../examples/maps/sweep-v1-maf-20250804-fine.map.json?url";
 import mafTexarcMapUrl from "../../examples/maps/sweep-v1-maf-20250804-texarc.map.json?url";
 import mafTexarcNarrowMapUrl from "../../examples/maps/sweep-v1-maf-20250804-texarc-narrow.map.json?url";
-import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, rampCss, ResponseMap, severeExceeded, soundingKind } from "./mapview";
+import { rampCss } from "./palette";
+import { ageLabel, fmt, info, MapView, METRIC_INFO, num, PanelSpec, pointAxes, pointIndex, rangeOf, ResponseMap, severeExceeded, soundingKind } from "./mapview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
