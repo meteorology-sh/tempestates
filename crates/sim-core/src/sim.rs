@@ -668,7 +668,10 @@ impl<F: Flow> Sim<F> {
         // `rng` draws one uniform per particle for the emission times; the turbulence
         // draws continue the same stream after them.
         let stream = Stream::new(cfg.seed, n as u64);
-        let thermo = cfg.thermo.as_ref().map(Thermo::new);
+        let thermo = cfg
+            .thermo
+            .as_ref()
+            .map(|th| Thermo::new_from(th, cfg.storm.base.unwrap_or(0.0)));
         let cloud_base = match (&thermo, cfg.storm.cloud_base) {
             (Some(th), _) => th.lcl_m(),
             (None, Some(cb)) => cb,
