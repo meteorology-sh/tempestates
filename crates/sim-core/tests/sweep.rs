@@ -159,7 +159,7 @@ fn v1_sweep_reports_activation_and_the_environment() {
     let cape = map.environment.cape_j_kg.unwrap();
     assert!(cape > 1000.0 && cape < 4000.0, "{cape}");
     assert!(map.metrics.contains_key("agi.activated_total.o24"));
-    assert_eq!(map.environment.severe_screen, "not set");
+    assert_eq!(map.environment.severe_screen, "unset");
 }
 
 #[test]

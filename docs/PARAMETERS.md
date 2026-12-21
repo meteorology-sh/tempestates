@@ -82,7 +82,7 @@ Optional. Without it the updraft is steady. With it, the whole updraft field (`w
 | `members` | 6 | Unsourced input |
 | `base.particles` | 1000 | Numerical choice; a fraction's sampling error is about 0.015 per run |
 | `perturb.w_max`, `perturb.updraft_radius`, `perturb.wind` | ×[0.75, 1.25], ×[0.8, 1.2], ×[0.8, 1.2] | Unsourced placeholder ranges, to exercise the ensemble. The spread they produce is not an uncertainty estimate until the ranges are sourced |
-| `severe_screen` | not set | No sourced thresholds (see Known gaps) |
+| `severe_screen` | unset | Thresholds await a source (see Known gaps) |
 | Release ranking threshold `NEAR_BEST` | 0.9 | Numerical choice: "near the best" means at least 90 % of the best point's delivery in the same storm realisation. `member_values` lets a reader use another threshold |
 
 ### Example dose field (`dose-v1-wk82`, WP 11)

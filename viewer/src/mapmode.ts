@@ -247,7 +247,7 @@ export class MapMode {
       `0–6 km bulk shear ${env.bulk_shear_0_6km_m_s.toFixed(1)} m/s` +
         (env.cape_j_kg !== null ? ` · CAPE ${env.cape_j_kg.toFixed(0)} J/kg (surface parcel, dry-bulb temperature)` : "") +
         (env.lcl_m !== null ? ` · cloud base ${env.lcl_m.toFixed(0)} m` : ""),
-      `severe screen: ${env.severe_screen}${env.severe_screen === "not set" ? " (set max_cape_j_kg and max_bulk_shear_0_6km_m_s in the sweep spec to apply it)" : ""}`,
+      `severe screen: ${env.severe_screen}${env.severe_screen === "unset" || env.severe_screen === "not set" ? " (set max_cape_j_kg and max_bulk_shear_0_6km_m_s in the sweep spec to apply it)" : ""}`,
     ];
     $("map-env").textContent = lines.join("\n");
     $("map-severe").hidden = !severeExceeded(a);
