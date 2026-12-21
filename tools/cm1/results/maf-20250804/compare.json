@@ -1,0 +1,434 @@
+{
+ "30min": {
+  "release_s": 1800.0,
+  "centre_m": [
+   -8250.0,
+   250.0
+  ],
+  "cm1_storm": {
+   "w_cloud_base_m_s": 15.441261291503906,
+   "equivalent_radius_m": 2842.9985449150167,
+   "cloud_top_m": 15375.0,
+   "motion_m_s": [
+    2.877987947476684,
+    -6.569995241560667
+   ],
+   "area_w_gt_1_km2": 69.5
+  },
+  "tempestates_storm": {
+   "center": [
+    0.0,
+    0.0
+   ],
+   "ingest_w_threshold": 1.0,
+   "motion": [
+    2.878,
+    -6.57
+   ],
+   "top": 15375.0,
+   "updraft_radius": 2843.0,
+   "w_max": 28.794
+  },
+  "levels": [
+   {
+    "level_m": 2370.0,
+    "cm1_best": {
+     "t_half_s": 180.0,
+     "offset_m": [
+      -1500.0,
+      -1000.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 173.49619,
+     "offset_m": [
+      0.0,
+      0.0
+     ]
+    },
+    "best_distance_m": 1802.7756377319947,
+    "n_deliver_cm1": 261,
+    "n_deliver_tempestates": 554,
+    "n_deliver_both": 255,
+    "spearman_t_half_where_both": 0.7694947850070282,
+    "n_near_best_cm1": 10,
+    "n_near_best_tempestates": 20,
+    "near_best_overlap": 7
+   },
+   {
+    "level_m": 2570.0,
+    "cm1_best": {
+     "t_half_s": 180.0,
+     "offset_m": [
+      -1500.0,
+      -1000.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 158.93973,
+     "offset_m": [
+      0.0,
+      0.0
+     ]
+    },
+    "best_distance_m": 1802.7756377319947,
+    "n_deliver_cm1": 271,
+    "n_deliver_tempestates": 559,
+    "n_deliver_both": 270,
+    "spearman_t_half_where_both": 0.7147478160929782,
+    "n_near_best_cm1": 17,
+    "n_near_best_tempestates": 19,
+    "near_best_overlap": 11
+   },
+   {
+    "level_m": 2770.0,
+    "cm1_best": {
+     "t_half_s": 150.0,
+     "offset_m": [
+      -1000.0,
+      -500.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 145.49799,
+     "offset_m": [
+      0.0,
+      0.0
+     ]
+    },
+    "best_distance_m": 1118.033988749895,
+    "n_deliver_cm1": 317,
+    "n_deliver_tempestates": 587,
+    "n_deliver_both": 274,
+    "spearman_t_half_where_both": 0.7960353033372726,
+    "n_near_best_cm1": 2,
+    "n_near_best_tempestates": 18,
+    "near_best_overlap": 2
+   }
+  ]
+ },
+ "40min": {
+  "release_s": 2400.0,
+  "centre_m": [
+   -11750.0,
+   -1750.0
+  ],
+  "cm1_storm": {
+   "w_cloud_base_m_s": 11.654178619384766,
+   "equivalent_radius_m": 3518.375657957712,
+   "cloud_top_m": 15375.0,
+   "motion_m_s": [
+    2.333138367746499,
+    -8.863619375691949
+   ],
+   "area_w_gt_1_km2": 95.5
+  },
+  "tempestates_storm": {
+   "center": [
+    0.0,
+    0.0
+   ],
+   "ingest_w_threshold": 1.0,
+   "motion": [
+    2.333,
+    -8.864
+   ],
+   "top": 15375.0,
+   "updraft_radius": 3518.4,
+   "w_max": 21.732
+  },
+  "levels": [
+   {
+    "level_m": 2370.0,
+    "cm1_best": {
+     "t_half_s": 240.0,
+     "offset_m": [
+      500.0,
+      -2000.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 229.06859,
+     "offset_m": [
+      0.0,
+      0.0
+     ]
+    },
+    "best_distance_m": 2061.5528128088304,
+    "n_deliver_cm1": 287,
+    "n_deliver_tempestates": 676,
+    "n_deliver_both": 285,
+    "spearman_t_half_where_both": 0.8272517091686767,
+    "n_near_best_cm1": 1,
+    "n_near_best_tempestates": 28,
+    "near_best_overlap": 0
+   },
+   {
+    "level_m": 2570.0,
+    "cm1_best": {
+     "t_half_s": 240.0,
+     "offset_m": [
+      0.0,
+      -2500.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 209.54706,
+     "offset_m": [
+      0.0,
+      0.0
+     ]
+    },
+    "best_distance_m": 2500.0,
+    "n_deliver_cm1": 309,
+    "n_deliver_tempestates": 736,
+    "n_deliver_both": 309,
+    "spearman_t_half_where_both": 0.8461279868642845,
+    "n_near_best_cm1": 43,
+    "n_near_best_tempestates": 29,
+    "near_best_overlap": 4
+   },
+   {
+    "level_m": 2770.0,
+    "cm1_best": {
+     "t_half_s": 210.0,
+     "offset_m": [
+      500.0,
+      -1500.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 191.2928,
+     "offset_m": [
+      0.0,
+      0.0
+     ]
+    },
+    "best_distance_m": 1581.1388300841897,
+    "n_deliver_cm1": 331,
+    "n_deliver_tempestates": 795,
+    "n_deliver_both": 330,
+    "spearman_t_half_where_both": 0.8112182720343549,
+    "n_near_best_cm1": 19,
+    "n_near_best_tempestates": 29,
+    "near_best_overlap": 7
+   }
+  ]
+ },
+ "50min": {
+  "release_s": 3000.0,
+  "centre_m": [
+   -11250.0,
+   -2750.0
+  ],
+  "cm1_storm": {
+   "w_cloud_base_m_s": 7.6290974617004395,
+   "equivalent_radius_m": 2756.3688619966283,
+   "cloud_top_m": 15375.0,
+   "motion_m_s": [
+    5.256446673066784,
+    -4.9470202950307005
+   ],
+   "area_w_gt_1_km2": 48.5
+  },
+  "tempestates_storm": {
+   "center": [
+    0.0,
+    0.0
+   ],
+   "ingest_w_threshold": 1.0,
+   "motion": [
+    5.256,
+    -4.947
+   ],
+   "top": 15375.0,
+   "updraft_radius": 2756.4,
+   "w_max": 14.227
+  },
+  "levels": [
+   {
+    "level_m": 2370.0,
+    "cm1_best": {
+     "t_half_s": 300.0,
+     "offset_m": [
+      1000.0,
+      -3000.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 350.63245,
+     "offset_m": [
+      0.0,
+      500.0
+     ]
+    },
+    "best_distance_m": 3640.0549446402592,
+    "n_deliver_cm1": 205,
+    "n_deliver_tempestates": 179,
+    "n_deliver_both": 15,
+    "spearman_t_half_where_both": -0.5758460475596701,
+    "n_near_best_cm1": 9,
+    "n_near_best_tempestates": 16,
+    "near_best_overlap": 0
+   },
+   {
+    "level_m": 2570.0,
+    "cm1_best": {
+     "t_half_s": 300.0,
+     "offset_m": [
+      0.0,
+      -4000.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 321.00604,
+     "offset_m": [
+      0.0,
+      500.0
+     ]
+    },
+    "best_distance_m": 4500.0,
+    "n_deliver_cm1": 215,
+    "n_deliver_tempestates": 223,
+    "n_deliver_both": 17,
+    "spearman_t_half_where_both": -0.660938727483358,
+    "n_near_best_cm1": 37,
+    "n_near_best_tempestates": 16,
+    "near_best_overlap": 0
+   },
+   {
+    "level_m": 2770.0,
+    "cm1_best": {
+     "t_half_s": 240.0,
+     "offset_m": [
+      0.0,
+      -2500.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 293.8852,
+     "offset_m": [
+      0.0,
+      500.0
+     ]
+    },
+    "best_distance_m": 3000.0,
+    "n_deliver_cm1": 227,
+    "n_deliver_tempestates": 286,
+    "n_deliver_both": 23,
+    "spearman_t_half_where_both": -0.14518022975226633,
+    "n_near_best_cm1": 12,
+    "n_near_best_tempestates": 17,
+    "near_best_overlap": 0
+   }
+  ]
+ },
+ "40min_assumed_motion": {
+  "release_s": 2400.0,
+  "centre_m": [
+   -11750.0,
+   -1750.0
+  ],
+  "cm1_storm": {
+   "w_cloud_base_m_s": 11.654178619384766,
+   "equivalent_radius_m": 3518.375657957712,
+   "cloud_top_m": 15375.0,
+   "motion_m_s": [
+    5.31,
+    -4.24
+   ],
+   "area_w_gt_1_km2": 95.5
+  },
+  "tempestates_storm": {
+   "center": [
+    0.0,
+    0.0
+   ],
+   "ingest_w_threshold": 1.0,
+   "motion": [
+    5.31,
+    -4.24
+   ],
+   "top": 15375.0,
+   "updraft_radius": 3518.4,
+   "w_max": 21.732
+  },
+  "levels": [
+   {
+    "level_m": 2370.0,
+    "cm1_best": {
+     "t_half_s": 240.0,
+     "offset_m": [
+      500.0,
+      -2000.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 229.33398,
+     "offset_m": [
+      0.0,
+      500.0
+     ]
+    },
+    "best_distance_m": 2549.5097567963926,
+    "n_deliver_cm1": 287,
+    "n_deliver_tempestates": 572,
+    "n_deliver_both": 174,
+    "spearman_t_half_where_both": 0.6489863416565256,
+    "n_near_best_cm1": 1,
+    "n_near_best_tempestates": 27,
+    "near_best_overlap": 0
+   },
+   {
+    "level_m": 2570.0,
+    "cm1_best": {
+     "t_half_s": 240.0,
+     "offset_m": [
+      0.0,
+      -2500.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 209.94576,
+     "offset_m": [
+      0.0,
+      500.0
+     ]
+    },
+    "best_distance_m": 3000.0,
+    "n_deliver_cm1": 309,
+    "n_deliver_tempestates": 597,
+    "n_deliver_both": 176,
+    "spearman_t_half_where_both": 0.5378700694720451,
+    "n_near_best_cm1": 43,
+    "n_near_best_tempestates": 26,
+    "near_best_overlap": 2
+   },
+   {
+    "level_m": 2770.0,
+    "cm1_best": {
+     "t_half_s": 210.0,
+     "offset_m": [
+      500.0,
+      -1500.0
+     ]
+    },
+    "tempestates_best": {
+     "t_half_s": 192.23578,
+     "offset_m": [
+      0.0,
+      500.0
+     ]
+    },
+    "best_distance_m": 2061.5528128088304,
+    "n_deliver_cm1": 331,
+    "n_deliver_tempestates": 582,
+    "n_deliver_both": 204,
+    "spearman_t_half_where_both": 0.4904542786771772,
+    "n_near_best_cm1": 19,
+    "n_near_best_tempestates": 27,
+    "near_best_overlap": 4
+   }
+  ]
+ }
+}

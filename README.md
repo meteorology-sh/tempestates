@@ -97,6 +97,14 @@ cd viewer && npm run build && npx vite preview --port 4173 &
 node scripts/check-browser.mjs http://localhost:4173/                  # headless Chrome: thread pool, one thread, A and B, marker drag
 ```
 
+The cloud-resolving check (about 20 to 35 min per CM1 run on 8 cores):
+
+```sh
+tools/cm1/setup.sh ~/cm1-build                                         # fetch, verify, patch, build CM1
+```
+
+`tools/cm1/README.md` gives the two-pass run and the comparison.
+
 ## Layout
 
 | Path | What |
@@ -108,6 +116,7 @@ node scripts/check-browser.mjs http://localhost:4173/                  # headles
 | `viewer/` | Vite + TypeScript front end: 3D plume (WebGL2), response-map views (plan, slice, spread, side by side), and the dose-field view. The engine runs in a Web Worker |
 | `examples/` | Run, sweep, and dose configurations (JSON), the example maps, and the example dose field |
 | `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor |
+| `tools/cm1/` | Cloud-resolving check: CM1 r21.1 with parcels released on the response-map lattice, ranked as tempestates ranks, and compared with tempestates matched to the CM1 storm (needs `gfortran`; see its README). Summaries of the Midland runs in `results/` |
 | `docs/` | See below |
 
 ## Documents

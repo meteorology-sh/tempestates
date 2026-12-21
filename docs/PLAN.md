@@ -92,12 +92,18 @@ Validation tests whether the model does what it claims, layer by layer. None of 
 | Cloud-base updraft speed against Texas seeding flights | The strength that decides how fast the agent rises | `twdb1996texarc` | Done: the Midland placeholder is 2.3× too strong; `sweep-v1-maf-20250804-texarc` uses the observed range, and its best release moves 2 km upwind |
 | In-cloud updraft and transit time against Texas operations | Whether the agent can reach the window as fast as the model says | `twdc2000woodley` | Done: the placeholder is faster than the stated 6–7 min minimum; the observed-strength storm is not |
 | Cloud-base updraft width and how long it lasts | How far from the updraft a release still works, and how soon to release | `huston1991seeded` note (radius 1.5–2 km, not checked against the text); `twdb1996texarc` (one base gone 15 min after seeding began, another seeded for 57 min) | With the reported radius the upright column delivers from nowhere in four of six members: the structural limit below |
-| Ranking in a storm whose updraft responds to shear (a small cloud-resolving run on this machine, Lagrangian parcels released on the same grid) | Where to release when the updraft is as weak and narrow as observed, which the upright column cannot answer | A Fortran compiler (not installed) and CM1 r21.1 | Next: the decisive check |
+| Ranking in a storm whose updraft responds to shear (a small cloud-resolving run on this machine, Lagrangian parcels released on the same grid) | Where to release when the updraft is as weak and narrow as observed, which the upright column cannot answer | `tools/cm1` (CM1 r21.1) | Done for a mature multicell storm on the Midland sounding (VALIDATION.md, Cloud-resolving check): the fastest release is 1 to 2.5 km from the strongest cloud-base updraft on the inflow side, on the leading edge at two of three times; tempestates matched to it gets the time within 10 % and ranks points with Spearman 0.71–0.85, but picks the axis, delivers from twice the area, and fails once the storm is multicellular. Weak cells (Texas-flight updrafts) did not reach the window at 500 m spacing; testing them needs a 250 m grid (about 3 h per run here) |
 | Time and dilution from a cloud-base release to the −5 to −15 °C levels, by release position, against tracer experiments | The ranking's quantity itself | Literature | Partial: `huston1991seeded` (ice near −10 °C about 15 min after base seeding) bounds arrival from above, and both storms pass; no tracer study reports delivery by release position |
 | Ranking of release points in a cloud-resolving seed run (B2) | Whether a simulated storm agrees where the prescribed one is sure | Attribution-epic WP 9 | Blocked |
 | Radar response by release position in recorded burns | Whether the ranked positions produce the response | Epic tracker and ledger | Blocked |
 
 Checks of how much (plume concentration against `miller2024uav`, activated fraction against `miller2025agi`) matter less for where: they scale every point alike.
+
+**What the cloud-resolving check changes (2026-12-21).** Three things, in order of what gets closer to where to release:
+
+1. **Cell motion.** The ranking needs the cell's observed motion. With the motion the example assumes instead of the one tracked in CM1, tempestates's best point moved to the other side of the updraft and its agreement with CM1 fell from Spearman 0.81–0.85 to 0.49–0.65. For a replay (WP 10) the motion comes from the radar track (attribution-epic WP 1); for a planning map it is an input with a range.
+2. **The Texas regime.** Weak cells with the cloud-base updrafts Texas flights report did not reach the window at 500 m spacing. Next: CM1 at 250 m on a smaller domain (about 1 to 3 h per run on this laptop), on the Midland sounding and a second Texas sounding, to see whether the inflow-side result holds for weak cells.
+3. **The engine.** The prescribed column has no storm-made inflow, so it cannot favour a side, and it has one cell, so it fails once the storm is multicellular. Either the flow gains a parameterised inflow asymmetry (unsourced, and tuned only against CM1), or tempestates runs its plume in CM1's wind fields, which is V2 by another route (WP 8 and 9). The second keeps the rule against tuning; it is the decision for WP 8 once the 250 m runs are in.
 
 The attribution epic's WP 8 exit criterion (footprint and timing scored against the physical-chain cases) applies if this engine becomes B1. Passing the checks above is necessary and not sufficient for that.
 
@@ -114,7 +120,7 @@ All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring 
 
 ## 8. Work packages and status
 
-Status as of 2026-12-20 (PRs #1–#26).
+Status as of 2026-12-21 (PRs #1–#30).
 
 | WP | Deliverable | Depends on | Exit criterion | State |
 |---|---|---|---|---|
@@ -233,3 +239,7 @@ Status as of 2026-12-20 (PRs #1–#26).
 | #24 | Release ranking: the half-delivery time, per-member values in maps, `near_best.*` shares, the map opening on the ranking; a 500 m Midland map around the best point; the plan refocused on validating where to release |
 | #25 | Updraft at the release point (`w_at_release_m_s`); a Midland map with the cloud-base updraft observed on Texas seeding flights, which moves the best release 2 km upwind; validation plan updated with the literature found |
 | #26 | Woodley (2000) transit check; a Midland map with the 1.5–2 km updraft radius, where the upright column fails; the cloud-resolving check made the next step |
+| #27 | Viewer language: concise technical English that says what each thing is (Hermes) |
+| #28 | Engine notes in map and dose files in the same style; `severe_screen` "unset" |
+| #29 | Viewer colours: the Petrichor brand palette, with ramps derived from it and checked for colour-vision deficiency and contrast (Hermes); spread dots that contrast with their cell |
+| #30 | Cloud-resolving check (`tools/cm1`): CM1 on the Midland sounding with parcels on the release lattice, ranked as tempestates ranks, and compared with tempestates matched to the CM1 storm |
