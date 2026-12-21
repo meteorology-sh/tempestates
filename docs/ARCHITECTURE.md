@@ -115,6 +115,20 @@ data-prep hrrr-config column.tsv --template examples/v1-wk82.json [igra2-config 
 
 ## Viewer
 
+Two pages. `index.html` is the operator page (simplification epic, S3–S4); `research.html` is the research view (S5) with the 3D plume, response maps, and dose field, unchanged and linked from the operator page's header.
+
+### Operator page (`index.html`, `src/operator.ts`)
+
+**Inputs.** A case: one of the example cases (`examples/cases`) or a case file, with the ground elevation; the cell's motion (direction toward, speed in knots), stage, and optional updraft position; the drone's ceiling (feet above sea level, 18,000 by default), optional range and launch point; and the flare (silver iodide flares from the catalogue). The page applies only the fields the operator edits, so an unedited example runs exactly as written.
+
+**Answer.** `src/recommendworker.ts` runs the engine's `Recommender` in steps of 48 simulations on the thread pool and reports progress. The page shows the decision and its reason, where, altitude, when, effect, confidence, and basis (the engine's text), a plan-view map (`src/answermap.ts`: updraft, cell motion, release point, zone, scale, north, launch point), and the Why sentences. Inputs changed after an answer mark it stale.
+
+**Advanced.** A switch in the header (remembered in local storage; `&advanced=1`) shows the storm settings and severe-storm limits in the inputs, and under the answer: the model comparison table (each source's point, altitude, time for half the flare to reach the seeding level, share there, and whether it is in the zone), the numbers behind the answer, and saving the case or the answer as JSON. On the map it adds each source's point, each storm variation's fastest point, and the median time at every searched point.
+
+**URL parameters.** `?case=<example>` (`maf-20250804`, `maf-20250804-hrrr`, `wk82`), `&run=1` to compute on load, `&advanced=1`, `&threads=N`.
+
+### Research view (`research.html`, `src/main.ts`)
+
 **Engine in a worker.** The simulation runs in a module Web Worker (`viewer/src/simworker.ts`; messages in `simprotocol.ts`). The main thread draws every animation frame and keeps at most one step request outstanding; each reply carries the particle positions and colour attribute as transferred buffers, and the summary when asked. A generation counter drops replies from a run that has since been replaced. Map mode keeps a single-threaded engine on the main thread for `sweep_run_config`.
 
 **Threads.** `scripts/build-wasm.sh threads` builds `sim-wasm --features threads` with the pinned nightly (`-Z build-std`, atomics, shared imported memory) into `viewer/src/wasm-threads/`. The worker loads it when the page is cross-origin isolated and more than one thread is asked for (`?threads=N`, default `navigator.hardwareConcurrency`), and calls `initThreadPool`; otherwise it loads the single-threaded build. The panel shows the engine and the pool size, and why it fell back. The threaded build is optional: the viewer compiles without it. `scripts/check-browser.mjs` runs every example in headless Chrome on the pool and on one thread and compares both with the native golden files.

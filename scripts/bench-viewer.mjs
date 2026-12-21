@@ -47,7 +47,7 @@ console.log("example\tparticles\tthreads\tframe_ms\tfps\tdraw_ms\tupdate_ms\tupd
 let info = null;
 for (const ex of examples) {
   for (const n of counts) for (const th of threadCounts) {
-    await send("Page.navigate", { url: `${base}?example=${ex}&particles=${n}&colour=height&bench=${seconds}&threads=${th}` });
+    await send("Page.navigate", { url: `${base}research.html?example=${ex}&particles=${n}&colour=height&bench=${seconds}&threads=${th}` });
     let r = null;
     for (let k = 0; k < 1200 && !r; k++) {
       await sleep(250);

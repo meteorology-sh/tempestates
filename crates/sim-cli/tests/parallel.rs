@@ -95,3 +95,26 @@ fn recommendation_is_identical_for_any_thread_count() {
         assert_eq!(par, serial, "{threads} threads");
     }
 }
+
+/// The committed example answers (read by the operator page's browser check) are what the
+/// engine computes for the example cases. Regenerate deliberately with
+/// `UPDATE_ANSWERS=1 cargo test --release -p sim-cli --test parallel`.
+#[test]
+fn committed_example_answers_are_current() {
+    use sim_core::recommend::Case;
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/cases");
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    for name in ["maf-20250804", "wk82"] {
+        let case =
+            Case::from_json(&std::fs::read_to_string(format!("{dir}/{name}.case.json")).unwrap())
+                .unwrap();
+        let rec = sim_cli::run_recommendation(case, threads, |_| {}).unwrap();
+        let path = format!("{dir}/answers/{name}.answer.json");
+        if std::env::var_os("UPDATE_ANSWERS").is_some() {
+            std::fs::write(&path, serde_json::to_string(&rec).unwrap() + "\n").unwrap();
+        }
+        let want: sim_core::Recommendation =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(rec, want, "{name}: regenerate with UPDATE_ANSWERS=1");
+    }
+}

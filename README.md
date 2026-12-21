@@ -17,7 +17,7 @@ npm install
 npm run dev          # builds the engine, then serves http://localhost:5173/
 ```
 
-Open http://localhost:5173/. On ChromeOS (Linux container) the same address works from the ChromeOS browser. Pick an example in the panel, or open the **Response map** or **Dose field** tab. To try it without the dev server, `npm run build && npx vite preview` serves the production build at http://localhost:4173/.
+Open http://localhost:5173/ for the operator page: pick a case, set the cell's motion and the drone's ceiling, and press **Find the release point**. **Research view** in its header opens the research tools (http://localhost:5173/research.html): pick an example in the panel, or open the **Response map** or **Dose field** tab. On ChromeOS (Linux container) the same addresses work from the ChromeOS browser. To try it without the dev server, `npm run build && npx vite preview` serves the production build at http://localhost:4173/.
 
 **Threads.** The engine runs in a Web Worker and, when it can, steps particles on a thread pool, which is about 4 to 6 times faster at 10⁵ particles and above. That needs two things, and the panel says which one is missing if the viewer falls back to one thread:
 1. The threaded build, which needs the pinned nightly toolchain: `rustup toolchain install nightly-2026-12-01 --component rust-src --target wasm32-unknown-unknown`. `npm run dev` and `npm run build` build it when that toolchain is present and skip it otherwise.
@@ -27,13 +27,13 @@ Threads never change a result: a run is bit-identical on any number of threads.
 
 The time slider seeks: going back re-runs from t = 0, so the state at a time is the same however you got there. "Frame" switches between storm-relative and ground (`&frame=ground`). The warm-white marker is the release start: drag it (or type the position under "Release start") to move the release, and the run re-runs to the time shown. With a second run shown, each view's marker moves its own release.
 
-**URL parameters** open a view directly:
-- `?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-downdraft` to show a second run beside it (same camera, one colour scale); on a map, "Open as B" does the same for two release points.
-- `?view=map&map=sweep-v1-maf-20250804-texarc&z=4&mapb=sweep-v1-maf-20250804`: the ranking with the cloud-base updraft observed on Texas seeding flights, beside the placeholder storm.
-- `?view=map&map=sweep-v1-maf-20250804-fine&z=4`: the release ranking (the default metric, `near_best.time_to_half_in_window_s`) at cloud base around the best Midland release.
-- `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3`: a response map (`z` is a level index; `&age=` picks a cloud age on a map that has them).
-- `?view=dose&field=ice_nuclei_m2&stat=mean&t=1200`: the example dose field (the **Dose field** tab), one field at one time after the first release; `stat` is `mean`, `share` (of members with any), or a member index.
-- `?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/BUDGET.md`).
+**URL parameters** open the operator page with `?case=maf-20250804&run=1&advanced=1`, and a research view (`research.html`) directly:
+- `research.html?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-downdraft` to show a second run beside it (same camera, one colour scale); on a map, "Open as B" does the same for two release points.
+- `research.html?view=map&map=sweep-v1-maf-20250804-texarc&z=4&mapb=sweep-v1-maf-20250804`: the ranking with the cloud-base updraft observed on Texas seeding flights, beside the placeholder storm.
+- `research.html?view=map&map=sweep-v1-maf-20250804-fine&z=4`: the release ranking (the default metric, `near_best.time_to_half_in_window_s`) at cloud base around the best Midland release.
+- `research.html?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3`: a response map (`z` is a level index; `&age=` picks a cloud age on a map that has them).
+- `research.html?view=dose&field=ice_nuclei_m2&stat=mean&t=1200`: the example dose field (the **Dose field** tab), one field at one time after the first release; `stat` is `mean`, `share` (of members with any), or a member index.
+- `research.html?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/BUDGET.md`).
 
 ## Command line
 
@@ -102,7 +102,7 @@ Checks that WebAssembly matches native:
 ```sh
 scripts/build-wasm.sh nodejs && node scripts/check-wasm-golden.mjs     # Node, single-threaded
 cd viewer && npm run build && npx vite preview --port 4173 &
-node scripts/check-browser.mjs http://localhost:4173/                  # headless Chrome: thread pool, one thread, A and B, marker drag
+node scripts/check-browser.mjs http://localhost:4173/                  # headless Chrome: research view (thread pool, one thread, A and B, marker drag, dose) and operator answers
 ```
 
 The cloud-resolving check (about 20 to 35 min per CM1 run on 8 cores):

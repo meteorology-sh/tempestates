@@ -1,31 +1,8 @@
-// The simulation runs in this worker, so stepping never blocks drawing. With
-// cross-origin isolation and more than one thread requested, it loads the threaded build
-// (wasm-bindgen-rayon: a pool of nested workers sharing the module's memory) and steps
-// particles in parallel; otherwise the single-threaded build. Both give identical runs.
+// The simulation runs in this worker, so stepping never blocks drawing. engine.ts picks
+// the threaded or the single-threaded build; both give identical runs.
 
 import type { FromWorker, Slot, ToWorker } from "./simprotocol";
-
-type Module = {
-  default: () => Promise<unknown>;
-  Simulation: new (config: string) => Sim;
-  threaded: () => boolean;
-  initThreadPool?: (n: number) => Promise<unknown>;
-};
-type Sim = {
-  step(n: number): void;
-  time(): number;
-  finished(): boolean;
-  positions(): Float32Array;
-  attribute(kind: string): Float32Array;
-  summary_json(): string;
-  fidelity(): string;
-  cloud_base(): number;
-  free(): void;
-};
-
-// The threaded build is optional (it needs a nightly toolchain); the glob is empty
-// when it was not built.
-const threadedBuild = import.meta.glob("./wasm-threads/sim_wasm.js") as Record<string, () => Promise<Module>>;
+import { loadEngine, type Module, type Sim } from "./engine";
 
 let mod: Module | null = null;
 const sims: Record<Slot, Sim | null> = { a: null, b: null };
@@ -33,25 +10,9 @@ const gens: Record<Slot, number> = { a: 0, b: 0 };
 const post = (m: FromWorker, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 
 async function init(threads: number): Promise<FromWorker> {
-  const load = threadedBuild["./wasm-threads/sim_wasm.js"];
-  let why = "";
-  if (threads > 1 && !self.crossOriginIsolated) why = "page lacks cross-origin isolation";
-  else if (threads > 1 && !load) why = "threaded build is missing (scripts/build-wasm.sh threads)";
-  if (threads > 1 && !why && load) {
-    try {
-      const m = await load();
-      await m.default();
-      await m.initThreadPool!(threads);
-      mod = m;
-      return { type: "ready", threaded: true, threads, note: "" };
-    } catch (e) {
-      why = `threaded build failed to start: ${e instanceof Error ? e.message : e}`;
-    }
-  }
-  const m = (await import("./wasm/sim_wasm.js")) as unknown as Module;
-  await m.default();
-  mod = m;
-  return { type: "ready", threaded: false, threads: 1, note: threads > 1 ? why : "" };
+  const e = await loadEngine(threads);
+  mod = e.mod;
+  return { type: "ready", threaded: e.threaded, threads: e.threads, note: e.note };
 }
 
 function frame(slot: Slot, attr: string, withSummary: boolean, stepMs: number): void {

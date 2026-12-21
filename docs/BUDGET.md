@@ -22,7 +22,7 @@ This is a low-end laptop with software rendering, so it is a floor. On it the di
 
 ## Method
 
-`scripts/bench-viewer.mjs` drives the real viewer through the Chrome DevTools protocol. For each case it opens `?example=…&particles=N&threads=T&bench=8`. The viewer runs untimed to the end of the burn, so every particle is in the air, then plays one step (2 s of model time) per update for 8 s after 1.5 s of warm-up. Medians:
+`scripts/bench-viewer.mjs` drives the real viewer through the Chrome DevTools protocol. For each case it opens `research.html?example=…&particles=N&threads=T&bench=8`. The viewer runs untimed to the end of the burn, so every particle is in the air, then plays one step (2 s of model time) per update for 8 s after 1.5 s of warm-up. Medians:
 - **frame:** the display interval (requestAnimationFrame)
 - **update:** the interval between new particle states reaching the screen
 - **step:** the engine's step, in the worker
