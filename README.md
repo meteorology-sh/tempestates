@@ -34,7 +34,7 @@ That case takes the storm settings, the drone default, and the search from the e
 | Where | Distance and direction from the updraft centre, ahead or behind and left or right of it, and latitude and longitude when the updraft position is entered |
 | Altitude | Feet above ground and above sea level |
 | When | Hover at the point and light the flare when the updraft centre is a given distance and direction from you; wait (Hold); or stand down (No-go) |
-| Effect | The share of the flare expected at the seeding level (−5 to −15 °C) with the release anywhere within your position error, its range over the storm variations, and the share and time exactly on the point |
+| Effect | The share of the flare expected at the seeding level (the seeding band, −5 to −18 °C) with the release anywhere within your position error, its range over the storm variations, and the share and time exactly on the point |
 | Margin | How far off the point the release can be in each direction with at least half the point's share still arriving |
 | Options | Expected share for the plan, for getting ahead of the cell, and for releasing under the updraft |
 | Confidence | How many storm variations do nearly as well at the plan as at their own best point, and whether an independent rule's point does |

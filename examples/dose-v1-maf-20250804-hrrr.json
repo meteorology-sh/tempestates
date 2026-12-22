@@ -99,7 +99,7 @@
       ],
       "source": "model: HRRR analysis valid 2025-08-04 00 UTC, cycle 2025-08-04 00 UTC, from NOAA's HRRR archive on AWS; nearest 3 km grid point 31.93 N, 102.18 W (1.1 km from 31.94 N, 102.19 W), model surface 874 m; 33 pressure levels kept up to 16000 m above the model surface, 5 below it left out; 2 m temperature and dew point as the surface level; winds turned from grid to east and north",
       "surface_pressure_hpa": 913.7,
-      "window_c": [-15.0, -5.0]
+      "window_c": [-18.0, -5.0]
     }
   },
   "releases": [

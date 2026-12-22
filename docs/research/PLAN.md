@@ -17,7 +17,7 @@ Outputs: an interactive 3D view of the storm, release, and plume; a release-posi
 
 ## 2. Fidelity ladder
 
-Each layer adds physics and a claim. The viewer shows the current layer as a persistent badge, and exports carry it.
+Each layer adds physics and a claim. The run summary and exported runs carry the layer; the page does not show it (decided 2026-12-22: the model is described in the documentation and, later, a publication).
 
 | Layer | Adds | What it can support | What it cannot support |
 |---|---|---|---|
@@ -48,7 +48,7 @@ V2 is optional and gated on V0/V1 results (WP 8). Cell counts set the limit: a 1
 
 For one storm and sounding: release points on a storm-relative (x, y, z) grid, at a few cloud-age times. Per point, an ensemble, storing ingestion fraction, time to and in the window, peak and mean predicted concentration, and the fraction of agent lost to each sink (flank, outflow, downdraft, anvil).
 
-- The map is a model output and carries the layer badge and the ensemble spread.
+- The map is a model output; the map file carries the layer and the ensemble spread.
 - It is computed natively and shipped as a static file; the browser slices it and never recomputes it.
 - A map for a storm whose parameters came from a real case (V3) is labelled a reconstruction.
 - The map shows delivery. Whether more delivery means more rain is not a result of this tool.
@@ -113,7 +113,7 @@ The attribution epic's WP 8 exit criterion (footprint and timing scored against 
 - Plume colouring by concentration, activated fraction, or particle age.
 - Plan-view and vertical-slice views of the response map with the ensemble spread as a second layer.
 - Side-by-side comparison of two releases and of two parameter sets.
-- Fidelity badge, parameters panel, and ensemble spread always visible; export of configuration, seed, and image.
+- Parameters panel; export of configuration, seed, and image. (The fidelity badge was removed from the page on 2026-12-22.)
 - No rain, and no radar-reflectivity look-alike field drawn from the model: a model field drawn like radar invites a reading as a prediction.
 
 All built: the 3D scene (storm-relative) and the ground-frame toggle; colouring by height, age, ingestion, temperature, window time, or activated fraction; the window rings; the map views with spread; comparison of two metrics or two maps; "open in 3D"; side by side of two runs in 3D (two releases from a map, two parameter sets, or two dragged releases); a time scrubber (going back re-runs from t = 0, so the state at a time is the same however it was reached); a draggable release marker (a move re-runs to the time shown); the badge; the sink partition as a readout; configuration export; and image export carrying the badge, scales, spread, release, and notes. A third tab draws a dose file (WP 11) in plan view by field, time, and member, with the spread as dots.
@@ -139,7 +139,7 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 
 ## 9. Standing rules
 
-- **Fidelity is always visible.** Every screen, export, and screenshot carries the layer badge and the ensemble spread.
+- **Fidelity is documented.** Every exported run and map file carries the layer; the documentation states what each layer leaves out. The page shows results, not the model description (decided 2026-12-22).
 - **No rain from this tool.** Output ends at delivery and activation. A rain or acre-foot number comes only from the attribution epic's pipeline.
 - **No tuning to produce a picture.** A parameter is cited, an input, or calibrated against a stated check. Matching an expected look is not a check.
 - **Prescribed means prescribed.** A V0 result that depends on a prescribed feature says so. Features the model does not generate (flank vortices, hail growth) are not shown as results.
@@ -151,8 +151,8 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 
 ## 10. Risks
 
-- **A prescribed storm answers the question it assumes.** Mitigation: the badge, the V2 gate, the B2 comparison. Seen in practice: the prescribed outflow cuts ingestion from kilometres away because it has no gust front (PARAMETERS.md).
-- **A convincing picture is read as evidence.** Mitigation: no radar-like fields, no rain, the badge.
+- **A prescribed storm answers the question it assumes.** Mitigation: the documented fidelity layers, the V2 gate, the B2 comparison. Seen in practice: the prescribed outflow cuts ingestion from kilometres away because it has no gust front (PARAMETERS.md).
+- **A convincing picture is read as evidence.** Mitigation: no radar-like fields, no rain, the documented fidelity layers.
 - **Browser limits.** Threads, memory, and GPU vary. Mitigation: the single-thread fallback, the measured budget, WebGL2.
 - **Engine drift between native and WASM.** Mitigation: golden files, the browser check, shared `sim-core`.
 - **Scope growth toward a full cloud model.** V2 is gated on evidence that V0/V1 miss something that matters.
@@ -259,3 +259,4 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #45 | Research view: the release map and several flares follow the Storm menu and flare tabs, and are computed in the browser (`SweepJob`, `Mapper`, `dose_field`); plain figures, one instruction line each; the static map and dose file viewers are removed |
 | #46 | Research view: removed the model banner under the header on every tab; the model line now sits in the Storm card's Settings table as a Model row and in exported images |
 | #47 | Release map: the Result card follows the selected square (its value, the time to half, the worst case 1 km off), and the side view is centred under it. The Several flares tab is removed; `tempestates dose` and its files for the attribution epic are unchanged |
+| #48 | Seeding band −5 to −18 °C (`satrio2026uas`) in every example, named "seeding band" in the research view; release heights measured from the updraft floor (cloud base, or the elevated updraft base); the model line removed from the page and exports; goldens, maps, dose fields and answers regenerated |

@@ -237,8 +237,8 @@ for (const [example, golden] of cases) {
   // Null until the page has its configurations (the boxes are empty while it loads).
   const page = () =>
     evalJs(`(() => { try { return JSON.stringify({ clock: document.getElementById('clock').textContent, play: document.getElementById('play').textContent, a: JSON.parse(document.getElementById('config').value).source.position, b: JSON.parse(document.getElementById('config-b').value || 'null')?.source.position ?? null, scenario: document.getElementById('example').value }); } catch { return 'null'; } })()`).then((t) => (typeof t === "string" ? JSON.parse(t) : null));
-  async function until(test) {
-    const deadline = Date.now() + limitMs;
+  async function until(test, ms = limitMs) {
+    const deadline = Date.now() + ms;
     while (Date.now() < deadline && !thrown) {
       await sleep(250);
       const p = await page();
@@ -268,8 +268,11 @@ for (const [example, golden] of cases) {
     ok = playingFromStart !== null && JSON.stringify(playingFromStart.a) === JSON.stringify(moved.a) && JSON.stringify(playingFromStart.b) === JSON.stringify(moved.a);
   }
   if (ok) {
-    ended = await until((p) => p.clock.includes("finished"));
-    ok = ended !== null && ended.play === "Reset";
+    // A's clock can say finished a frame before B's run ends; the button turns to Reset
+    // once both have.
+    // Playing 30 model minutes of two runs takes about the limit on a CI runner; allow more.
+    ended = await until((p) => p.clock.includes("finished") && p.play === "Reset", 3 * limitMs);
+    ok = ended !== null;
   }
   if (ok) {
     await evalJs(`document.getElementById('play').click()`);
@@ -353,7 +356,7 @@ for (const [example, golden] of cases) {
   }
   const n = file.x.length;
   const pk = picked?.sel ? picked.sel.ix + n * (picked.sel.iy + file.y.length * picked.sel.iz) : -1;
-  const pickedOk = !!picked && picked.sel?.ix === 2 && picked.sel?.iy === n - 4 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, [0-9,]+ m up/.test(picked.where);
+  const pickedOk = !!picked && picked.sel?.ix === 2 && picked.sel?.iy === n - 4 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, (at the updraft floor|[0-9,]+ m (below|above) the updraft floor)/.test(picked.where);
   let opened = null;
   if (sameMap) {
     await evalJs(`document.getElementById('map-open').click()`);

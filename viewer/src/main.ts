@@ -19,7 +19,7 @@ import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
 import { ReleaseMap } from "./releasemap";
 import { PlanBox } from "./planbox";
-import { SCENARIOS, describe, flareOf, renderTable, soundingKind, withFlare, type FlareKind } from "./scenarios";
+import { SCENARIOS, describe, flareOf, renderTable, updraftFloor, withFlare, type FlareKind } from "./scenarios";
 import { drawUpdraftChart } from "./updraftchart";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,27 +41,6 @@ const EXAMPLES: Record<string, string> = {
   "v0-cloudlab-hover": v0Cloudlab,
 };
 
-// The model line: the fidelity layer and what it leaves out. It is not drawn on the page;
-// it sits in the Storm card's Settings table and in exported images. What the layer claims
-// depends on the agent: a hygroscopic run has no AgI activation.
-function badge(fid: string, agent: string, lifecycle = false, downdraft = false, sounding: string | null = null): string {
-  let b =
-    fid === "V1" && agent === "hygroscopic"
-      ? "V1 · prescribed kinematic storm + sounding parcel · hygroscopic flare particles as a passive tracer · outputs: particle transport and the CCN increment at cloud base; droplet activation and precipitation are outside the simulation"
-      : (BADGE[fid] ?? fid);
-  // The life cycle is prescribed too: say so, so it is not read as a simulated storm.
-  if (lifecycle) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm with an assumed life cycle");
-  if (downdraft) b = b.replace("prescribed kinematic storm", "prescribed kinematic storm and downdraft");
-  // The sounding can be observed or modelled while the storm stays prescribed: say which is which.
-  if (sounding) b = b.replace("sounding parcel", `parcel from ${sounding === "observed" ? "an observed" : sounding === "HRRR model" ? "an HRRR model" : "an external"} sounding`);
-  return b;
-}
-
-const BADGE: Record<string, string> = {
-  V0: "V0 · prescribed kinematic storm · plume transport only · outputs: agent plume transport; nucleation, ice growth and precipitation are outside the simulation",
-  V1: "V1 · prescribed kinematic storm + sounding parcel · AgI activation from two schemes that disagree, mostly extrapolated · outputs: agent transport and ice-nucleation activation; ice growth and precipitation are outside the simulation",
-};
-
 interface ColourMode {
   label: string;
   v1Only: boolean;
@@ -76,7 +55,7 @@ const MODES: Record<string, ColourMode> = {
   age: { label: "age since emission", v1Only: false, range: (c) => [0, c.duration], unit: "s" },
   ingested: { label: "ever ingested (0/1)", v1Only: false, range: () => [0, 1], unit: "" },
   temperature: { label: "temperature", v1Only: true, range: () => [-50, 30], unit: "°C" },
-  window_time: { label: "in-cloud time in window", v1Only: true, iceOnly: true, range: () => [0, 240], unit: "s" },
+  window_time: { label: "time in the seeding band", v1Only: true, iceOnly: true, range: () => [0, 240], unit: "s" },
   activated_o24: { label: "AgI frozen fraction, O24 (lab)", v1Only: true, iceOnly: true, range: () => [0, 0.97], unit: "" },
 };
 
@@ -100,14 +79,14 @@ function metrics(s: any): string {
   }
   const v = s.v1;
   if (v) {
-    lines.push(`reached window      ${pct(v.frac_reached_window)}`);
+    lines.push(`reached band        ${pct(v.frac_reached_window)}`);
     if (v.time_to_window_s) {
       const q = v.time_to_window_s;
-      lines.push(`time to window      ${min(q.p50)} (p10 ${min(q.p10)}, p90 ${min(q.p90)})`);
-      lines.push(`time in window p50  ${v.time_in_window_s.p50.toFixed(0)} s`);
+      lines.push(`time to band        ${min(q.p50)} (p10 ${min(q.p10)}, p90 ${min(q.p90)})`);
+      lines.push(`time in band p50    ${v.time_in_window_s.p50.toFixed(0)} s`);
     }
     lines.push(`updraft at release  ${s.w_at_release_m_s.toFixed(1)} m/s (${(s.w_at_release_m_s * 196.85).toFixed(0)} ft/min)`);
-    lines.push(`half in the window  ${v.time_to_half_in_window_s != null ? `after ${min(v.time_to_half_in_window_s)}` : "fewer than half arrived"}`);
+    lines.push(`half in the band    ${v.time_to_half_in_window_s != null ? `after ${min(v.time_to_half_in_window_s)}` : "fewer than half arrived"}`);
     if (v.agi) {
       const a = v.agi;
       lines.push(`AgI activated (all in-cloud exposure):`);
@@ -201,7 +180,7 @@ const releaseText = (cfg: any) => {
 };
 
 /** The flare-specific result: how much reached where the flare seeds, and what it put
- * there. Ice (silver iodide) seeds at −5 to −15 °C in the updraft; salt at cloud base. */
+ * there. Ice (silver iodide) seeds in the seeding band in the updraft; salt at cloud base. */
 function seeding(s: any): { big: string; desc: string; effBig: string; effDesc: string } {
   const cc = s.ccn_increment;
   if (cc) {
@@ -215,11 +194,10 @@ function seeding(s: any): { big: string; desc: string; effBig: string; effDesc: 
   }
   const v = s.v1;
   if (!v) return { big: "—", desc: "seeding level: needs a sounding", effBig: "—", effDesc: "seeding effect: needs a sounding" };
-  const [cold, warm] = v.window_c;
   const n = v.agi?.ice_nuclei;
   return {
     big: pct(v.frac_reached_window),
-    desc: `reached ${minus(warm)} to ${minus(cold)} °C${v.time_to_window_s ? `, median after ${min(v.time_to_window_s.p50)}` : ""}`,
+    desc: `reached the seeding band${v.time_to_window_s ? `, median after ${min(v.time_to_window_s.p50)}` : ""}`,
     effBig: n ? `${Math.round(n.peak_per_litre).toLocaleString("en-US")} /L` : "—",
     effDesc: n ? `ice nuclei in the densest ${n.cell_m} m cell, an upper bound` : "ice nuclei: no yield for this flare",
   };
@@ -253,7 +231,7 @@ function flareNote(cfg: any): string {
   const burn = `burns ${(src.burn_duration / 60).toFixed(1).replace(/\.0$/, "")} min`;
   return src.agent === "hygroscopic"
     ? `${(src.mass_g / 1000).toLocaleString("en-US")} kg of salt, ${burn}. It seeds where the plume enters cloud base in the updraft.`
-    : `${src.mass_g.toLocaleString("en-US")} g of silver iodide, ${burn}. It seeds where the plume reaches −5 to −15 °C in the updraft.`;
+    : `${src.mass_g.toLocaleString("en-US")} g of silver iodide, ${burn}. It seeds where the plume reaches the seeding band in the updraft.`;
 }
 
 type Frame = Extract<FromWorker, { type: "frame" }>;
@@ -266,7 +244,6 @@ type Run = {
   cfg: any;
   cur: { fidelity: string; time: number; finished: boolean; summary: string } | null;
   renderer: Renderer;
-  badge: string;
   pending: boolean; // a step request is out
   /** Cloud base of the loaded run, m above ground (V1). */
   cloudBase?: number;
@@ -285,8 +262,8 @@ async function main() {
     planB.invalidate();
   });
   const runs: Record<Slot, Run> = {
-    a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), badge: "", pending: false },
-    b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), badge: "", pending: false },
+    a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), pending: false },
+    b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), pending: false },
   };
   const A = runs.a, B = runs.b;
   let chartKey = "";
@@ -382,9 +359,6 @@ async function main() {
   let playing = true;
   type Mode = "plume" | "map";
   let mode: Mode = "plume";
-  // The model line, held for the Settings table and for exports; it is not in the DOM.
-  let modelLine = "";
-  const setBadge = (t: string) => (modelLine = t);
   const speed = $<HTMLInputElement>("speed");
   let lastSummary = 0;
   const active = (): Run[] => (comparing && B.cur ? [A, B] : [A]);
@@ -393,30 +367,15 @@ async function main() {
     return sel.selectedOptions[0]?.text ?? sel.value;
   };
 
-  // With B shown, the model line names both layers when they differ.
-  function plumeBadge(): string {
-    if (!comparing || !B.cur || B.badge === A.badge) return A.badge;
-    return `A: ${A.badge}   |   B: ${B.badge}`;
-  }
 
   function scenarioTable() {
     if (!A.cfg) return;
     const two = comparing && B.cfg;
     const table = $("scenario-table") as HTMLTableElement;
     renderTable(table, describe(A.cfg, A.cloudBase), two ? describe(B.cfg, B.cloudBase) : undefined);
-    modelRow(table, two ? [A.badge, B.badge] : [A.badge]);
     if (two) ($("scenario-details") as HTMLDetailsElement).open = true;
   }
 
-  /** The Model row: the fidelity layer and what it leaves out. */
-  function modelRow(table: HTMLTableElement, values: string[]) {
-    const tr = table.tBodies[0].insertRow(0);
-    const th = document.createElement("th");
-    th.textContent = "Model";
-    th.scope = "row";
-    tr.append(th);
-    for (const v of values) tr.insertCell().textContent = v;
-  }
 
   function layout() {
     scenarioTable();
@@ -430,7 +389,6 @@ async function main() {
     $("clock-b").hidden = !comparing;
     $("compare-strip").hidden = !comparing;
     $("b-advanced").hidden = !comparing;
-    if (inPlume) setBadge(plumeBadge());
   }
 
   // Jobs on the worker: the release map.
@@ -460,8 +418,6 @@ async function main() {
       setMode("plume");
       restart();
     },
-    setBadge,
-    badge: () => A.badge,
   });
   (window as any).__map = releaseMap;
 
@@ -624,7 +580,6 @@ async function main() {
     }
     const cfg = r.cfg;
     r.cur = { fidelity: m.fidelity, time: 0, finished: false, summary: m.summary };
-    r.badge = badge(m.fidelity, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft, soundingKind(cfg.thermo?.source));
     const v1 = JSON.parse(m.summary).v1;
     const salty = cfg.source.agent === "hygroscopic";
     const nc = cfg.storm.new_cell;
@@ -666,7 +621,7 @@ async function main() {
       $("window-note").textContent = salty
         ? `The salt flare seeds where the plume enters cloud base (${(m.cloudBase / 1000).toFixed(1)} km) inside the updraft.`
         : v1
-        ? `Green rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
+        ? `Green rings: the seeding band on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
         : "";
     if (r.slot === "a" && cfg.thermo?.source) $("window-note").textContent += ` Sounding: ${cfg.thermo.source}.`;
     return true;
@@ -676,6 +631,8 @@ async function main() {
   // run's release at its height. A move restarts the shown runs and re-runs them to the
   // time on the clock, so the picture is the run from the new release at the same time.
   const relInputs = ["rel-x", "rel-y", "rel-z"].map((id) => $<HTMLInputElement>(id));
+  // The height input is from A's updraft floor; the configuration holds height above ground.
+  const floorOfA = () => (A.cfg ? updraftFloor(A.cfg, A.cloudBase) : 0);
   const samePosition = (a: string, b: any) => {
     try {
       return JSON.stringify(JSON.parse(a).source.position) === JSON.stringify(b);
@@ -686,7 +643,7 @@ async function main() {
   function showRelease(m: number[]) {
     relInputs[0].value = (m[0] / 1000).toFixed(1);
     relInputs[1].value = (m[1] / 1000).toFixed(1);
-    relInputs[2].value = String(Math.round(m[2]));
+    relInputs[2].value = String(Math.round(m[2] - floorOfA()));
     plan.setRelease([m[0] / 1000, m[1] / 1000]);
     // A and B share one flare: both views show it where it is.
     if (comparing) {
@@ -761,8 +718,9 @@ async function main() {
   for (const input of relInputs)
     input.addEventListener("change", () => {
       const v = relInputs.map((i) => Number(i.value));
-      if (!v.every(Number.isFinite) || v[2] < 0) return showRelease(A.cfg.source.position);
-      moveRelease([v[0] * 1000, v[1] * 1000, v[2]]);
+      const z = v[2] + floorOfA();
+      if (!v.every(Number.isFinite) || z < 0) return showRelease(A.cfg.source.position);
+      moveRelease([v[0] * 1000, v[1] * 1000, z]);
     });
   $("rel-restore").addEventListener("click", () => moveRelease(JSON.parse(origin.a).source.position, true));
 
@@ -961,7 +919,6 @@ async function main() {
     const png = compose({
       canvas,
       scale,
-      badge: modelLine,
       ramps: [{ title: `colour: ${chosen("colour")}`, lo: text("ramp-lo"), hi: text("ramp-hi") }],
       spreadDots: false,
       lines,
@@ -971,7 +928,6 @@ async function main() {
   const exportView = (canvasId: string, rampPrefix: string, lines: string[], name: string) => {
     const png = compose({
       canvas: $<HTMLCanvasElement>(canvasId),
-      badge: modelLine,
       ramps: [{ title: text(`${rampPrefix}-ramp-title`), lo: text(`${rampPrefix}-ramp-lo`), hi: text(`${rampPrefix}-ramp-hi`) }],
       spreadDots: false,
       spreadKey: ["Spread: none shown", "one run per point, the base storm"],

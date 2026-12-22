@@ -1414,7 +1414,7 @@
       "source": "observed: IGRA v2 radiosonde USM00072265 (31.9425 N, 102.1891 W, 874 m), 2025-08-04 00 UTC (released 2304 UTC); 135 of 376 levels kept up to 16000 m above ground; 0 heights filled hypsometrically",
       "surface_pressure_hpa": 913.78,
       "window_c": [
-        -15.0,
+        -18.0,
         -5.0
       ]
     }

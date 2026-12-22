@@ -107,7 +107,7 @@
               </details>
               <details id="scenario-details" class="mt-2">
                 <summary class="cursor-pointer text-xs text-ink-faint">Settings</summary>
-                <p class="mb-1 text-xs text-ink-faint">Positions are Δ from the updraft centre, in metres.</p>
+                <p class="mb-1 text-xs text-ink-faint">Positions are Δ from the updraft centre and floor, in metres.</p>
                 <table id="scenario-table" class="scenario-table mt-1"></table>
               </details>
           </section>
@@ -116,7 +116,7 @@
 
             <section class="panel p-4">
               <p class="t-subheading text-secondary">Flare</p>
-              <p class="mt-2 text-xs text-ink-faint">Relative to the storm updraft</p>
+              <p class="mt-2 text-xs text-ink-faint">Relative to the storm updraft and its floor</p>
               <div class="mt-1 grid grid-cols-3 gap-2">
                 <label class="flex flex-col gap-1 text-xs text-ink-faint">east, km
                   <input id="rel-x" type="number" step="0.5" class="input input-sm w-full font-mono" />
@@ -124,8 +124,8 @@
                 <label class="flex flex-col gap-1 text-xs text-ink-faint">north, km
                   <input id="rel-y" type="number" step="0.5" class="input input-sm w-full font-mono" />
                 </label>
-                <label class="flex flex-col gap-1 text-xs text-ink-faint">height, m
-                  <input id="rel-z" type="number" step="50" min="0" class="input input-sm w-full font-mono" />
+                <label class="flex flex-col gap-1 text-xs text-ink-faint">up, m
+                  <input id="rel-z" type="number" step="50" class="input input-sm w-full font-mono" />
                 </label>
               </div>
               <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the storm's flare</button>
@@ -264,7 +264,7 @@
             </section>
 
             <section class="panel p-4">
-              <p class="t-subheading text-secondary">Height</p>
+              <p class="t-subheading text-secondary">Height from the updraft floor</p>
               <div id="map-heights" role="tablist" class="tabs tabs-box tabs-sm mt-2" aria-label="Release height"></div>
               <label class="mt-3 block">
                 <span class="t-label text-ink-faint">Colour</span>
