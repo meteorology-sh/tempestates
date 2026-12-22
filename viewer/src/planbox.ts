@@ -9,6 +9,8 @@ export type PlanStorm = {
   /** Storm motion over the ground, m/s east and north. */
   motion: [number, number];
   downdraft?: { offsetKm: [number, number]; radiusKm: number };
+  /** A second updraft cell, storm-relative. */
+  newCell?: { offsetKm: [number, number]; radiusKm: number };
 };
 
 export class PlanBox {
@@ -57,7 +59,8 @@ export class PlanBox {
   setStorm(s: PlanStorm, releaseKm: [number, number]) {
     this.storm = s;
     this.release = releaseKm;
-    this.half = Math.max(s.radiusKm + 3, Math.abs(releaseKm[0]) + 2, Math.abs(releaseKm[1]) + 2, 6);
+    const nc = s.newCell ? Math.max(Math.abs(s.newCell.offsetKm[0]), Math.abs(s.newCell.offsetKm[1])) + s.newCell.radiusKm + 1 : 0;
+    this.half = Math.max(s.radiusKm + 3, Math.abs(releaseKm[0]) + 2, Math.abs(releaseKm[1]) + 2, nc, 6);
     this.pos = new Float32Array(0);
     this.dirty = true;
     this.updateReadout();
@@ -170,6 +173,18 @@ export class PlanBox {
         ctx.stroke();
         ctx.fillStyle = rgb(p.primary);
         ctx.fillText("updraft", g.px(0) - s.radiusKm * g.s, g.py(0) - s.radiusKm * g.s - 4);
+      }
+      if (s.newCell) {
+        const n = s.newCell;
+        ctx.strokeStyle = rgb(p.primary);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(g.px(n.offsetKm[0]), g.py(n.offsetKm[1]), n.radiusKm * g.s, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = rgb(p.primary);
+        ctx.fillText("new cell", g.px(n.offsetKm[0]) - n.radiusKm * g.s, g.py(n.offsetKm[1]) + n.radiusKm * g.s + 12);
       }
       const [lo, hi] = this.range;
       const n = Math.min(this.pos.length / 3, this.values.length);

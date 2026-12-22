@@ -15,13 +15,19 @@ export type Scenario = {
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-wk82": {
     label: "Steady updraft",
-    note: "Start here: an updraft that holds at 20 m/s for the whole run.",
+    note: "An updraft that holds at 20 m/s for the whole run.",
     compare: [
       { id: "v1-wk82-growing", why: "growing cell" },
       { id: "v1-wk82-dying", why: "dying cell" },
       { id: "v1-wk82-downdraft", why: "with a downdraft" },
+      { id: "v1-wk82-weak", why: "weak updraft" },
       { id: "v1-wk82-elevated", why: "elevated" },
     ],
+  },
+  "v1-wk82-weak": {
+    label: "Weak updraft",
+    note: "2.5 m/s at cloud base, as measured under Texas seeding flights. Move the flare closer to feed it.",
+    compare: [{ id: "v1-wk82", why: "steady updraft" }],
   },
   "v1-wk82-growing": {
     label: "Growing cell",
@@ -31,7 +37,16 @@ export const SCENARIOS: Record<string, Scenario> = {
   "v1-wk82-dying": {
     label: "Dying cell",
     note: "The cell is 26 min old when the flare is lit: its updraft fades from 9 min and is gone by 17 min.",
-    compare: [{ id: "v1-wk82", why: "steady updraft" }, { id: "v1-wk82-growing", why: "growing cell" }],
+    compare: [
+      { id: "v1-wk82-new-cell", why: "new cell upshear" },
+      { id: "v1-wk82", why: "steady updraft" },
+      { id: "v1-wk82-growing", why: "growing cell" },
+    ],
+  },
+  "v1-wk82-new-cell": {
+    label: "New cell upshear",
+    note: "The cell is dying, and a new one is born 5 km upshear when the flare is lit. Light it under the new cell.",
+    compare: [{ id: "v1-wk82-dying", why: "no new cell" }],
   },
   "v1-wk82-downdraft": {
     label: "With a downdraft",
@@ -71,6 +86,8 @@ export function withFlare(json: string, kind: FlareKind, ice: string, salt: stri
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
 const kt = (ms: number) => Math.round(ms * 1.943844);
+/** Compass point of an offset east and north. */
+const compass = (x: number, y: number) => COMPASS[Math.round((((Math.atan2(x, y) * 180) / Math.PI + 360) % 360) / 22.5) % 16];
 
 /** The settings that make one run differ from another, read from its configuration. */
 export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
@@ -88,7 +105,11 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
   const life = lc
     ? `cell ${Math.round(lc.age_at_start_s / 60)} min old at release, lives ${Math.round(lc.lifetime_s / 60)} min`
     : "steady";
-  const extras = [life, s.downdraft ? "with downdraft and outflow" : ""].filter(Boolean).join(", ");
+  const nc = s.new_cell;
+  const newCell = nc
+    ? `new cell ${km(Math.hypot(nc.offset[0], nc.offset[1]))} ${compass(nc.offset[0], nc.offset[1])}, ${nc.w_max} m/s, ${Math.round(nc.lifecycle.age_at_start_s / 60)} min old at release`
+    : "";
+  const extras = [life, s.downdraft ? "with downdraft and outflow" : "", newCell].filter(Boolean).join(", ");
   const span = s.base ? `from ${km(s.base)} to ${km(s.top)}` : `up to ${km(s.top)}`;
   rows.push(["Updraft", s.w_max > 0 ? `${s.w_max} m/s peak, ${km(s.updraft_radius)} radius, ${span}; ${extras}` : "none"]);
   const [u, v] = s.motion ?? [0, 0];

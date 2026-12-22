@@ -18,6 +18,12 @@ export function wPeak(cfg: any, t: number): number {
   return s.lifecycle ? s.w_max * strength(s.lifecycle, s.lifecycle.age_at_start_s + t) : s.w_max;
 }
 
+/** Peak updraft speed of the new cell at model time `t` s, m/s (sim_core::KinematicStorm::w_peak_new_cell). */
+export function wPeakNewCell(cfg: any, t: number): number {
+  const c = cfg.storm.new_cell;
+  return c ? c.w_max * strength(c.lifecycle, c.lifecycle.age_at_start_s + t) : 0;
+}
+
 export type ChartRun = { cfg: any; label: string };
 
 export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tNow: number): void {
@@ -36,7 +42,7 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
   const live = runs.filter((r) => r.cfg);
   if (!live.length) return;
   const tMax = Math.max(...live.map((r) => r.cfg.duration));
-  const wTop = Math.max(5, ...live.map((r) => r.cfg.storm.w_max)) * 1.1;
+  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * 1.1;
   const L = 34, R = 10, T = 8, B = 18;
   const px = (t: number) => L + (t / tMax) * (w - L - R);
   const py = (v: number) => h - B - (v / wTop) * (h - T - B);
@@ -59,19 +65,32 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
   }
   ctx.fillText("m/s", 4, T + 2);
 
-  // One line per run: A solid, B dashed.
-  live.forEach((r, k) => {
-    ctx.strokeStyle = rgb(k === 0 ? p.accent : p.secondary);
-    ctx.lineWidth = 2;
-    ctx.setLineDash(k === 0 ? [] : [5, 4]);
+  // One line per run: A solid, B dashed; a new cell as a thinner line in the run's colour,
+  // labelled at its end.
+  const curve = (cfg: any, f: (cfg: any, t: number) => number) => {
     ctx.beginPath();
     const n = 200;
     for (let i = 0; i <= n; i++) {
-      const t = (i / n) * r.cfg.duration;
-      if (i === 0) ctx.moveTo(px(t), py(wPeak(r.cfg, t)));
-      else ctx.lineTo(px(t), py(wPeak(r.cfg, t)));
+      const t = (i / n) * cfg.duration;
+      if (i === 0) ctx.moveTo(px(t), py(f(cfg, t)));
+      else ctx.lineTo(px(t), py(f(cfg, t)));
     }
     ctx.stroke();
+  };
+  live.forEach((r, k) => {
+    const colour = rgb(k === 0 ? p.accent : p.secondary);
+    ctx.strokeStyle = colour;
+    ctx.setLineDash(k === 0 ? [] : [5, 4]);
+    ctx.lineWidth = 2;
+    curve(r.cfg, wPeak);
+    if (r.cfg.storm.new_cell) {
+      ctx.lineWidth = 1;
+      curve(r.cfg, wPeakNewCell);
+      ctx.fillStyle = colour;
+      // Labelled part-way along, clear of the key in the top right.
+      const tl = 0.55 * r.cfg.duration;
+      ctx.fillText("new cell", px(tl), py(wPeakNewCell(r.cfg, tl)) - 5);
+    }
     ctx.setLineDash([]);
   });
 

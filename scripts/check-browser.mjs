@@ -31,6 +31,8 @@ const cases = [
   ["v1-wk82-dying", "v1_wk82_dying.json"],
   ["v1-wk82-elevated", "v1_wk82_elevated.json"],
   ["v1-wk82-no-updraft", "v1_wk82_no_updraft.json"],
+  ["v1-wk82-weak", "v1_wk82_weak.json"],
+  ["v1-wk82-new-cell", "v1_wk82_new_cell.json"],
 ];
 const port = 9300 + Math.floor(Math.random() * 600);
 const flags = (process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean);
@@ -218,6 +220,62 @@ for (const [example, golden] of cases) {
   }
   const what = moved ? `release ${first.rel} -> ${moved.rel}, taken in ${JSON.parse(moved.summary).frac_ingested} -> ${back?.rel ?? "?"}` : thrown ? `page error: ${thrown}` : "did not move";
   console.log(`${ok ? "ok  " : "FAIL"} ${example}: drag the flare into the updraft in the top view and back (${what})`);
+  if (!ok) {
+    failures++;
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
+// One flare for A and B: dragging it in A's top view moves B's too. A new scenario keeps
+// the flare where it is and plays from the start; at the end the transport says Reset.
+{
+  thrown = "";
+  consoleLines = [];
+  await send("Page.navigate", { url: `${base}research.html?example=v1-wk82&b=v1-wk82-dying&threads=${threads}&t=1e9` });
+  const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
+  // Null until the page has its configurations (the boxes are empty while it loads).
+  const page = () =>
+    evalJs(`(() => { try { return JSON.stringify({ clock: document.getElementById('clock').textContent, play: document.getElementById('play').textContent, a: JSON.parse(document.getElementById('config').value).source.position, b: JSON.parse(document.getElementById('config-b').value || 'null')?.source.position ?? null, scenario: document.getElementById('example').value }); } catch { return 'null'; } })()`).then((t) => (typeof t === "string" ? JSON.parse(t) : null));
+  async function until(test) {
+    while (Date.now() < deadline && !thrown) {
+      await sleep(250);
+      const p = await page();
+      if (p && test(p)) return p;
+    }
+    return null;
+  }
+  const time = (p) => Number(/t = (\d+)/.exec(p.clock)?.[1] ?? NaN);
+  // Both runs finished: the transport says Reset.
+  const first = await until((p) => p.clock.includes("finished") && p.play === "Reset");
+  let ok = first !== null;
+  let moved = null, playingFromStart = null, ended = null, reset = null;
+  if (ok) {
+    const from = await evalJs(`window.__planRelease()`);
+    const to = await evalJs(`window.__planAt(-2, 0)`);
+    const mouse = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    await mouse("mouseMoved", from[0], from[1]);
+    await mouse("mousePressed", from[0], from[1]);
+    for (let k = 1; k <= 6; k++) await mouse("mouseMoved", from[0] + ((to[0] - from[0]) * k) / 6, from[1] + ((to[1] - from[1]) * k) / 6);
+    await mouse("mouseReleased", to[0], to[1]);
+    moved = await until((p) => p.clock.includes("finished") && JSON.stringify(p.a) !== JSON.stringify(first.a));
+    ok = moved !== null && JSON.stringify(moved.a) === JSON.stringify(moved.b) && Math.abs(moved.a[0] + 2000) <= 100 && Math.abs(moved.a[1]) <= 100;
+  }
+  if (ok) {
+    await evalJs(`(() => { const s = document.getElementById('example'); s.value = 'v1-wk82-weak'; s.dispatchEvent(new Event('change')); })()`);
+    playingFromStart = await until((p) => p.scenario === "v1-wk82-weak" && !p.clock.includes("finished") && time(p) < 600 && p.play === "Pause");
+    ok = playingFromStart !== null && JSON.stringify(playingFromStart.a) === JSON.stringify(moved.a) && JSON.stringify(playingFromStart.b) === JSON.stringify(moved.a);
+  }
+  if (ok) {
+    ended = await until((p) => p.clock.includes("finished"));
+    ok = ended !== null && ended.play === "Reset";
+  }
+  if (ok) {
+    await evalJs(`document.getElementById('play').click()`);
+    reset = await until((p) => !p.clock.includes("finished") && time(p) < 600);
+    ok = reset !== null && reset.play === "Pause";
+  }
+  const what = !first ? (thrown ? `page error: ${thrown}` : "the transport never said Reset") : !moved ? "drag did not move the flare" : `A ${moved.a} B ${moved.b}; after the switch ${playingFromStart ? `t = ${time(playingFromStart)} s, flare ${playingFromStart.a}` : "?"}; end ${ended?.play ?? "?"}; reset ${reset ? `t = ${time(reset)} s` : "?"}`;
+  console.log(`${ok ? "ok  " : "FAIL"} one flare for A and B, a new scenario keeps it and plays from the start, Reset at the end (${what})`);
   if (!ok) {
     failures++;
     for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);

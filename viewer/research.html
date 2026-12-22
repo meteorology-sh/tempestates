@@ -97,6 +97,7 @@
                 <button id="flare-ice" role="tab" class="tab tab-active" aria-selected="true">Ice flare (silver iodide)</button>
                 <button id="flare-salt" role="tab" class="tab" aria-selected="false">Salt flare</button>
               </div>
+              <p id="flare-note" class="mt-2 text-xs text-ink-muted"></p>
               <details id="compare-details" class="collapse collapse-arrow mt-2">
                 <summary class="collapse-title t-label">Compare with</summary>
                 <div class="collapse-content">
@@ -132,7 +133,6 @@
               </div>
               <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the storm's flare</button>
               <div class="mt-2 flex flex-wrap gap-2">
-                <button id="reset" class="btn btn-outline btn-sm flex-1">Reset</button>
                 <button id="export" class="btn btn-ghost btn-sm flex-1">Export run</button>
               </div>
             </section>
@@ -145,12 +145,12 @@
                   <div class="stat-desc">of the released particles, taken in at any time</div>
                 </div>
                 <div class="stat">
-                  <div class="stat-value"><span id="cloud-base-big">—</span></div>
-                  <div class="stat-desc">height above ground where cloud forms</div>
+                  <div class="stat-value"><span id="seed-big">—</span></div>
+                  <div id="seed-desc" class="stat-desc"></div>
                 </div>
                 <div class="stat">
-                  <div class="stat-value"><span id="window-time-big">—</span></div>
-                  <div id="window-time-desc" class="stat-desc">V1 only</div>
+                  <div class="stat-value"><span id="effect-big">—</span></div>
+                  <div id="effect-desc" class="stat-desc"></div>
                 </div>
               </div>
 
