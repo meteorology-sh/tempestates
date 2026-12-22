@@ -243,9 +243,10 @@ for (const [example, golden] of cases) {
     return null;
   }
   const time = (p) => Number(/t = (\d+)/.exec(p.clock)?.[1] ?? NaN);
-  const first = await until((p) => p.clock.includes("finished"));
-  let ok = first !== null && first.play === "Reset";
-  let moved = null, switched = null, playingFromStart = null, ended = null, reset = null;
+  // Both runs finished: the transport says Reset.
+  const first = await until((p) => p.clock.includes("finished") && p.play === "Reset");
+  let ok = first !== null;
+  let moved = null, playingFromStart = null, ended = null, reset = null;
   if (ok) {
     const from = await evalJs(`window.__planRelease()`);
     const to = await evalJs(`window.__planAt(-2, 0)`);
@@ -271,7 +272,7 @@ for (const [example, golden] of cases) {
     reset = await until((p) => !p.clock.includes("finished") && time(p) < 600);
     ok = reset !== null && reset.play === "Pause";
   }
-  const what = !first ? (thrown ? `page error: ${thrown}` : "did not finish") : !moved ? "drag did not move the flare" : `A ${moved.a} B ${moved.b}; after the switch ${playingFromStart ? `t = ${time(playingFromStart)} s, flare ${playingFromStart.a}` : "?"}; end ${ended?.play ?? "?"}; reset ${reset ? `t = ${time(reset)} s` : "?"}`;
+  const what = !first ? (thrown ? `page error: ${thrown}` : "the transport never said Reset") : !moved ? "drag did not move the flare" : `A ${moved.a} B ${moved.b}; after the switch ${playingFromStart ? `t = ${time(playingFromStart)} s, flare ${playingFromStart.a}` : "?"}; end ${ended?.play ?? "?"}; reset ${reset ? `t = ${time(reset)} s` : "?"}`;
   console.log(`${ok ? "ok  " : "FAIL"} one flare for A and B, a new scenario keeps it and plays from the start, Reset at the end (${what})`);
   if (!ok) {
     failures++;
