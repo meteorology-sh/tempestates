@@ -243,6 +243,41 @@ pub struct Case {
     /// Go needs at least this expected share of the flare reaching the seeding window.
     #[serde(default = "default_go_min_share")]
     pub go_min_share: f64,
+    /// Set the updraft strength from the sounding's CAPE instead of `base.storm.w_max`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updraft_from_cape: Option<UpdraftFromCape>,
+}
+
+/// The peak updraft from the sounding: `factor × √(2·CAPE)`, with the CAPE of the parcel
+/// the search lifts (the elevated parcel for an elevated storm). The factor is drawn per
+/// storm variation, uniformly in `factor` (it replaces `perturb.w_max`). The default is the
+/// range of the measured-to-parcel-theory updraft ratio in `marinescu2020updraft`: five
+/// radiosondes in two supercells, whose CAPE is the 0–90 hPa mixed-layer value; here it is
+/// the lifted parcel's, by temperature.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UpdraftFromCape {
+    #[serde(default = "default_cape_factor")]
+    pub factor: [f64; 2],
+}
+
+/// `marinescu2020updraft`: "The ratio of w_air to w_MLCAPE ranges from 42% to 89%".
+pub const CAPE_UPDRAFT_FACTOR: [f64; 2] = [0.42, 0.89];
+
+fn default_cape_factor() -> [f64; 2] {
+    CAPE_UPDRAFT_FACTOR
+}
+
+/// The updraft the search used when it comes from CAPE.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UpdraftSetting {
+    /// CAPE of the lifted parcel, J/kg.
+    pub cape_j_kg: f64,
+    /// Parcel theory, `√(2·CAPE)`, m/s.
+    pub parcel_w_m_s: f64,
+    pub factor: [f64; 2],
+    /// Peak updraft over the storm variations, `factor × parcel_w`, m/s.
+    pub w_max_m_s: [f64; 2],
 }
 
 fn default_go_min_share() -> f64 {
@@ -427,6 +462,9 @@ pub struct Setting {
     /// Set when the storm draws its air from above a cool layer at the ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elevated: Option<Elevated>,
+    /// Set when the updraft comes from CAPE (`Case::updraft_from_cape`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updraft: Option<UpdraftSetting>,
 }
 
 /// A sounding with no CAPE from the ground and CAPE from a parcel higher up: a storm here
@@ -589,6 +627,12 @@ impl Case {
             return bad("search.duration_s must exceed the flare's burn time");
         }
         self.perturb.validate()?;
+        if let Some(u) = &self.updraft_from_cape {
+            let [lo, hi] = u.factor;
+            if !(lo.is_finite() && hi.is_finite() && 0.0 < lo && lo <= hi) {
+                return bad("updraft_from_cape.factor needs 0 < low <= high");
+            }
+        }
         if self.levels().is_empty() {
             return bad(&format!(
                 "The drone's ceiling is {} ft above ground here, below the lowest release height, \
@@ -1117,6 +1161,11 @@ impl Job {
                 case.base.storm.base = Some(e.from_agl_m);
             }
         }
+        // After the base: the CAPE is that of the parcel the search lifts.
+        if let Some(u) = &case.updraft_from_cape {
+            case.base.storm.w_max = libm::sqrt(2.0 * case.thermo().cape_j_kg());
+            case.perturb.w_max = Some(u.factor);
+        }
         let lattice = case.lattice()?;
         let base = case.run_base(case.search.particles);
         Ok(Job {
@@ -1542,6 +1591,16 @@ fn recommend(
         window_c: th.window_c(),
         sounding_source: case.base.thermo.as_ref().and_then(|t| t.source.clone()),
         elevated,
+        updraft: case.updraft_from_cape.as_ref().map(|u| {
+            let cape = th.cape_j_kg();
+            let w = libm::sqrt(2.0 * cape);
+            UpdraftSetting {
+                cape_j_kg: libm::round(cape),
+                parcel_w_m_s: w,
+                factor: u.factor,
+                w_max_m_s: [u.factor[0] * w, u.factor[1] * w],
+            }
+        }),
     };
 
     let best = field.best(|_| true);
@@ -1630,6 +1689,12 @@ fn recommend(
                 "The environment exceeds your severe-storm limits ({}).",
                 env.severe_screen.trim_start_matches("exceeded: ")
             ),
+        )
+    } else if setting.updraft.as_ref().is_some_and(|u| u.cape_j_kg < 1.0) {
+        (
+            Decision::NoGo,
+            "The sounding has 0 J/kg of CAPE, which gives no updraft to carry the flare."
+                .to_string(),
         )
     } else if aim.is_none() && out_of_range {
         (
@@ -1936,6 +2001,22 @@ fn recommend(
             .to_string(),
     ];
     let mut why = why;
+    if let Some(u) = &setting.updraft {
+        why.insert(
+            1,
+            format!(
+                "The updraft peaks at {:.0} to {:.0} m/s across the storm variations: {:.0} to \
+                 {:.0} % of the {:.0} m/s that this sounding's CAPE ({} J/kg) gives a parcel, \
+                 the range measured in supercell updrafts.",
+                u.w_max_m_s[0],
+                u.w_max_m_s[1],
+                100.0 * u.factor[0],
+                100.0 * u.factor[1],
+                u.parcel_w_m_s,
+                thousands(u.cape_j_kg)
+            ),
+        );
+    }
     if let Some(e) = &setting.elevated {
         why.insert(
             1,
