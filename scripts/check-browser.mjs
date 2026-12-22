@@ -268,8 +268,10 @@ for (const [example, golden] of cases) {
     ok = playingFromStart !== null && JSON.stringify(playingFromStart.a) === JSON.stringify(moved.a) && JSON.stringify(playingFromStart.b) === JSON.stringify(moved.a);
   }
   if (ok) {
-    ended = await until((p) => p.clock.includes("finished"));
-    ok = ended !== null && ended.play === "Reset";
+    // A's clock can say finished a frame before B's run ends; the button turns to Reset
+    // once both have.
+    ended = await until((p) => p.clock.includes("finished") && p.play === "Reset");
+    ok = ended !== null;
   }
   if (ok) {
     await evalJs(`document.getElementById('play').click()`);
