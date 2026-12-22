@@ -32,7 +32,21 @@
 
       <main class="op-main">
         <form id="inputs" class="op-inputs p-3" autocomplete="off">
-          <section class="panel p-4">
+          <section id="storm-panel" class="panel p-4" hidden>
+            <p class="t-subheading text-secondary">Storm</p>
+            <p id="storm-name" class="t-heading mt-1"></p>
+            <label class="op-field">
+              <span class="t-label text-ink-faint">Radar scan, UTC</span>
+              <select id="storm-scan" class="select select-sm"></select>
+            </label>
+            <canvas id="radar" class="op-map" aria-label="Radar outline of the storm, its motion, and where to light the flare"></canvas>
+            <dl id="storm-facts" class="op-facts mt-1"></dl>
+          </section>
+          <section id="no-storm" class="panel p-4">
+            <p class="t-subheading text-secondary">Storm</p>
+            <p class="op-note">Open a storm from the weatherman candidate map. Prototype storms near Austin: <a class="link link-accent" href="?storm=austin-20260923&amp;at=2026-09-23T20:50Z">23 Sep 2026</a>, <a class="link link-accent" href="?storm=austin-20261213&amp;at=2026-12-13T20:40Z">13 Dec 2026</a>.</p>
+          </section>
+          <section id="sounding-panel" class="panel p-4">
             <p class="t-subheading text-secondary">Sounding</p>
             <div class="op-pair">
               <label class="op-field">
@@ -66,7 +80,7 @@
             </label>
           </section>
 
-          <section class="panel p-4">
+          <section id="cell-panel" class="panel p-4">
             <p class="t-subheading text-secondary">Cell</p>
             <div class="op-pair">
               <label class="op-field">

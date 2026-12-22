@@ -3,11 +3,15 @@
 // builds the case from the form, and shows the answer; hrrrworker.ts reads an HRRR
 // sounding from NOAA's archive. URL parameters: `case` (an example id), `advanced=1`,
 // `run=1` (compute on load), `threads=N`, and `hrrr=1` to fetch the HRRR sounding on load
-// at `lat`, `lon` and `at` (an ISO time; default now).
+// at `lat`, `lon` and `at` (an ISO time; default now). Prototype: `storm` (a storm id)
+// opens a storm from radar at the scan nearest `at`; the cell and sounding come from it.
 
 import mafCase from "../../examples/cases/maf-20250804.case.json?raw";
 import mafHrrrCase from "../../examples/cases/maf-20250804-hrrr.case.json?raw";
 import wk82Case from "../../examples/cases/wk82.case.json?raw";
+import austinDec from "../../examples/storms/austin-20261213.storm.json?raw";
+import austinSep from "../../examples/storms/austin-20260923.storm.json?raw";
+import { compass, drawRadar, fitTrack, growthOf, soundingFor, FIT_MINUTES, type StormReplay } from "./storm";
 import { drawAnswerMap } from "./answermap";
 import type { Case, Choice, Direction, Flare, LatLon, Rec } from "./rectypes";
 import type { FromHrrrWorker, ToHrrrWorker } from "./hrrrworker";
@@ -126,7 +130,8 @@ function loadCase(c: Case): void {
   setNum("launch-lat", c.drone?.launch?.lat, 4);
   setNum("launch-lon", c.drone?.launch?.lon, 4);
   $<HTMLSelectElement>("flare").value = c.base.source.flare ?? "";
-  setNum("w-max", c.base.storm.w_max, 1);
+  setNum("w-max", c.updraft_from_cape ? undefined : c.base.storm.w_max, 1);
+  input("w-max").placeholder = c.updraft_from_cape ? "from CAPE" : "";
   setNum("radius-km", c.base.storm.updraft_radius / 1000, 1);
   setNum("top-km", c.base.storm.top / 1000, 1);
   setNum("motion-err-kt", (c.perturb?.motion_offset_m_s ?? 0) / KT, 1);
@@ -263,7 +268,10 @@ function buildCase(): Case {
     c.base.source.burn_duration = f.burn_s ? (f.burn_s[0] + f.burn_s[1]) / 2 : FALLBACK_BURN_S;
   }
   const w = num("w-max"), r = num("radius-km"), top = num("top-km");
-  if (has("w-max") && w != null) c.base.storm.w_max = w;
+  if (has("w-max") && w != null) {
+    c.base.storm.w_max = w;
+    delete c.updraft_from_cape;
+  }
   if (has("radius-km") && r != null) c.base.storm.updraft_radius = r * 1000;
   if (has("top-km") && top != null) c.base.storm.top = top * 1000;
   if (has("motion-err-kt")) {
@@ -364,7 +372,10 @@ function render(): void {
   const box = document.querySelector<HTMLElement>(".op-decision")!;
   box.dataset.decision = a.decision;
   $("decision").textContent = a.text.decision;
-  $("reason").textContent = a.text.reason;
+  // On a storm from radar the stage is the growth check's, not the operator's.
+  $("reason").textContent = storm
+    ? a.text.reason.replace("You marked the cell as decaying.", "Radar shows the cell decaying: its echo top and echo area both fell over the last 10 min.")
+    : a.text.reason;
   $("plan").textContent = a.text.plan;
   $("where").textContent = a.release ? a.text.location : "—";
   $("altitude").textContent = a.release ? a.text.altitude : "—";
@@ -375,9 +386,13 @@ function render(): void {
   $("confidence").textContent = a.text.confidence || "—";
   $("basis").textContent = a.text.basis;
   $("why").replaceChildren(...a.text.why.map((s) => el("li", s)));
+  const u = a.setting.updraft, uf = document.getElementById("updraft-fact");
+  if (u && uf)
+    uf.textContent = `${Math.round(u.w_max_m_s[0])}–${Math.round(u.w_max_m_s[1])} m/s at its peak: ${Math.round(100 * u.factor[0])}–${Math.round(100 * u.factor[1])} % of the ${Math.round(u.parcel_w_m_s)} m/s a parcel gets from the sounding's CAPE (${Math.round(u.cape_j_kg).toLocaleString("en-US")} J/kg), the range measured in supercells`;
   renderOffsets(a);
   drawMap();
   renderAdvanced();
+  drawStorm();
 }
 
 /** The plan, getting ahead, and under the updraft: expected share with the position error. */
@@ -535,6 +550,8 @@ function renderAdvanced(): void {
     ["Search", `${g.along.length} × ${g.across.length} points along and across the cell's track, ${dist(spacing)} apart, at ${g.z.map((z) => fmtFt(z)).join(", ")} above ground; the drone hovers`],
     ["Sounding", s.sounding_source ?? a.case.name],
   ];
+  if (s.updraft)
+    rows.splice(7, 0, ["Peak updraft", `${s.updraft.w_max_m_s.map((w) => w.toFixed(0)).join("–")} m/s across the storm variations: ${s.updraft.factor.map((f) => Math.round(100 * f)).join("–")} % of √(2·CAPE) = ${s.updraft.parcel_w_m_s.toFixed(0)} m/s (marinescu2020updraft, supercells)`]);
   $("numbers").replaceChildren(
     ...rows.flatMap(([k, v]) => [el("dt", k, "t-label text-ink-faint"), el("dd", v)]),
   );
@@ -618,9 +635,111 @@ $("save-case").addEventListener("click", () => download("case.json", JSON.string
 $("save-answer").addEventListener("click", () => answer && download("answer.json", JSON.stringify(answer, null, 2) + "\n"));
 window.addEventListener("resize", drawMap);
 
+// ---- storm from radar (prototype) ------------------------------------------------------
+
+const STORMS: Record<string, string> = { "austin-20260923": austinSep, "austin-20261213": austinDec };
+let storm: StormReplay | null = null;
+let scan = 0;
+/** Drone and flare inputs, kept when the scan changes. */
+const KEEP = ["ceiling-ft", "range-km", "launch-lat", "launch-lon", "flare", "pos-err", "go-min"];
+
+function hhmm(iso: string): string {
+  return iso.slice(11, 16);
+}
+
+function dd(dt: string, d: string): HTMLElement[] {
+  const v = el("dd", d);
+  if (dt === "Strength") v.id = "updraft-fact";
+  return [el("dt", dt, "t-label text-ink-faint"), v];
+}
+
+const signed = (x: number, digits: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(digits)}`;
+
+/** The growth check: echo-top ascent and echo area over the last minutes. */
+function stageText(stage: Case["cell"]["stage"], gr: ReturnType<typeof growthOf>, f: StormReplay["frames"][number]): string {
+  const top = f.echo_top_ft != null ? `echo top ${(Math.round(f.echo_top_ft / 100) * 100).toLocaleString("en-US")} ft` : "no echo top";
+  if (!gr) return `${stage}: echo area ${Math.round(f.area_km2)} km²; ${top}`;
+  const rise = gr.topRate != null ? `echo top ${signed(gr.topRate, 1)} m/s` : "no echo-top trend";
+  return `${stage}: ${rise}, echo area ${signed(gr.areaRate, 0)} km²/min over ${Math.round(gr.minutes)} min; now ${top.replace("echo top ", "")}, ${Math.round(f.area_km2)} km², ${f.max_dbz.toFixed(0)} dBZ`;
+}
+
+function openStorm(id: string): void {
+  const json = STORMS[id];
+  if (!json) return;
+  storm = JSON.parse(json) as StormReplay;
+  $("storm-panel").hidden = false;
+  for (const sid of ["no-storm", "sounding-panel", "cell-panel"]) $(sid).hidden = true;
+  $("storm-name").textContent = storm.name;
+  const sel = $<HTMLSelectElement>("storm-scan");
+  sel.replaceChildren(...storm.frames.map((f, k) => new Option(hhmm(f.time), String(k))));
+  const at = Date.parse(params.get("at") ?? "");
+  let k = storm.frames.length - 1;
+  if (Number.isFinite(at))
+    k = storm.frames.reduce((b, f, j) => (Math.abs(Date.parse(f.time) - at) < Math.abs(Date.parse(storm!.frames[b].time) - at) ? j : b), 0);
+  sel.value = String(k);
+  selectScan(k);
+}
+
+function selectScan(k: number): void {
+  if (!storm) return;
+  scan = k;
+  const f = storm.frames[k];
+  const tr = fitTrack(storm.frames, k);
+  const snd = soundingFor(storm, f);
+  const facts = $("storm-facts");
+  answer = null;
+  $("answer").hidden = true;
+  $("empty").hidden = false;
+  if (!tr || !snd) {
+    facts.replaceChildren(...dd("Track", !tr ? `Fewer than 3 scans in the last ${FIT_MINUTES} min. Pick a later scan.` : "No HRRR sounding within 45 min of this scan."));
+    drawStorm();
+    return;
+  }
+  const keep = new Map([...edited].filter((id) => KEEP.includes(id)).map((id) => [id, ($(id) as HTMLInputElement).value]));
+  const c = structuredClone(snd.c);
+  c.name = `${storm.name}, radar ${hhmm(f.time)} UTC, HRRR ${snd.hour.slice(11)} UTC`;
+  c.cell.position = { lat: f.core[0], lon: f.core[1] };
+  c.cell.motion_m_s = [Math.round(tr.u * 100) / 100, Math.round(tr.v * 100) / 100];
+  const gr = growthOf(storm.frames, k);
+  c.cell.stage = gr?.stage ?? (tr.areaRate >= 0 ? "growing" : "decaying");
+  // Updraft strength from the sounding's CAPE (marinescu2020updraft), for every storm.
+  c.updraft_from_cape = { factor: [0.42, 0.89] };
+  loadCase(c);
+  for (const [id, v] of keep) {
+    ($(id) as HTMLInputElement).value = v;
+    edited.add(id);
+  }
+  const wm = f.weatherman_motion;
+  // HRRR's mean 0-6 km wind (the case's default motion), against the radar fit.
+  const [hu, hv] = snd.c.cell.motion_m_s;
+  const gap = Math.hypot(tr.u - hu, tr.v - hv) / KT;
+  const hrrrDir = ((Math.atan2(hu, hv) * 180) / Math.PI + 360) % 360;
+  facts.replaceChildren(
+    ...dd("Moving", `toward ${compass(tr.towardDeg)} (${Math.round(tr.towardDeg)}°) at ${Math.round(tr.speedKt)} kt, fitted to ${tr.scans} scans over ${Math.round(tr.minutes)} min${wm ? ` (scan to scan: ${wm.toward_deg}° at ${Math.round(wm.kmh / 1.852)} kt)` : ""}`),
+    ...dd("Steering wind", `HRRR mean 0–6 km wind: toward ${compass(hrrrDir)} at ${Math.round(Math.hypot(hu, hv) / KT)} kt${gap >= 10 ? `, ${Math.round(gap)} kt from the radar fit` : ""}`),
+    ...dd("Stage", stageText(c.cell.stage, gr, f)),
+    ...dd("Updraft", `at the strongest echo, ${f.core[0].toFixed(2)}° N, ${Math.abs(f.core[1]).toFixed(2)}° W`),
+    ...dd("Strength", "42–89 % of the parcel speed from the sounding's CAPE, the range measured in supercells"),
+    ...dd("Sounding", `HRRR analysis ${snd.hour.slice(11)} UTC at the storm`),
+  );
+  drawStorm();
+  void run();
+}
+
+function drawStorm(): void {
+  if (!storm) return;
+  const tr = fitTrack(storm.frames, scan);
+  const r = answer?.release;
+  drawRadar($<HTMLCanvasElement>("radar"), storm.frames, scan, tr, num("pos-err") ?? DEFAULT_POSITION_ERROR_M, r && answer?.decision === "go" ? r : null);
+}
+
+$<HTMLSelectElement>("storm-scan").addEventListener("change", (e) => selectScan(Number((e.target as HTMLSelectElement).value)));
+window.addEventListener("resize", drawStorm);
+
 function markStale(): void {
   if (answer) $("stale").hidden = false;
 }
 
-if (params.get("hrrr") === "1") fetchHrrr();
+if (params.get("storm")) openStorm(params.get("storm")!);
+else if (params.get("hrrr") === "1") fetchHrrr();
 else if (params.get("run") === "1") void run();
