@@ -233,12 +233,14 @@ for (const [example, golden] of cases) {
   consoleLines = [];
   await send("Page.navigate", { url: `${base}research.html?example=v1-wk82&b=v1-wk82-dying&threads=${threads}&t=1e9` });
   const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
-  const page = () => evalJs(`JSON.stringify({ clock: document.getElementById('clock').textContent, play: document.getElementById('play').textContent, a: JSON.parse(document.getElementById('config').value).source.position, b: JSON.parse(document.getElementById('config-b').value || 'null')?.source.position ?? null, scenario: document.getElementById('example').value })`).then(JSON.parse);
+  // Null until the page has its configurations (the boxes are empty while it loads).
+  const page = () =>
+    evalJs(`(() => { try { return JSON.stringify({ clock: document.getElementById('clock').textContent, play: document.getElementById('play').textContent, a: JSON.parse(document.getElementById('config').value).source.position, b: JSON.parse(document.getElementById('config-b').value || 'null')?.source.position ?? null, scenario: document.getElementById('example').value }); } catch { return 'null'; } })()`).then((t) => (typeof t === "string" ? JSON.parse(t) : null));
   async function until(test) {
     while (Date.now() < deadline && !thrown) {
       await sleep(250);
       const p = await page();
-      if (test(p)) return p;
+      if (p && test(p)) return p;
     }
     return null;
   }
