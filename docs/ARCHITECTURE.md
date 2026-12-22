@@ -130,7 +130,7 @@ The operator page reads the same column itself, from the same archive, with no s
 
 ## Viewer
 
-Two pages. `index.html` is the operator page (simplification epic, S3–S4); `research.html` is the research view (S5) with the 3D plume, response maps, and dose field, unchanged and linked from the operator page's header.
+Two pages. `index.html` is the operator page (simplification epic, S3–S4); `research.html` is the research view (S5) with the 3D plume, the release map, and several flares, unchanged and linked from the operator page's header.
 
 ### Operator page (`index.html`, `src/operator.ts`)
 
@@ -156,7 +156,7 @@ Two pages. `index.html` is the operator page (simplification epic, S3–S4); `re
 
 **Threads.** `scripts/build-wasm.sh threads` builds `sim-wasm --features threads` with the pinned nightly (`-Z build-std`, atomics, shared imported memory) into `viewer/src/wasm-threads/`. The worker loads it when the page is cross-origin isolated and more than one thread is asked for (`?threads=N`, default `navigator.hardwareConcurrency`), and calls `initThreadPool`; otherwise it loads the single-threaded build. The panel shows the engine and the pool size, and why it fell back. The threaded build is optional: the viewer compiles without it. `scripts/check-browser.mjs` runs every example in headless Chrome on the pool and on one thread and compares both with the native golden files.
 
-**Side by side (A and B).** The worker holds two runs, A and B, on the same thread pool. "Compare with (B)" in a collapsed section of the plume panel (open when a comparison is shown), `&b=<example>`, or "Open as B" on a map point adds B beside A: two canvases with one orbit camera, one colour scale taken from A's configuration, both clocks, both metric blocks, and the badge naming both layers when they differ. Both restart from t = 0 together and step in lockstep (a step goes out only when both have answered), so their model times agree when their timesteps do. "Remove comparison" returns to A alone. Exports carry both configurations and summaries, and the image shows both halves with their labels.
+**Side by side (A and B).** The worker holds two runs, A and B, on the same thread pool. "Compare with (B)" in a collapsed section of the plume panel (open when a comparison is shown) or `&b=<example>` adds B beside A: two canvases with one orbit camera, one colour scale taken from A's configuration, both clocks, both metric blocks, and the badge naming both layers when they differ. Both restart from t = 0 together and step in lockstep (a step goes out only when both have answered), so their model times agree when their timesteps do. "Remove comparison" returns to A alone. Exports carry both configurations and summaries, and the image shows both halves with their labels.
 
 **Time scrubber.** The time slider seeks the shown runs. Forward steps on; back reloads from t = 0 and steps to the chosen time, which gives the same state as playing there because a run is a function of its configuration and seed (checked headless: the summary at 900 s is identical before and after seeking to 1800 s and back).
 
@@ -168,26 +168,22 @@ Two pages. `index.html` is the operator page (simplification epic, S3–S4); `re
 
 **Rendering.** WebGL2. Particles are coloured by one per-particle attribute (height, age, ingested, and in V1 temperature, in-window time, O24 frozen fraction). Rings mark cloud base, top, and in V1 the window edges on the updraft axis. The badge text depends on the layer. "Export run" saves the configuration (with its seed) and the summary. "Export image" (both tabs) saves a PNG of the view with what the panel says about it: the badge, the colour scale or scales, the spread key on a map (or, for a single run, that it has no ensemble spread), the run or map identity, the map's notes, and the export time (`viewer/src/snapshot.ts`). URL parameters open a view directly: `?example=v1-wk82&colour=temperature&t=1500`.
 
-### Response-map view (WP 7)
+### Release map (WP 7)
 
-The viewer's "Response map" tab slices a static map file; it never recomputes one (plan §4). The example map `examples/maps/sweep-v1-wk82.map.json` is committed and loaded on demand; any other map loads from a file.
+The "Release map" tab lights the plume view's storm and flare from every point of a grid around the updraft and shows how much of the flare each point delivers. It computes the map in the browser (`src/releasemap.ts`), so it follows the Storm menu and the flare tabs: one storm, one flare, three views.
 
-- **Panels.** A plan view at one release height (square cells, x and y on one scale) and a vertical slice at one northing, for any metric in the file. Overlays: the prescribed updraft radius and storm motion at release start, and cloud base on the slice.
-- **Spread on every cell.** The fill is the member mean; a white dot's diameter is the member standard deviation as a share of the colour range (a full cell is half the range). Hatched cells are undefined for every member; a notched corner means undefined for some. The readout gives mean, sd, min–max, and n for the key metrics at the pointer or selection.
-- **Side by side.** "Compare with" puts a second metric of the same map (for example M25 beside O24), or the same metric of a second map with the same grid, next to the first. Same-unit pairs share one colour scale by default, so a scheme difference reads as a colour difference.
-- **Open in 3D.** For the selected point and a chosen member, `sweep_run_config` (WASM) rebuilds the exact configuration and seed of that run from the spec in the map, and the plume tab runs it. `scripts/check-wasm-golden.mjs` checks that runs rebuilt this way in WASM reproduce the native map mean.
-- The badge stays visible and adds "response map · spread shown as dots". URL parameters: `?view=map&map=sweep-v1-wk82-hygroscopic&metric=ccn.at_entry_p50_per_cm3&z=3&y=4&point=42&compare=A:frac_ingested` (`z` and `y` are level indices). A version 2 map adds a "cloud age at release" selector and `&age=` (an index); changing the age keeps the selected position. With a life cycle, the badge says "prescribed kinematic storm with an assumed life cycle", and the plume view shows cloud age, updraft strength, and first-half-life ingestion. Map notes follow the agent: a hygroscopic map carries the passive-tracer caveat instead of the AgI ones.
+- **The map.** A `tempestates-sweep` spec built from the plume view's configuration (`mapSpec`): 13 × 13 points 1 km apart around the updraft at the moment of lighting, at three heights from 200 m to cloud base (or the updraft base, when it is higher), one run of 400 particles per point, base storm only (no storm variations, so a square is the plume Plume 3D would show from there, with fewer particles). The engine's `SweepJob` runs it in steps on the plume worker's thread pool (`Mapper` in WASM) and the page shows progress; the map equals `tempestates sweep` of the same spec. Maps are kept per storm and flare for the session; moving the flare does not recompute.
+- **What it shows.** A top view at one height and, under it on the same eastings, a side view through the selected row. The colour is how much reaches −5 to −15 °C (ice), how much enters cloud base in the updraft (salt), how soon half of the ice flare is at −5 to −15 °C, or how much the updraft takes in. Overlays: the updraft, the new cell and the downdraft, the storm's motion, the best point, and the plume view's flare.
+- **Figures.** The best point (over every height, ties to the point nearest the updraft), how far from it the flare can land and still deliver half as much (the radius of the largest circle of grid points around it at its height that all do), and the value at the nearest point to the plume view's flare. Hovering reads a square; clicking selects it and its row; "Light the flare here in Plume 3D" (or a double-click) moves the flare there and plays from the start.
+- `?view=map` opens it. The committed maps under `examples/maps/` are command-line outputs and stay out of the view.
 
-### Dose-field view (WP 11)
+### Several flares (WP 11)
 
-The "Dose field" tab reads a `tempestates-dose-field` file; it never computes one. The example `examples/dose/dose-v1-wk82.dose.json` is committed and loaded on demand; any other file loads from disk.
+The "Several flares" tab lights the plume view's flare several times, at the plume view's flare point relative to the updraft each time, and plays where the agent goes, seen from above (`src/sequence.ts`).
 
-- **One field, one time, plan view.** Any cell field in the file, at any output time (a slider over `times_s`), as the ensemble mean, the share of members with any, or one member. The view zooms to every cell any member reaches at any time, with the storm centre and release starts; "Whole grid" shows all of it.
-- **Colour.** Mass and number fields on a log scale over four decades below the largest value (smaller non-zero values take the lowest colour); mean height and the member share are linear. The range is fixed over all output times so frames compare.
-- **Spread.** On the ensemble mean, a dot's diameter is the coefficient of variation over members (sd / mean), a full dot at 1 or more. A log scale has no "share of the range" to measure an sd by, so the map view's dot rule does not carry over. The badge adds "dose field, N storm realisations · spread shown as dots".
-- **Readout.** At the pointer or selection, every member's value of every field in the cell; the frame's emitted mass and the share off the grid. The advanced section lists each release with the member range of its ingestion and window fractions, each member's draws, the notes, and the header. Image export carries the badge, colour scale, spread key, and notes.
-- **Overlays.** The storm centre, the prescribed updraft radius (dashed) and downdraft (orange), and the release starts relative to the storm centre at each start (rings, filled once lit; releases at one position share a ring).
-- URL parameters: `?view=dose&dose=dose-v1-wk82&field=ice_nuclei_m2&stat=mean&t=1200` (`stat` is `mean`, `share`, or a member index; `t` in seconds after t0).
+- **The field.** A `tempestates-dose-field` spec built from the plume view's configuration (`sequenceSpec`): 1–6 flares, 2, 5 or 10 min apart, 3000 particles each, base storm only, on a 500 m storm-relative grid every minute, for at least 20 min after the last flare. `dose_field` (WASM) computes it on the plume worker; it equals `tempestates dose` of the same spec.
+- **What it shows.** One field at one time, on a log scale over four decades below its peak at any time: agent at −5 to −15 °C, in cloud, or all of it, and the ice nuclei (or salt particles) in the densest 500 m layer. Play, pause and Reset step through the frames. Figures: flares lit and agent out so far; the share of it at −5 to −15 °C (ice) or in cloud (salt); and the peak ice-nucleus (or salt-particle) concentration.
+- `?view=dose` opens it. The ensemble dose files for the attribution epic (`tempestates dose`, `examples/dose/`) keep their format; the tab is one member of the same computation.
 
 ### JSON numbers
 

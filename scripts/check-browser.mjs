@@ -322,45 +322,69 @@ for (const [example, golden] of cases) {
   }
 }
 
-// The dose view: the example loads, the readout for a cell shows each member's value from
-// the file, and the plan view draws coloured cells.
+// The release map: the page builds the committed spec for the steady updraft, computes it
+// on the worker, and gets the native map exactly; the best point opens in Plume 3D.
 {
   thrown = "";
   consoleLines = [];
-  const file = JSON.parse(readFileSync(path.join(root, "examples/dose/dose-v1-wk82.dose.json"), "utf8"));
-  const ti = file.times_s.length - 1;
-  const k = file.cell_fields.indexOf("ice_nuclei_m2");
-  // The cell with the most ice nuclei in member 1 at the last time.
-  const best = file.members[0].frames[ti].cells.reduce((a, c) => (c[2 + k] > a[2 + k] ? c : a));
-  await send("Page.navigate", { url: `${base}research.html?view=dose&field=ice_nuclei_m2&stat=0&threads=1` });
-  let loaded = false;
-  for (let i = 0; i < 240 && !loaded && !thrown; i++) {
+  const file = JSON.parse(readFileSync(path.join(root, "examples/maps/release-map-v1-wk82.map.json"), "utf8"));
+  await send("Page.navigate", { url: `${base}research.html?view=map&threads=${threads}` });
+  let got = null;
+  for (let i = 0; i < 1200 && !got && !thrown; i++) {
     await sleep(250);
-    loaded = await evalJs(`!!window.__dose?.field`);
+    got = await evalJs(`window.__map?.result ? JSON.stringify({ spec: window.__map.spec, map: window.__map.result }) : null`);
   }
-  // Point at the cell: find its centre on the canvas from the view's own mapping.
-  const read = loaded
-    ? await evalJs(`(() => {
-        const m = window.__dose, c = document.getElementById('doseview'), r = c.getBoundingClientRect();
-        const d = m.field, b = m.box, w = m.win;
-        const x = r.left + b.x + (${best[0]} - w.i0 + 0.5) * b.cell;
-        const y = r.top + b.y + (w.k - 1 - (${best[1]} - w.j0) + 0.5) * b.cell;
-        c.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true }));
-        const rows = Array.from(document.querySelectorAll('#dose-readout tr')).map((tr) => Array.from(tr.cells).map((td) => td.textContent));
-        const px = c.getContext('2d').getImageData(Math.round((x - r.left) * devicePixelRatio), Math.round((y - r.top) * devicePixelRatio) + 3, 1, 1).data;
-        return { rows, px: Array.from(px), members: d.members.length };
-      })()`)
-    : null;
-  const want = file.members.map((m) => {
-    const c = m.frames[ti].cells.find((c) => c[0] === best[0] && c[1] === best[1]);
-    return c ? c[2 + k] : null;
+  const page = got ? JSON.parse(got) : null;
+  const sameSpec = page && JSON.stringify(page.spec) === JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/release-map-v1-wk82.json"), "utf8")));
+  const sameMap = page && Object.keys(file.metrics).every((k) => JSON.stringify(page.map.metrics[k]) === JSON.stringify(file.metrics[k]));
+  let opened = null;
+  if (sameMap) {
+    await evalJs(`document.getElementById('map-open').click()`);
+    for (let i = 0; i < 120 && !opened; i++) {
+      await sleep(250);
+      opened = await evalJs(`!document.getElementById('plume-panel').hidden ? JSON.stringify(JSON.parse(document.getElementById('config').value).source.position) : null`);
+    }
+  }
+  // The best point of the reach metric, ties to the point nearest the updraft.
+  const reach = file.metrics.frac_reached_window.mean;
+  const [nx, ny] = [file.x.length, file.y.length];
+  let bi = -1;
+  reach.forEach((v, i) => {
+    const d = (k) => Math.hypot(file.x[k % nx], file.y[Math.floor(k / nx) % ny]);
+    if (v != null && (bi < 0 || v > reach[bi] + 1e-12 || (Math.abs(v - reach[bi]) <= 1e-12 && d(i) < d(bi)))) bi = i;
   });
-  const parse = (s) => (s === "—" ? null : Number(s.replace(/×10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/, (_, e) => "e" + [...e].map((ch) => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(ch)).map((d) => (d === 0 ? "-" : d - 1)).join(""))));
-  const got = read ? read.rows.slice(1).map((r) => parse(r[1 + k])) : [];
-  const close = got.length === want.length && got.every((g, i) => (g === null) === (want[i] === null) && (g === null || g === want[i] || Math.abs(g / want[i] - 1) < 0.006));
-  const coloured = read && read.px[3] === 255 && !(read.px[0] === 14 && read.px[1] === 17 && read.px[2] === 22);
-  const ok = loaded && read?.members === file.members.length && close && coloured;
-  console.log(`${ok ? "ok  " : "FAIL"} dose view: cell [${best[0]}, ${best[1]}] reads ${JSON.stringify(got)} (file ${JSON.stringify(want.map((v) => v && +v.toPrecision(3)))}), pixel ${read?.px}`);
+  const bestPos = [file.x[bi % nx], file.y[Math.floor(bi / nx) % ny], file.z[Math.floor(bi / (nx * ny))]];
+  const ok = !!sameSpec && !!sameMap && opened === JSON.stringify(bestPos);
+  console.log(`${ok ? "ok  " : "FAIL"} release map on ${threads} thread(s): spec ${sameSpec ? "matches" : "differs"}, map ${sameMap ? "matches the native file" : "differs"}, best point ${JSON.stringify(bestPos)} opened at ${opened}`);
+  if (!ok) {
+    failures++;
+    if (thrown) console.log(`     page error: ${thrown}`);
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
+// Several flares: the page builds the committed spec, and its field equals the native one.
+{
+  thrown = "";
+  consoleLines = [];
+  const file = JSON.parse(readFileSync(path.join(root, "examples/dose/several-flares-v1-wk82.dose.json"), "utf8"));
+  await send("Page.navigate", { url: `${base}research.html?view=dose&threads=1` });
+  let got = null;
+  for (let i = 0; i < 480 && !got && !thrown; i++) {
+    await sleep(250);
+    got = await evalJs(`window.__seq?.result ? JSON.stringify({ spec: window.__seq.spec, dose: window.__seq.result }) : null`);
+  }
+  const page = got ? JSON.parse(got) : null;
+  const sameSpec = page && JSON.stringify(page.spec) === JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/several-flares-v1-wk82.json"), "utf8")));
+  const sameField = page && JSON.stringify(page.dose.members) === JSON.stringify(file.members);
+  // It plays from the first frame; by the end all three are lit.
+  let lit = null;
+  for (let i = 0; page && i < 80 && lit !== "3 of 3"; i++) {
+    await sleep(250);
+    lit = await evalJs(`document.getElementById('seq-lit').textContent`);
+  }
+  const ok = !!sameSpec && !!sameField && lit === "3 of 3";
+  console.log(`${ok ? "ok  " : "FAIL"} several flares on 1 thread: spec ${sameSpec ? "matches" : "differs"}, field ${sameField ? "matches the native file" : "differs"}, lit ${lit}`);
   if (!ok) {
     failures++;
     if (thrown) console.log(`     page error: ${thrown}`);

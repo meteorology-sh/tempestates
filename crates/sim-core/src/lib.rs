@@ -35,7 +35,7 @@ pub use sim::{
     Aerosol, AgiSummary, Attribute, BackgroundRatio, CcnIncrement, DoseParticle, Fate, IceNuclei,
     LifecycleSummary, Quantiles, SchemePair, Sim, Sinks, Summary, V1Summary,
 };
-pub use sweep::{ResponseMap, SweepSpec};
+pub use sweep::{ResponseMap, SweepJob, SweepSpec};
 pub use thermo::Thermo;
 pub use turbulence::VerticalDiffusivity;
 

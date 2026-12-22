@@ -1,5 +1,5 @@
 import init from "./wasm/sim_wasm.js";
-import type { FromWorker, Slot, ToWorker } from "./simprotocol";
+import type { FromWorker, JobKind, Slot, ToWorker } from "./simprotocol";
 import v0Baseline from "../../examples/v0-baseline.json?raw";
 import v0Cloudlab from "../../examples/v0-cloudlab-hover.json?raw";
 import v1Wk82 from "../../examples/v1-wk82.json?raw";
@@ -17,11 +17,10 @@ import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
 import { Orbit, Renderer } from "./render";
 import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
-import { DoseMode } from "./dosemode";
-import { MapMode } from "./mapmode";
-import { soundingKind } from "./mapview";
+import { ReleaseMap } from "./releasemap";
+import { Sequence } from "./sequence";
 import { PlanBox } from "./planbox";
-import { SCENARIOS, describe, flareOf, renderTable, withFlare, type FlareKind } from "./scenarios";
+import { SCENARIOS, describe, flareOf, renderTable, soundingKind, withFlare, type FlareKind } from "./scenarios";
 import { drawUpdraftChart } from "./updraftchart";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -398,31 +397,6 @@ async function main() {
     return `A: ${A.badge}   |   B: ${B.badge}`;
   }
 
-  const mapMode = new MapMode(
-    {
-      badgeFor: (fid, agent, lifecycle, downdraft, sounding) => badge(fid, agent, lifecycle, downdraft, sounding),
-      setBadge,
-      openInPlume: (configJson, label, slot) => {
-        const sel = slot === "a" ? exampleSel : compareSel;
-        let opt = Array.from(sel.options).find((o) => o.value === "(from map)");
-        if (!opt) sel.add((opt = new Option("(from map)", "(from map)")));
-        opt.text = `(from map: ${label})`;
-        opt.disabled = true;
-        sel.value = "(from map)";
-        (slot === "a" ? configBox : configBoxB).value = configJson;
-        origin[slot] = configJson;
-        if (slot === "a") $("example-note").textContent = `One run behind the response map: ${label}.`;
-        if (slot === "b") {
-          comparing = true;
-          $<HTMLDetailsElement>("compare-details").open = true;
-        }
-        setMode("plume");
-        void start();
-      },
-    },
-    params,
-  );
-
   function scenarioTable() {
     if (!A.cfg) return;
     const two = comparing && B.cfg;
@@ -445,8 +419,45 @@ async function main() {
     if (inPlume) setBadge(plumeBadge());
   }
 
-  const doseMode = new DoseMode({ badgeFor: (fid, agent, lifecycle, downdraft, sounding) => badge(fid, agent, lifecycle, downdraft, sounding), setBadge }, params);
-  (window as any).__dose = doseMode;
+  // Jobs on the worker: the release map and the several-flares field.
+  let jobId = 0;
+  const jobs = new Map<number, { resolve: (r: string) => void; reject: (e: Error) => void; progress: (s: number) => void }>();
+  const runJob = (kind: JobKind, spec: string, progress: (share: number) => void) =>
+    new Promise<string>((resolve, reject) => {
+      const id = ++jobId;
+      jobs.set(id, { resolve, reject, progress });
+      send({ type: "job", id, kind, spec });
+    });
+  const cancelJobs = () => {
+    for (const [id, j] of jobs) {
+      send({ type: "cancel", id });
+      j.reject(new Error("cancelled"));
+    }
+    jobs.clear();
+  };
+  const current = () => (A.cfg && A.cur ? { cfg: A.cfg, cloudBase: A.cloudBase ?? NaN } : null);
+  const releaseMap = new ReleaseMap($<HTMLCanvasElement>("mapview"), {
+    current,
+    runJob,
+    cancelJobs,
+    openPoint: (pos) => {
+      configBox.value = withPosition(configBox.value, pos);
+      if (comparing) configBoxB.value = withPosition(configBoxB.value, pos);
+      setMode("plume");
+      restart();
+    },
+    setBadge,
+    badge: () => A.badge,
+  });
+  const sequence = new Sequence($<HTMLCanvasElement>("doseview"), { current, runJob, setBadge, badge: () => A.badge });
+  (window as any).__map = releaseMap;
+  (window as any).__seq = sequence;
+
+  const HEADINGS: Record<Mode, [string, string]> = {
+    plume: ["Where does the flare go?", "Drag the flare in the top view. The big number is how much of it the updraft takes in."],
+    map: ["Where should I light it?", "Each square is one flare, lit there relative to the updraft. Click a square to read it; double-click to watch it in Plume 3D."],
+    dose: ["What do several flares do?", "Light the same flare several times and watch where the agent goes."],
+  };
 
   function setMode(m: Mode) {
     mode = m;
@@ -460,10 +471,11 @@ async function main() {
     $("strip").hidden = m !== "plume";
     plan.invalidate();
     $("view").hidden = m !== "plume";
-    $("mapview").hidden = m !== "map";
-    $("doseview").hidden = m !== "dose";
-    mapMode.show(m === "map");
-    doseMode.show(m === "dose");
+    $("view-title").textContent = HEADINGS[m][0];
+    $("view-help").textContent = HEADINGS[m][1];
+    for (const el of document.querySelectorAll<HTMLElement>("[data-plume-only]")) el.hidden = m !== "plume";
+    releaseMap.setVisible(m === "map");
+    sequence.setVisible(m === "dose");
     layout();
   }
   $("tab-plume").addEventListener("click", () => setMode("plume"));
@@ -549,6 +561,17 @@ async function main() {
 
   worker.onmessage = (e: MessageEvent<FromWorker>) => {
     const m = e.data;
+    if (m.type === "job-progress" || m.type === "job-done" || m.type === "job-error") {
+      const j = jobs.get(m.id);
+      if (!j) return;
+      if (m.type === "job-progress") j.progress(m.share);
+      else {
+        jobs.delete(m.id);
+        if (m.type === "job-done") j.resolve(m.result);
+        else j.reject(new Error(m.message));
+      }
+      return;
+    }
     if (m.type === "frame" || m.type === "error") {
       const r = runs[m.slot];
       // A reply from a run that has since been replaced is dropped.
@@ -628,6 +651,8 @@ async function main() {
     if (r.slot === "a") {
       showRelease(cfg.source.position);
       $("flare-note").textContent = flareNote(cfg);
+      void releaseMap.update();
+      void sequence.update();
     }
     if (r.slot === "a")
       $("window-note").textContent = salty
@@ -935,31 +960,35 @@ async function main() {
     });
     void downloadPng(png, `tempestates-${summary.fidelity}-seed${A.cfg.seed}${two ? `-vs-seed${B.cfg.seed}` : ""}-t${Number(summary.time_s).toFixed(0)}.png`);
   });
+  const exportView = (canvasId: string, rampPrefix: string, lines: string[], name: string) => {
+    const png = compose({
+      canvas: $<HTMLCanvasElement>(canvasId),
+      badge: text("badge"),
+      ramps: [{ title: text(`${rampPrefix}-ramp-title`), lo: text(`${rampPrefix}-ramp-lo`), hi: text(`${rampPrefix}-ramp-hi`) }],
+      spreadDots: false,
+      spreadKey: ["Spread: none shown", "one run per point, the base storm"],
+      lines: [...lines, stamp()],
+    });
+    void downloadPng(png, name);
+  };
+  const saveJson = (data: unknown, name: string) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const scenarioName = () => (SCENARIOS[exampleSel.value]?.label ?? "your run").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   $("map-export-image").addEventListener("click", () => {
-    let header: any = {};
-    try {
-      header = JSON.parse(text("map-header"));
-    } catch {
-      return; // no map loaded
-    }
-    const ramps = [{ title: text("map-ramp-title"), lo: text("map-ramp-lo"), hi: text("map-ramp-hi") }];
-    if (!$("map-ramp-b-wrap").hidden) ramps.push({ title: text("map-ramp-b-title"), lo: text("map-ramp-b-lo"), hi: text("map-ramp-b-hi") });
-    const where = [`map ${chosen("map-source")}`, `metric ${chosen("map-metric")}`, `plan view at ${chosen("map-z")}`];
-    if (!$("map-age-row").hidden) where.push(`cloud age ${chosen("map-age")}`);
-    where.push(`slice at ${chosen("map-y")}`);
-    if ($<HTMLSelectElement>("map-compare").value) where.push(`compared with ${chosen("map-compare")}`);
-    const notes = Array.from($("map-notes").querySelectorAll("li")).map((li) => `• ${(li.textContent ?? "").trim()}`);
-    const lines = [
-      where.join(" · "),
-      `Spread: ${header.spread ?? "unreported"}. Hatched: undefined for every member; notched corner: undefined for some.`,
-      $("map-severe").hidden ? "" : "Severe screen exceeded: these release positions are shown for inspection only.",
-      ...notes,
-      `${stamp()} ${header.engine_version ?? ""}`.trim(),
-    ].filter(Boolean);
-    const png = compose({ canvas: $<HTMLCanvasElement>("mapview"), badge: text("badge"), ramps, spreadDots: true, lines });
-    const name = ($<HTMLSelectElement>("map-source").value.replace(/[^A-Za-z0-9.-]+/g, "-") || "map").slice(0, 60);
-    void downloadPng(png, `tempestates-${name}-${$<HTMLSelectElement>("map-metric").value}.png`);
+    if (!releaseMap.result) return;
+    exportView("mapview", "map", [`${chosen("example")}, ${flareOf(A.cfg) === "salt" ? "salt" : "ice"} flare.`, text("map-best-desc"), text("map-readout")], `tempestates-release-map-${scenarioName()}.png`);
   });
+  $("map-export").addEventListener("click", () => releaseMap.result && saveJson(releaseMap.result, `tempestates-release-map-${scenarioName()}.map.json`));
+  $("seq-export-image").addEventListener("click", () => {
+    if (!sequence.result) return;
+    exportView("doseview", "seq", [`${chosen("example")}, ${flareOf(A.cfg) === "salt" ? "salt" : "ice"} flare.`, text("seq-clock"), `${text("seq-lit")} ${text("seq-lit-desc")}`], `tempestates-several-flares-${scenarioName()}.png`);
+  });
+  $("seq-export").addEventListener("click", () => sequence.result && saveJson(sequence.result, `tempestates-several-flares-${scenarioName()}.dose.json`));
 
   // Open playing from the start. ?t= jumps exactly where asked and leaves the view paused.
   const requested = params.has("t") ? Number(params.get("t")) : -1;

@@ -1,6 +1,8 @@
 //! WebAssembly bindings. Thin: all logic lives in `sim-core`.
 
-use sim_core::{recommend::Job, Attribute, Case, Config, Sim, SweepSpec, FLARES};
+use sim_core::{
+    dose::DoseSpec, recommend::Job, Attribute, Case, Config, Sim, SweepJob, SweepSpec, FLARES,
+};
 use wasm_bindgen::prelude::*;
 
 /// `initThreadPool(n)` in JavaScript: start `n` worker threads for the step. Only in the
@@ -133,6 +135,48 @@ impl Recommender {
             .recommendation()
             .map(|r| serde_json::to_string(r).expect("a recommendation serialises"))
     }
+}
+
+/// A response map for a sweep spec, computed in steps so the page can show progress. The
+/// map is the same for any step size and thread count, and equals `tempestates sweep`.
+#[wasm_bindgen]
+pub struct Mapper {
+    job: SweepJob,
+}
+
+#[wasm_bindgen]
+impl Mapper {
+    #[wasm_bindgen(constructor)]
+    pub fn new(spec_json: &str) -> Result<Mapper, JsError> {
+        let spec = SweepSpec::from_json(spec_json).map_err(|e| JsError::new(&e.to_string()))?;
+        let job = SweepJob::new(spec).map_err(|e| JsError::new(&e.to_string()))?;
+        Ok(Mapper { job })
+    }
+
+    /// Run up to `n` more runs. Returns whether the map is ready.
+    pub fn advance(&mut self, n: u32) -> Result<bool, JsError> {
+        self.job
+            .advance(n as usize)
+            .map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    pub fn progress(&self) -> f64 {
+        self.job.progress()
+    }
+
+    pub fn result_json(&self) -> Option<String> {
+        self.job
+            .map()
+            .map(|m| serde_json::to_string(m).expect("a map serialises"))
+    }
+}
+
+/// The dose field of a dose spec (`tempestates dose`), every member in turn.
+#[wasm_bindgen]
+pub fn dose_field(spec_json: &str) -> Result<String, JsError> {
+    let spec = DoseSpec::from_json(spec_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let field = spec.run_all().map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&field).expect("a dose field serialises"))
 }
 
 /// One HRRR column read from NOAA's archive record by record (`data_prep::hrrr`). The page

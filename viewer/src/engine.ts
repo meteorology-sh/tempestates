@@ -22,10 +22,19 @@ export type Recommender = {
   free(): void;
 };
 
+export type Mapper = {
+  advance(n: number): boolean;
+  progress(): number;
+  result_json(): string | undefined;
+  free(): void;
+};
+
 export type Module = {
   default: () => Promise<unknown>;
   Simulation: new (config: string) => Sim;
   Recommender: new (caseJson: string) => Recommender;
+  Mapper: new (specJson: string) => Mapper;
+  dose_field: (specJson: string) => string;
   flares_json: () => string;
   threaded: () => boolean;
   initThreadPool?: (n: number) => Promise<unknown>;

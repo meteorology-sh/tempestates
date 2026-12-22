@@ -1,0 +1,583 @@
+// The release map: the current storm and flare, lit from every point of a grid around the
+// updraft. One run per point, computed in the browser for whatever storm and flare the
+// page shows, so a square here is the plume you get by lighting the flare there.
+
+import { palette, rampAt, rampCss, rgb } from "./palette";
+import type { JobKind } from "./simprotocol";
+
+/** Grid: 13 × 13 points 1 km apart around the updraft, at three heights. */
+export const MAP_HALF_M = 6000;
+export const MAP_COUNT = 13;
+export const MAP_PARTICLES = 400;
+const LOWEST_M = 200;
+
+export interface MapResult {
+  x: number[];
+  y: number[];
+  z: number[];
+  metrics: Record<string, { mean: (number | null)[]; min: (number | null)[]; max: (number | null)[] }>;
+}
+
+type Show = { id: string; metric: string; label: string; short: string; unit: "%" | "min"; higherIsBetter: boolean };
+
+/** What the colour shows, per flare. The first is the one the figures use. */
+function showsFor(cfg: any): Show[] {
+  const [cold, warm] = cfg.thermo?.window_c ?? [-15, -5];
+  const win = `${minus(warm)} to ${minus(cold)} °C`;
+  if (cfg.source.agent === "hygroscopic")
+    return [
+      { id: "share", metric: "ccn.frac_entered_cloud", label: "Enters cloud base in the updraft", short: "enters cloud base", unit: "%", higherIsBetter: true },
+      { id: "taken", metric: "frac_ingested", label: "Taken in by the updraft", short: "taken in", unit: "%", higherIsBetter: true },
+    ];
+  return [
+    { id: "share", metric: "frac_reached_window", label: `Reaches ${win}`, short: `reaches ${win}`, unit: "%", higherIsBetter: true },
+    { id: "fast", metric: "time_to_half_in_window_s", label: `Minutes until half is at ${win}`, short: "half there after", unit: "min", higherIsBetter: false },
+    { id: "taken", metric: "frac_ingested", label: "Taken in by the updraft", short: "taken in", unit: "%", higherIsBetter: true },
+  ];
+}
+
+const minus = (x: number) => `${x}`.replace("-", "−");
+const km = (m: number) => `${(Math.abs(m) / 1000).toFixed(1).replace(/\.0$/, "")} km`;
+const fmtVal = (s: Show, v: number | null) => (v == null ? "—" : s.unit === "%" ? `${Math.round(v * 100)} %` : `${Math.round(v / 60)} min`);
+
+/** A point relative to the updraft, in words along the storm's motion ("1 km ahead, 2 km
+ * left of the updraft"). */
+export function relWords(x: number, y: number, motion: [number, number]): string {
+  const [u, v] = motion;
+  const sp = Math.hypot(u, v);
+  if (Math.hypot(x, y) < 50) return "at the updraft";
+  const part = (d: number, pos: string, neg: string) => (Math.abs(d) < 50 ? "" : `${km(d)} ${d > 0 ? pos : neg}`);
+  if (sp < 0.05) return `${[part(x, "east", "west"), part(y, "north", "south")].filter(Boolean).join(", ")} of the updraft`;
+  const ahead = (x * u + y * v) / sp, left = (-x * v + y * u) / sp;
+  return `${[part(ahead, "ahead", "behind"), part(left, "left", "right")].filter(Boolean).join(", ")} of the updraft`;
+}
+
+/** The sweep spec of the map for a run configuration. Heights run from 200 m to cloud base
+ * (or the updraft base, when it is higher). Base storm only: one run per point, the storm
+ * the plume view shows. */
+export function mapSpec(cfg: any, cloudBaseM: number): any {
+  const base = structuredClone(cfg);
+  base.particles = MAP_PARTICLES;
+  const top = Math.max(Number.isFinite(cloudBaseM) && cloudBaseM > 0 ? cloudBaseM : 1000, cfg.storm.base ?? 0);
+  const stop = Math.max(LOWEST_M + 100, Math.round(top / 50) * 50);
+  return {
+    base,
+    x: { start: -MAP_HALF_M, stop: MAP_HALF_M, count: MAP_COUNT },
+    y: { start: -MAP_HALF_M, stop: MAP_HALF_M, count: MAP_COUNT },
+    z: { start: LOWEST_M, stop, count: 3 },
+    members: 1,
+  };
+}
+
+export interface ReleaseMapDeps {
+  /** The plume view's run: configuration (with the chosen flare) and cloud base. */
+  current(): { cfg: any; cloudBase: number } | null;
+  runJob(kind: JobKind, spec: string, progress: (share: number) => void): Promise<string>;
+  cancelJobs(): void;
+  /** Light the flare at this point in the plume view. */
+  openPoint(pos: [number, number, number]): void;
+  setBadge(text: string): void;
+  badge(): string;
+}
+
+/** A square of the top view; `iz` is set when it was picked in the side view. */
+type Cell = { ix: number; iy: number; iz?: number };
+
+export class ReleaseMap {
+  private cache = new Map<string, MapResult>();
+  private key = "";
+  private map: MapResult | null = null;
+  private cfg: any = null;
+  private visible = false;
+  private iz = 0;
+  private show = "share";
+  private selected: Cell | null = null;
+  private hover: Cell | null = null;
+  private layout: { x0: number; y0: number; c: number; sy0: number; sh: number } | null = null;
+  private computing = false;
+  private $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  constructor(private canvas: HTMLCanvasElement, private deps: ReleaseMapDeps) {
+    canvas.addEventListener("pointermove", (e) => {
+      const c = this.cellAt(e);
+      if (c?.ix !== this.hover?.ix || c?.iy !== this.hover?.iy) {
+        this.hover = c;
+        this.readout();
+        this.draw();
+      }
+      canvas.style.cursor = c ? "pointer" : "";
+    });
+    canvas.addEventListener("pointerleave", () => {
+      this.hover = null;
+      this.readout();
+      this.draw();
+    });
+    canvas.addEventListener("click", (e) => {
+      const c = this.cellAt(e);
+      if (!c) return;
+      if (c.iz !== undefined) this.iz = c.iz;
+      this.selected = { ix: c.ix, iy: c.iy };
+      this.controls();
+      this.readout();
+      this.draw();
+    });
+    canvas.addEventListener("dblclick", (e) => {
+      const c = this.cellAt(e);
+      if (c) this.open(c);
+    });
+    this.$("map-open").addEventListener("click", () => this.selected && this.open(this.selected));
+    new ResizeObserver(() => this.draw()).observe(canvas);
+  }
+
+  /** The map's result, for checks. */
+  get result(): MapResult | null {
+    return this.map;
+  }
+
+  get spec(): any {
+    const cur = this.deps.current();
+    return cur ? mapSpec(cur.cfg, cur.cloudBase) : null;
+  }
+
+  setVisible(on: boolean) {
+    this.visible = on;
+    this.canvas.hidden = !on;
+    if (on) void this.update();
+    else if (this.computing) {
+      // Leave a half-done map: it resumes from the start when the tab opens again.
+      this.deps.cancelJobs();
+      this.computing = false;
+      this.key = "";
+    }
+  }
+
+  /** The plume view changed its run: recompute if the storm or flare changed. */
+  async update(): Promise<void> {
+    if (!this.visible) return;
+    const cur = this.deps.current();
+    if (!cur) return;
+    const spec = mapSpec(cur.cfg, cur.cloudBase);
+    // The release point does not change the map; the rest of the configuration does.
+    const keyCfg = structuredClone(spec);
+    keyCfg.base.source.position = [0, 0, 0];
+    const key = JSON.stringify(keyCfg);
+    this.cfg = cur.cfg;
+    this.deps.setBadge(`${this.deps.badge()} · release map: ${MAP_COUNT} × ${MAP_COUNT} points 1 km apart × 3 heights, ${MAP_PARTICLES} particles each`);
+    this.controls();
+    if (key === this.key && (this.map || this.computing)) {
+      if (this.map) this.figures(), this.readout(), this.draw();
+      return;
+    }
+    this.key = key;
+    const hit = this.cache.get(key);
+    if (hit) return this.setMap(hit);
+    this.map = null;
+    this.computing = true;
+    this.progress(0);
+    try {
+      const text = await this.deps.runJob("map", JSON.stringify(spec), (s) => key === this.key && this.progress(s));
+      const m = JSON.parse(text) as MapResult;
+      this.cache.set(key, m);
+      if (key === this.key) this.setMap(m);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (key === this.key && msg !== "cancelled") this.$("map-status").textContent = msg;
+    } finally {
+      if (key === this.key) this.computing = false;
+    }
+  }
+
+  private setMap(m: MapResult) {
+    this.map = m;
+    this.$("map-status").textContent = "";
+    this.$("map-progress").hidden = true;
+    const best = this.best();
+    if (best) this.iz = best.iz;
+    this.selected = best ? { ix: best.ix, iy: best.iy } : null;
+    this.controls();
+    this.figures();
+    this.readout();
+    this.draw();
+  }
+
+  private progress(share: number) {
+    const bar = this.$<HTMLProgressElement>("map-progress");
+    bar.hidden = false;
+    bar.value = share;
+    this.$("map-status").textContent = `Lighting the flare at ${MAP_COUNT * MAP_COUNT * 3} points: ${Math.round(share * 100)} %`;
+    this.draw();
+  }
+
+  private shows(): Show[] {
+    return this.cfg ? showsFor(this.cfg) : [];
+  }
+
+  private current(): Show {
+    const all = this.shows();
+    return all.find((s) => s.id === this.show) ?? all[0];
+  }
+
+  /** Height buttons and the colour choice. */
+  private controls() {
+    const heights = this.$("map-heights");
+    const z = this.map?.z ?? [];
+    heights.replaceChildren(
+      ...z.map((h, k) => {
+        const b = document.createElement("button");
+        b.className = `tab ${k === this.iz ? "tab-active" : ""}`;
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(k === this.iz));
+        b.textContent = `${Math.round(h).toLocaleString("en-US")} m${k === z.length - 1 ? " · cloud base" : ""}`;
+        b.addEventListener("click", () => {
+          this.iz = k;
+          this.controls();
+          this.readout();
+          this.draw();
+        });
+        return b;
+      }),
+    );
+    const shows = this.shows();
+    if (!shows.some((s) => s.id === this.show)) this.show = "share";
+    const sel = this.$<HTMLSelectElement>("map-show");
+    sel.replaceChildren(...shows.map((s) => new Option(s.label, s.id, false, s.id === this.show)));
+    sel.onchange = () => {
+      this.show = sel.value;
+      this.legend();
+      this.readout();
+      this.draw();
+    };
+    this.legend();
+  }
+
+  private range(s: Show): [number, number] {
+    if (s.unit === "%") return [0, 1];
+    const vals = (this.map?.metrics[s.metric]?.mean ?? []).filter((v): v is number => v != null);
+    return vals.length ? [Math.min(...vals), Math.max(...vals)] : [0, 1];
+  }
+
+  private legend() {
+    const s = this.current();
+    if (!s) return;
+    const [lo, hi] = this.range(s);
+    this.$("map-ramp-title").textContent = s.label;
+    this.$("map-ramp").style.background = rampCss();
+    this.$("map-ramp-lo").textContent = s.unit === "%" ? "0 %" : `${Math.round((s.higherIsBetter ? lo : hi) / 60)} min`;
+    this.$("map-ramp-hi").textContent = s.unit === "%" ? "100 %" : `${Math.round((s.higherIsBetter ? hi : lo) / 60)} min`;
+    this.$("map-blank").hidden = s.unit !== "min";
+  }
+
+  private idx(ix: number, iy: number, iz: number): number {
+    const m = this.map!;
+    return ix + m.x.length * (iy + m.y.length * iz);
+  }
+
+  private value(metric: string, ix: number, iy: number, iz: number): number | null {
+    return this.map?.metrics[metric]?.mean[this.idx(ix, iy, iz)] ?? null;
+  }
+
+  /** The best point for the flare's main measure, over every height. */
+  private best(): { ix: number; iy: number; iz: number; v: number } | null {
+    const m = this.map;
+    const s = this.shows()[0];
+    if (!m || !s) return null;
+    let best: { ix: number; iy: number; iz: number; v: number } | null = null;
+    for (let iz = 0; iz < m.z.length; iz++)
+      for (let iy = 0; iy < m.y.length; iy++)
+        for (let ix = 0; ix < m.x.length; ix++) {
+          const v = this.value(s.metric, ix, iy, iz);
+          // Ties go to the point nearest the updraft.
+          if (v != null && (!best || v > best.v + 1e-12 || (Math.abs(v - best.v) <= 1e-12 && Math.hypot(m.x[ix], m.y[iy]) < Math.hypot(m.x[best.ix], m.y[best.iy]))))
+            best = { ix, iy, iz, v };
+        }
+    return best && best.v > 0 ? best : null;
+  }
+
+  /** The nearest grid point to the plume view's flare. */
+  private flareCell(): { ix: number; iy: number; iz: number } | null {
+    const m = this.map;
+    if (!m || !this.cfg) return null;
+    const [x, y, z] = this.cfg.source.position;
+    const near = (a: number[], v: number) => a.reduce((b, w, k) => (Math.abs(w - v) < Math.abs(a[b] - v) ? k : b), 0);
+    return { ix: near(m.x, x), iy: near(m.y, y), iz: near(m.z, z) };
+  }
+
+  /** How far from the best point the flare can land and still give half the best, at the
+   * best point's height: the radius of the largest circle of grid points around it that all
+   * reach half. */
+  private room(b: { ix: number; iy: number; iz: number; v: number }): number {
+    const m = this.map!;
+    const s = this.shows()[0];
+    let r = Infinity;
+    for (let iy = 0; iy < m.y.length; iy++)
+      for (let ix = 0; ix < m.x.length; ix++) {
+        const v = this.value(s.metric, ix, iy, b.iz) ?? 0;
+        if (v < 0.5 * b.v) r = Math.min(r, Math.hypot(m.x[ix] - m.x[b.ix], m.y[iy] - m.y[b.iy]));
+      }
+    return r;
+  }
+
+  private figures() {
+    const m = this.map;
+    const s = this.shows()[0];
+    const b = this.best();
+    const motion = (this.cfg?.storm?.motion ?? [0, 0]) as [number, number];
+    if (!m || !s || !b) {
+      this.$("map-best").textContent = m ? "0 %" : "—";
+      this.$("map-best-desc").textContent = m ? `${s?.label.toLowerCase() ?? ""} from no point on the map` : "";
+      this.$("map-room").textContent = "—";
+      this.$("map-room-desc").textContent = "";
+    } else {
+      this.$("map-best").textContent = fmtVal(s, b.v);
+      this.$("map-best-desc").textContent = `best: ${relWords(m.x[b.ix], m.y[b.iy], motion)}, ${Math.round(m.z[b.iz])} m up`;
+      const r = this.room(b);
+      this.$("map-room").textContent = r === Infinity ? "6+ km" : r <= 0 ? "0 km" : `${(r / 1000).toFixed(1)} km`;
+      this.$("map-room-desc").textContent = "off the best point and still half as good";
+    }
+    const f = this.flareCell();
+    const fv = f ? this.value(s.metric, f.ix, f.iy, f.iz) : null;
+    this.$("map-flare").textContent = f ? fmtVal(s, fv) : "—";
+    this.$("map-flare-desc").textContent = f ? "at your flare in the plume view (nearest point)" : "";
+  }
+
+  private readout() {
+    const m = this.map;
+    const c = this.hover ?? this.selected;
+    const el = this.$("map-readout");
+    this.$<HTMLButtonElement>("map-open").disabled = !this.selected || !m;
+    if (!m || !c) {
+      el.textContent = m ? "Point at a square." : "";
+      return;
+    }
+    const motion = (this.cfg?.storm?.motion ?? [0, 0]) as [number, number];
+    const [x, y, z] = [m.x[c.ix], m.y[c.iy], m.z[this.iz]];
+    const parts = this.shows().map((s) => `${s.short} ${fmtVal(s, this.value(s.metric, c.ix, c.iy, this.iz))}`);
+    const where = relWords(x, y, motion);
+    el.textContent = `${where[0].toUpperCase()}${where.slice(1)}, ${Math.round(z)} m up: ${parts.join(" · ")}`;
+  }
+
+  private open(c: Cell) {
+    const m = this.map;
+    if (!m) return;
+    this.deps.openPoint([m.x[c.ix], m.y[c.iy], m.z[this.iz]]);
+  }
+
+  private cellAt(e: PointerEvent | MouseEvent): Cell | null {
+    const L = this.layout, m = this.map;
+    if (!L || !m) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    const ix = Math.floor((px - L.x0) / L.c);
+    if (ix < 0 || ix >= m.x.length) return null;
+    // Top view rows run north up; the side view's columns are the same eastings.
+    const iy = m.y.length - 1 - Math.floor((py - L.y0) / L.c);
+    if (iy >= 0 && iy < m.y.length && py >= L.y0) return { ix, iy };
+    if (py >= L.sy0 && py < L.sy0 + L.sh) {
+      const iz = m.z.length - 1 - Math.floor(((py - L.sy0) / L.sh) * m.z.length);
+      return { ix, iy: this.selected?.iy ?? Math.floor(m.y.length / 2), iz };
+    }
+    return null;
+  }
+
+  draw() {
+    if (!this.visible) return;
+    const cv = this.canvas;
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const ctx = cv.getContext("2d")!;
+    const p = palette();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = rgb(p.ground);
+    ctx.fillRect(0, 0, w, h);
+    const mono = getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim() || "monospace";
+    const font = (px: number) => `${px}px ${mono}`;
+    const m = this.map;
+    const n = MAP_COUNT;
+    // Top view (n × n), and under it the side view (3 rows) on the same eastings.
+    const sideRows = 3;
+    const c = Math.max(8, Math.floor(Math.min((w - 140) / n, (h - 120) / (n + sideRows * 1.4 + 2.2))));
+    const x0 = Math.round((w - n * c) / 2), y0 = 34;
+    const sy0 = y0 + n * c + Math.round(2.2 * c), sh = Math.round(sideRows * 1.4 * c);
+    this.layout = { x0, y0, c, sy0, sh };
+    const s = this.current();
+    ctx.font = font(12);
+    ctx.fillStyle = rgb(p.ink);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(m && s ? `${s.label} · flare lit ${Math.round(m.z[this.iz])} m up` : "Release map", x0, y0 - 12);
+    if (!m || !s) {
+      ctx.fillStyle = rgb(p["ink-muted"]);
+      ctx.fillText(this.computing ? "Computing…" : "", x0, y0 + 20);
+      return;
+    }
+    const [lo, hi] = this.range(s);
+    const colour = (v: number | null) => {
+      if (v == null) return null;
+      let t = hi > lo ? (v - lo) / (hi - lo) : 1;
+      if (!s.higherIsBetter) t = 1 - t;
+      return rgb(rampAt(t));
+    };
+    const kmX = (xm: number) => x0 + ((xm + MAP_HALF_M) / (2 * MAP_HALF_M)) * (n - 1) * c + c / 2;
+    const kmY = (ym: number) => y0 + ((MAP_HALF_M - ym) / (2 * MAP_HALF_M)) * (n - 1) * c + c / 2;
+    // Cells.
+    for (let iy = 0; iy < n; iy++)
+      for (let ix = 0; ix < n; ix++) {
+        const fill = colour(this.value(s.metric, ix, iy, this.iz));
+        const px = x0 + ix * c, py = y0 + (n - 1 - iy) * c;
+        ctx.fillStyle = fill ?? rgb(p.surface);
+        ctx.fillRect(px, py, c, c);
+      }
+    ctx.strokeStyle = rgb(p.ground, 0.6);
+    ctx.lineWidth = 1;
+    for (let k = 0; k <= n; k++) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + k * c + 0.5, y0);
+      ctx.lineTo(x0 + k * c + 0.5, y0 + n * c);
+      ctx.moveTo(x0, y0 + k * c + 0.5);
+      ctx.lineTo(x0 + n * c, y0 + k * c + 0.5);
+      ctx.stroke();
+    }
+    // Storm features, relative to the updraft when the flare is lit, clipped to the grid.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0, n * c, n * c);
+    ctx.clip();
+    const st = this.cfg.storm;
+    const scale = ((n - 1) * c) / (2 * MAP_HALF_M);
+    // Marks sit on any colour: a dark outline under each line, a dark box under each label.
+    const label = (t: string, x: number, y: number, colourRgb = rgb(p.ink)) => {
+      ctx.font = font(10);
+      const tw = ctx.measureText(t).width;
+      x = Math.min(Math.max(x, x0 + 3), x0 + n * c - tw - 3);
+      y = Math.min(Math.max(y, y0 + 12), y0 + n * c - 4);
+      ctx.fillStyle = rgb(p.ground, 0.72);
+      ctx.fillRect(x - 2, y - 9, tw + 4, 12);
+      ctx.fillStyle = colourRgb;
+      ctx.fillText(t, x, y);
+    };
+    const ring = (cx: number, cy: number, r: number, colourRgb: string, name: string) => {
+      ctx.beginPath();
+      ctx.arc(kmX(cx), kmY(cy), r * scale, 0, 2 * Math.PI);
+      ctx.strokeStyle = rgb(p.ground, 0.8);
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = colourRgb;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      label(name, kmX(cx) - r * scale * 0.7, kmY(cy) - r * scale * 0.72, colourRgb);
+    };
+    if (st.w_max > 0) ring(0, 0, st.updraft_radius, rgb(p.ink), "updraft");
+    if (st.new_cell) ring(st.new_cell.offset[0], st.new_cell.offset[1], st.new_cell.updraft_radius, rgb(p.ink), "new cell");
+    if (st.downdraft) ring(st.downdraft.offset[0], st.downdraft.offset[1], st.downdraft.radius, rgb(p.secondary), "downdraft");
+    const [u, v] = st.motion ?? [0, 0];
+    const sp = Math.hypot(u, v);
+    if (sp > 0.05) {
+      const L = 2000 * scale;
+      const ax = kmX(0), ay = kmY(0), bx = ax + (u / sp) * L, by = ay - (v / sp) * L;
+      ctx.strokeStyle = rgb(p.ink);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      const a = Math.atan2(by - ay, bx - ax);
+      ctx.lineTo(bx - 7 * Math.cos(a - 0.4), by - 7 * Math.sin(a - 0.4));
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - 7 * Math.cos(a + 0.4), by - 7 * Math.sin(a + 0.4));
+      ctx.strokeStyle = rgb(p.ground, 0.8);
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = rgb(p.ink);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      label(`storm moves ${Math.round(sp * 1.943844)} kt`, bx + 4, by - 4);
+    }
+    // Best point, your flare, the selected and hovered squares.
+    const b = this.best();
+    const outline = (cell: Cell, colourRgb: string, width: number) => {
+      ctx.strokeStyle = colourRgb;
+      ctx.lineWidth = width;
+      ctx.strokeRect(x0 + cell.ix * c + width / 2, y0 + (n - 1 - cell.iy) * c + width / 2, c - width, c - width);
+    };
+    if (this.selected) outline(this.selected, rgb(p.ink), 2);
+    if (this.hover) outline(this.hover, rgb(p.ink, 0.6), 1.5);
+    if (b && b.iz === this.iz) {
+      ctx.beginPath();
+      ctx.arc(x0 + b.ix * c + c / 2, y0 + (n - 1 - b.iy) * c + c / 2, c * 0.28, 0, 2 * Math.PI);
+      ctx.strokeStyle = rgb(p.ground, 0.85);
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = rgb(p.ink);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      label("best", x0 + b.ix * c + c * 0.8, y0 + (n - 1 - b.iy) * c + c * 0.25);
+    }
+    const [fx, fy] = this.cfg.source.position;
+    if (Math.abs(fx) <= MAP_HALF_M + 500 && Math.abs(fy) <= MAP_HALF_M + 500) {
+      const tx = kmX(fx), ty = kmY(fy);
+      ctx.fillStyle = rgb(p.ink);
+      ctx.strokeStyle = rgb(p.ground);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty - 7);
+      ctx.lineTo(tx + 6, ty + 5);
+      ctx.lineTo(tx - 6, ty + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      label("your flare", tx + 8, ty + 4);
+    }
+    ctx.restore();
+    // Axes.
+    ctx.font = font(10);
+    ctx.fillStyle = rgb(p["ink-muted"]);
+    ctx.textAlign = "center";
+    for (let k = -6; k <= 6; k += 2) ctx.fillText(`${k}`, kmX(k * 1000), y0 + n * c + 14);
+    ctx.fillText("km east of the updraft", x0 + (n * c) / 2, y0 + n * c + 28);
+    ctx.textAlign = "right";
+    for (let k = -6; k <= 6; k += 2) ctx.fillText(`${k}`, x0 - 6, kmY(k * 1000) + 3);
+    ctx.save();
+    ctx.translate(x0 - 26, y0 + (n * c) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center";
+    ctx.fillText("km north of the updraft", 0, 0);
+    ctx.restore();
+    // Side view through the selected row.
+    const row = this.selected?.iy ?? Math.floor(n / 2);
+    ctx.textAlign = "left";
+    ctx.font = font(12);
+    ctx.fillStyle = rgb(p.ink);
+    const north = m.y[row];
+    ctx.fillText(`Side view, ${Math.abs(north) < 1 ? "through the updraft" : `${km(north)} ${north > 0 ? "north" : "south"} of the updraft`}`, x0, sy0 - 8);
+    const rh = sh / m.z.length;
+    for (let iz = 0; iz < m.z.length; iz++)
+      for (let ix = 0; ix < n; ix++) {
+        const fill = colour(this.value(s.metric, ix, row, iz));
+        ctx.fillStyle = fill ?? rgb(p.surface);
+        ctx.fillRect(x0 + ix * c, sy0 + (m.z.length - 1 - iz) * rh, c, rh);
+        if (iz === this.iz && this.selected?.ix === ix) {
+          ctx.strokeStyle = rgb(p.ink);
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x0 + ix * c + 1, sy0 + (m.z.length - 1 - iz) * rh + 1, c - 2, rh - 2);
+        }
+      }
+    ctx.strokeStyle = rgb(p.ground, 0.6);
+    ctx.lineWidth = 1;
+    for (let iz = 0; iz <= m.z.length; iz++) {
+      ctx.beginPath();
+      ctx.moveTo(x0, sy0 + iz * rh + 0.5);
+      ctx.lineTo(x0 + n * c, sy0 + iz * rh + 0.5);
+      ctx.stroke();
+    }
+    ctx.font = font(10);
+    ctx.fillStyle = rgb(p["ink-muted"]);
+    ctx.textAlign = "right";
+    for (let iz = 0; iz < m.z.length; iz++) ctx.fillText(`${Math.round(m.z[iz])} m`, x0 - 6, sy0 + (m.z.length - 1 - iz + 0.5) * rh + 3);
+    ctx.textAlign = "left";
+  }
+}
