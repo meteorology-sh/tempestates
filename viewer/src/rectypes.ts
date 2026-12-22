@@ -28,6 +28,8 @@ export interface Case {
   search?: Record<string, number>;
   severe_limits?: { max_cape_j_kg?: number; max_bulk_shear_0_6km_m_s?: number };
   go_min_share?: number;
+  /** Peak updraft `factor × √(2·CAPE)`, the factor drawn per storm variation. */
+  updraft_from_cape?: { factor?: [number, number] };
 }
 
 export interface Spread {
@@ -106,6 +108,8 @@ export interface Rec {
     sounding_source?: string;
     /** The storm feeds from above a cool layer at the ground. */
     elevated?: { from_agl_m: number; cape_j_kg: number };
+    /** Set when the updraft comes from CAPE. */
+    updraft?: { cape_j_kg: number; parcel_w_m_s: number; factor: [number, number]; w_max_m_s: [number, number] };
   };
   grid: {
     heading_deg: number;

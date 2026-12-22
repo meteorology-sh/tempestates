@@ -124,8 +124,8 @@ data-prep hrrr-config column.tsv --template examples/v1-wk82.json [igra2-config 
 `?storm=<id>&at=<ISO time>` opens a storm from radar on the operator page (`src/storm.ts`, `examples/storms/*.storm.json`). The intended entry is a click on weatherman's candidate map: weatherman passes the place and time and stays unchanged. In the prototype the storm is hard-coded: one frame per 2-minute MRMS scan, as weatherman's `/radar/objects/near` replay returns it (echo outline of 20 dBZ or more, strongest pixel, echo centre, area, peak dBZ), and an HRRR case for each hour. For the chosen scan the page:
 
 - fits the motion to the echo centres of the scans in the last 20 min (least squares), and shows weatherman's scan-to-scan motion and HRRR's mean 0–6 km wind beside it;
-- takes the stage from the echo area's trend (growing while it grows, decaying while it shrinks);
-- takes the updraft at the strongest pixel, with the default 1 km position error;
+- takes the stage from a growth check over the last 10 min: the ascent of the MRMS 18 dBZ echo top (the tallest over the echo, read through weatherman's echo-top service and stored per scan as `echo_top_ft`) and the echo area's trend. Decaying (the answer is Hold) when both fall; growing otherwise. Without echo tops, the area alone decides. The rule and the 10 min window are prototype choices, unsourced; the echo top is a growth check only, because no published relation gives the updraft speed from it;
+- takes the updraft at the strongest pixel, with the default 1 km position error, and its strength from the sounding's CAPE (`updraft_from_cape`, 42–89 % of parcel theory, the ratio measured in supercells by `marinescu2020updraft`). Entering a peak updraft under Advanced replaces it;
 - uses the HRRR case for the nearest hour, and computes the answer (an elevated storm is searched from the height it feeds from).
 
 The radar picture shows the outlines over the fit window, the echo-centre track, where the updraft will be in 10 min, and the release for a Go.

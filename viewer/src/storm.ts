@@ -17,6 +17,8 @@ export interface Frame {
   weatherman_motion: { toward_deg: number; kmh: number } | null;
   /** Echo outline, [lon, lat] (GeoJSON order). */
   outline: [number, number][];
+  /** MRMS 18 dBZ echo top, ft above sea level: the tallest over the echo. */
+  echo_top_ft?: number | null;
 }
 
 export interface StormReplay {
@@ -43,29 +45,48 @@ export interface Track {
   dbzRate: number;
 }
 
+/** The growth check over the last `GROWTH_MINUTES`. */
+export interface Growth {
+  /** Echo-top ascent, m/s, or null with fewer than 3 scans that have an echo top. */
+  topRate: number | null;
+  /** Echo area change, km² per minute. */
+  areaRate: number;
+  minutes: number;
+  stage: Case["cell"]["stage"];
+}
+
 const KM_PER_DEG = (Math.PI * 6371.0088) / 180;
 const KT = 1852 / 3600;
 export const FIT_MINUTES = 20;
+/** The growth check uses a shorter window than the motion fit, so it sees a new tower. */
+export const GROWTH_MINUTES = 10;
 
 const t = (f: Frame) => Date.parse(f.time) / 1000;
 
-/** Least-squares fit of the echo centre's position, area and peak over the scans in the
- * `FIT_MINUTES` up to frame `i`. */
-export function fitTrack(frames: Frame[], i: number): Track | null {
-  const end = t(frames[i]);
-  const pts = frames.slice(0, i + 1).filter((f) => end - t(f) <= FIT_MINUTES * 60);
-  if (pts.length < 3) return null;
+/** Least-squares slope of `y` against time (per second) over the frames. */
+function slopeOf(pts: Frame[], y: (f: Frame) => number): number {
   const n = pts.length;
   const ts = pts.map(t);
   const tm = ts.reduce((a, b) => a + b, 0) / n;
   const sxx = ts.reduce((a, x) => a + (x - tm) ** 2, 0);
-  const slope = (ys: number[]) => {
-    const ym = ys.reduce((a, b) => a + b, 0) / n;
-    return ys.reduce((a, y, k) => a + (ts[k] - tm) * (y - ym), 0) / sxx;
-  };
+  const ys = pts.map(y);
+  const ym = ys.reduce((a, b) => a + b, 0) / n;
+  return ys.reduce((a, v, k) => a + (ts[k] - tm) * (v - ym), 0) / sxx;
+}
+
+const within = (frames: Frame[], i: number, minutes: number) =>
+  frames.slice(0, i + 1).filter((f) => t(frames[i]) - t(f) <= minutes * 60);
+
+/** Least-squares fit of the echo centre's position, area and peak over the scans in the
+ * `FIT_MINUTES` up to frame `i`. */
+export function fitTrack(frames: Frame[], i: number): Track | null {
+  const pts = within(frames, i, FIT_MINUTES);
+  if (pts.length < 3) return null;
+  const n = pts.length;
+  const ts = pts.map(t);
   const lat0 = pts[n - 1].centroid[0];
-  const v = slope(pts.map((f) => f.centroid[0])) * KM_PER_DEG * 1000;
-  const u = slope(pts.map((f) => f.centroid[1])) * KM_PER_DEG * Math.cos((lat0 * Math.PI) / 180) * 1000;
+  const v = slopeOf(pts, (f) => f.centroid[0]) * KM_PER_DEG * 1000;
+  const u = slopeOf(pts, (f) => f.centroid[1]) * KM_PER_DEG * Math.cos((lat0 * Math.PI) / 180) * 1000;
   return {
     u,
     v,
@@ -73,14 +94,22 @@ export function fitTrack(frames: Frame[], i: number): Track | null {
     speedKt: Math.hypot(u, v) / KT,
     scans: n,
     minutes: (ts[n - 1] - ts[0]) / 60,
-    areaRate: slope(pts.map((f) => f.area_km2)) * 60,
-    dbzRate: slope(pts.map((f) => f.max_dbz)) * 60,
+    areaRate: slopeOf(pts, (f) => f.area_km2) * 60,
+    dbzRate: slopeOf(pts, (f) => f.max_dbz) * 60,
   };
 }
 
-/** Growing while the echo area grows; decaying while it shrinks. Prototype rule. */
-export function stageOf(tr: Track): Case["cell"]["stage"] {
-  return tr.areaRate >= 0 ? "growing" : "decaying";
+/** The growth check: the echo top's ascent (a rising top is new growth aloft) and the
+ * echo area, over the last `GROWTH_MINUTES`. Decaying when both fall (or, without echo
+ * tops, when the area falls); growing otherwise. Prototype rule, unsourced. */
+export function growthOf(frames: Frame[], i: number): Growth | null {
+  const pts = within(frames, i, GROWTH_MINUTES);
+  if (pts.length < 3) return null;
+  const tops = pts.filter((f) => f.echo_top_ft != null);
+  const topRate = tops.length >= 3 ? slopeOf(tops, (f) => f.echo_top_ft! * 0.3048) : null;
+  const areaRate = slopeOf(pts, (f) => f.area_km2) * 60;
+  const falling = areaRate < 0 && (topRate == null || topRate < 0);
+  return { topRate, areaRate, minutes: (t(pts[pts.length - 1]) - t(pts[0])) / 60, stage: falling ? "decaying" : "growing" };
 }
 
 /** The HRRR case for the hour nearest the scan. */
