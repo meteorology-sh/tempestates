@@ -211,13 +211,6 @@ body {
   width: 6rem;
 }
 
-/* The always-visible fidelity and limits note. */
-.badge-bar {
-  color: var(--color-ink-muted);
-  font-size: 11px;
-  line-height: 16px;
-}
-
 /* Sidebar. */
 .sidebar {
   overflow-y: auto;

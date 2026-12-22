@@ -257,3 +257,4 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #43 | Research view: weak-updraft and new-cell-upshear scenarios (`storm.new_cell`); replay (scenarios play from the start, Reset at the end); one flare for A and B; flare-specific note and readouts |
 | #44 | Operator answer: optional updraft from CAPE (`updraft_from_cape`), 42–89 % of parcel theory per storm variation (`marinescu2020updraft`); No-go for a sounding with no CAPE |
 | #45 | Research view: the release map and several flares follow the Storm menu and flare tabs, and are computed in the browser (`SweepJob`, `Mapper`, `dose_field`); plain figures, one instruction line each; the static map and dose file viewers are removed |
+| #46 | Research view: removed the model banner under the header on every tab; the model line now sits in the Storm card's Settings table as a Model row and in exported images |
