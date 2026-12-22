@@ -32,8 +32,43 @@ function frame(slot: Slot, attr: string, withSummary: boolean, stepMs: number): 
   );
 }
 
+// Runs per map step: enough to keep the pool busy, few enough for a smooth bar.
+const MAP_STEP = 64;
+let job = 0;
+
+async function runJob(id: number, kind: "map" | "dose", spec: string): Promise<void> {
+  job = id;
+  const t0 = performance.now();
+  try {
+    if (kind === "dose") {
+      const result = mod!.dose_field(spec);
+      post({ type: "job-done", id, result, ms: performance.now() - t0 });
+      return;
+    }
+    const mapper = new mod!.Mapper(spec);
+    try {
+      while (!mapper.advance(MAP_STEP)) {
+        post({ type: "job-progress", id, share: mapper.progress() });
+        // Yield, so plume steps and a newer job get through.
+        await new Promise((r) => setTimeout(r, 0));
+        if (job !== id) return;
+      }
+      post({ type: "job-done", id, result: mapper.result_json()!, ms: performance.now() - t0 });
+    } finally {
+      mapper.free();
+    }
+  } catch (err) {
+    post({ type: "job-error", id, message: err instanceof Error ? err.message : String(err) });
+  }
+}
+
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const m = e.data;
+  if (m.type === "job") return runJob(m.id, m.kind, m.spec);
+  if (m.type === "cancel") {
+    if (job === m.id) job = 0;
+    return;
+  }
   try {
     switch (m.type) {
       case "init":

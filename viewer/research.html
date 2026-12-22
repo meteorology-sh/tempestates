@@ -26,8 +26,8 @@
         <div class="navbar-end">
           <div role="tablist" class="tabs tabs-border tabs-sm">
             <button id="tab-plume" role="tab" aria-selected="true" class="tab tab-active">Plume 3D</button>
-            <button id="tab-map" role="tab" aria-selected="false" class="tab">Response map</button>
-            <button id="tab-dose" role="tab" aria-selected="false" class="tab">Dose field</button>
+            <button id="tab-map" role="tab" aria-selected="false" class="tab">Release map</button>
+            <button id="tab-dose" role="tab" aria-selected="false" class="tab">Several flares</button>
           </div>
         </div>
       </header>
@@ -38,8 +38,8 @@
         <section id="stage" class="stage">
           <canvas id="view" class="view-canvas" aria-label="3D plume view"></canvas>
           <canvas id="view-b" class="view-canvas" hidden aria-label="Comparison plume view"></canvas>
-          <canvas id="mapview" class="view-canvas" hidden aria-label="Response map"></canvas>
-          <canvas id="doseview" class="view-canvas" hidden aria-label="Dose field"></canvas>
+          <canvas id="mapview" class="view-canvas" hidden aria-label="Release map"></canvas>
+          <canvas id="doseview" class="view-canvas" hidden aria-label="Several flares"></canvas>
 
           <div id="strip" class="strip">
             <div id="planbox" class="strip-panel">
@@ -82,14 +82,13 @@
         </section>
 
         <aside class="sidebar p-3">
-          <section id="plume-panel" class="space-y-3">
-            <section class="panel p-4">
-              <h1 class="t-heading">Where does the flare go?</h1>
-              <p class="t-body-sm mt-2 text-ink-muted">Drag the flare in the top view. The big number is how much of it the updraft takes in.</p>
-              <div id="error" role="alert" class="alert alert-error mt-3"></div>
-            </section>
+          <section class="panel mb-3 p-4">
+            <h1 id="view-title" class="t-heading">Where does the flare go?</h1>
+            <p id="view-help" class="t-body-sm mt-2 text-ink-muted">Drag the flare in the top view. The big number is how much of it the updraft takes in.</p>
+            <div id="error" role="alert" class="alert alert-error mt-3"></div>
+          </section>
 
-            <section class="panel p-4">
+          <section class="panel mb-3 p-4">
               <p class="t-subheading text-secondary">Storm</p>
               <select id="example" class="select select-sm mt-2 w-full" aria-label="Storm"></select>
               <p id="example-note" class="mt-2 text-xs text-ink-muted"></p>
@@ -98,7 +97,7 @@
                 <button id="flare-salt" role="tab" class="tab" aria-selected="false">Salt flare</button>
               </div>
               <p id="flare-note" class="mt-2 text-xs text-ink-muted"></p>
-              <details id="compare-details" class="collapse collapse-arrow mt-2">
+              <details id="compare-details" class="collapse collapse-arrow mt-2" data-plume-only>
                 <summary class="collapse-title t-label">Compare with</summary>
                 <div class="collapse-content">
                   <label class="block">
@@ -115,7 +114,9 @@
                 <p class="mb-1 text-xs text-ink-faint">Positions are Δ from the updraft centre, in metres.</p>
                 <table id="scenario-table" class="scenario-table mt-1"></table>
               </details>
-            </section>
+          </section>
+
+          <section id="plume-panel" class="space-y-3">
 
             <section class="panel p-4">
               <p class="t-subheading text-secondary">Flare</p>
@@ -239,239 +240,115 @@
             </details>
           </section>
 
-          <section id="map-panel" class="hidden space-y-3">
-            <div class="panel p-4">
-              <p class="t-subheading text-secondary">Response map</p>
-              <h2 class="t-heading mt-2">Where to release, and how sure the model is</h2>
-              <p class="t-body-sm mt-2 text-ink-muted">
-                Each cell is one release point on the grid, relative to the storm. The colour is the
-                metric you chose, averaged over the storm realisations; dot size shows how much they
-                disagree. Hatched cells are undefined for every member. The “near the best release”
-                metrics rank the points: in each storm realisation, a point counts when it does at
-                least 90 % as well as that realisation's best point, and the colour is the share of
-                realisations where it does. The first one ranks by how soon half the flare reaches the
-                seeding window, which rewards both how much arrives and how fast. This ranks release
-                points in a prescribed storm; the ranking is provisional until it is checked against
-                real storms.
-              </p>
-              <div id="map-severe" class="alert alert-warning mt-3" hidden>
-                <span>Severe screen exceeded. These release positions are shown for inspection only.</span>
-                <label class="label gap-2 py-0">
-                  <input type="checkbox" id="map-inspect" class="checkbox checkbox-sm" />
-                  <span>show the fields for model inspection</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="panel p-4">
-              <p class="t-subheading text-secondary">Map</p>
-              <label class="label gap-2 py-2">
-                <span class="t-label w-20 text-ink-faint">Map</span>
-                <select id="map-source" class="select select-sm flex-1"></select>
-              </label>
-              <label class="label gap-2 py-2">
-                <span class="t-label w-20 text-ink-faint">Metric</span>
-                <select id="map-metric" class="select select-sm flex-1"></select>
-              </label>
-              <div class="grid grid-cols-2 gap-2">
-                <label class="label gap-1 py-2">
-                  <span class="t-label text-ink-faint">Plan height</span>
-                  <select id="map-z" class="select select-sm w-full"></select>
-                </label>
-                <label class="label gap-1 py-2">
-                  <span class="t-label text-ink-faint">Slice at</span>
-                  <select id="map-y" class="select select-sm w-full"></select>
-                </label>
-              </div>
-              <label id="map-age-row" class="label gap-2 py-2" hidden>
-                <span class="t-label w-20 text-ink-faint">Cloud age</span>
-                <select id="map-age" class="select select-sm flex-1"></select>
-              </label>
-              <label class="label gap-2 py-2">
-                <span class="t-label w-24 text-ink-faint">Compare metric</span>
-                <select id="map-compare" class="select select-sm flex-1"></select>
-              </label>
-              <p class="-mt-1 text-xs text-ink-faint">
-                A second metric on this map, or the same metric for map B.
-              </p>
-              <label class="label gap-2 py-2">
-                <span class="t-label w-24 text-ink-faint">Member to open</span>
-                <select id="map-member" class="select select-sm flex-1"></select>
-              </label>
-              <p class="-mt-1 text-xs text-ink-faint">
-                Used when opening this point in 3D. The map itself is the ensemble.
-              </p>
-              <label class="label gap-2 py-2">
-                <input type="checkbox" id="map-shared" class="checkbox checkbox-sm" checked />
-                <span>One colour scale for both (same units)</span>
-              </label>
-
-              <div id="map-ramp-wrap" class="mt-3">
-                <div class="t-label text-ink-faint" id="map-ramp-title"></div>
-                <div id="map-ramp" class="ramp mt-1"></div>
-                <div class="ramp-labels mt-1 flex justify-between">
-                  <span id="map-ramp-lo"></span>
-                  <span id="map-ramp-hi"></span>
+          <section id="map-panel" class="hidden space-y-3" hidden>
+            <section class="panel p-4">
+              <p class="t-subheading text-secondary">Result</p>
+              <progress id="map-progress" class="progress progress-accent mt-2 w-full" value="0" max="1" hidden></progress>
+              <p id="map-status" class="mt-1 text-xs text-ink-muted"></p>
+              <div class="stats stats-horizontal result-stats mt-2">
+                <div class="stat">
+                  <div class="stat-value text-accent"><span id="map-best">—</span></div>
+                  <div id="map-best-desc" class="stat-desc"></div>
+                </div>
+                <div class="stat">
+                  <div class="stat-value"><span id="map-room">—</span></div>
+                  <div id="map-room-desc" class="stat-desc"></div>
+                </div>
+                <div class="stat">
+                  <div class="stat-value"><span id="map-flare">—</span></div>
+                  <div id="map-flare-desc" class="stat-desc"></div>
                 </div>
               </div>
-              <div id="map-ramp-b-wrap" class="mt-3" hidden>
-                <div class="t-label text-ink-faint" id="map-ramp-b-title"></div>
-                <div id="map-ramp-b" class="ramp mt-1"></div>
-                <div class="ramp-labels mt-1 flex justify-between">
-                  <span id="map-ramp-b-lo"></span>
-                  <span id="map-ramp-b-hi"></span>
-                </div>
-              </div>
+              <p id="map-readout" class="mt-3 text-sm text-ink-muted"></p>
+              <button id="map-open" class="btn btn-primary btn-sm mt-2 w-full" disabled>Light the flare here in Plume 3D</button>
+            </section>
 
-              <div class="mt-3 flex flex-wrap gap-2">
-                <button id="map-open" class="btn btn-primary btn-sm flex-1" disabled>
-                  Open this release in 3D
-                </button>
-                <button id="map-open-b" class="btn btn-outline btn-sm flex-1" disabled>Open as B</button>
+            <section class="panel p-4">
+              <p class="t-subheading text-secondary">Height</p>
+              <div id="map-heights" role="tablist" class="tabs tabs-box tabs-sm mt-2" aria-label="Release height"></div>
+              <label class="mt-3 block">
+                <span class="t-label text-ink-faint">Colour</span>
+                <select id="map-show" class="select select-sm mt-1 w-full" aria-label="Colour"></select>
+              </label>
+              <div id="map-ramp-title" class="t-label mt-3 text-ink-faint"></div>
+              <div id="map-ramp" class="ramp mt-1"></div>
+              <div class="ramp-labels mt-1 flex justify-between">
+                <span id="map-ramp-lo"></span>
+                <span id="map-ramp-hi"></span>
               </div>
-              <p class="mt-2 text-xs text-ink-faint">
-                Dot size is the ensemble standard deviation as a share of the colour range.
-              </p>
-              <p class="mt-1 text-xs text-ink-faint">
-                Opens the exact run behind the map (same configuration and seed) in the plume view.
-                “Open as B” keeps the run already open as A and shows this one beside it with the same
-                camera and colour scale.
-              </p>
-            </div>
-
-            <div class="panel p-4">
-              <p class="t-subheading text-secondary">Selected release</p>
-              <div id="map-readout" class="mt-2 text-sm text-ink-muted"></div>
-            </div>
+              <p id="map-blank" class="mt-1 text-xs text-ink-faint" hidden>Grey: less than half of the flare gets there.</p>
+            </section>
 
             <details class="collapse collapse-arrow">
-              <summary class="collapse-title t-label">Advanced: map details, files, and export</summary>
-              <div class="collapse-content space-y-4 p-1 pt-2">
-                <p class="t-label text-ink-faint">Spread key</p>
-                <div class="flex flex-wrap items-center gap-3 t-coord text-ink-faint">
-                  <span>ensemble sd:</span>
-                  <span><span class="dot" style="width: 4px; height: 4px"></span>small</span>
-                  <span><span class="dot" style="width: 10px; height: 10px"></span></span>
-                  <span><span class="dot" style="width: 18px; height: 18px"></span>half the colour range</span>
-                </div>
-                <p class="text-xs text-ink-muted">
-                  Dot diameter is the standard deviation over members as a share of the colour range.
-                  Hatched: undefined for every member (for example, nothing reached the window). Notched
-                  corner: undefined for some members. Dashed circle: prescribed updraft radius at
-                  release start; tan, the prescribed downdraft's, when the map has one.
-                </p>
-
-                <p class="t-label text-ink-faint">Environment</p>
-                <pre id="map-env" class="t-coord text-ink-muted whitespace-pre-wrap"></pre>
-
-                <p class="t-label text-ink-faint">Notes</p>
-                <ul id="map-notes" class="pl-4 text-xs text-ink-muted list-disc"></ul>
-
-                <p class="t-label text-ink-faint">Map header</p>
-                <pre id="map-header" class="t-coord text-ink-faint max-h-64 overflow-auto whitespace-pre-wrap"></pre>
-
-                <div class="flex flex-wrap items-start gap-2">
-                  <button id="map-export-image" class="btn btn-outline btn-sm">Export image</button>
-                  <span class="text-xs text-ink-faint">
-                    PNG of both panels with the badge, colour scales, spread key, and the map's notes.
-                  </span>
-                </div>
-
-                <label class="label gap-2 py-2">
-                  <span class="t-label text-ink-faint">Load a map</span>
-                  <input type="file" id="map-file" accept=".json,application/json" class="w-full text-xs" />
-                </label>
-                <label class="label gap-2 py-2">
-                  <span class="t-label text-ink-faint">Load map B</span>
-                  <input type="file" id="map-file-b" accept=".json,application/json" class="w-full text-xs" />
-                </label>
-                <div id="map-error" role="alert" class="alert alert-error"></div>
+              <summary class="collapse-title t-label">Export</summary>
+              <div class="collapse-content flex flex-wrap gap-2">
+                <button id="map-export-image" class="btn btn-outline btn-sm">Image</button>
+                <button id="map-export" class="btn btn-ghost btn-sm">Map file</button>
               </div>
             </details>
           </section>
 
           <section id="dose-panel" class="hidden space-y-3" hidden>
-            <div class="panel p-4">
-              <p class="t-subheading text-secondary">Dose field</p>
-              <h2 class="t-heading mt-2">Where a burn sequence puts the agent</h2>
-              <p class="t-body-sm mt-2 text-ink-muted">
-                The column dose of a sequence of flares on a grid that moves with the storm, for each
-                storm realisation: the agent deposited on the ground, per cell. The attribution
-                pipeline reads this file as a modelled exposure. A seeding forecast and rain are
-                outside the model.
-              </p>
-            </div>
+            <section class="panel p-4">
+              <p class="t-subheading text-secondary">Flares</p>
+              <div class="mt-2 grid grid-cols-2 gap-2">
+                <label class="flex flex-col gap-1 text-xs text-ink-faint">how many
+                  <input id="seq-count" type="number" min="1" max="6" step="1" value="3" class="input input-sm w-full font-mono" />
+                </label>
+                <label class="flex flex-col gap-1 text-xs text-ink-faint">every
+                  <select id="seq-every" class="select select-sm w-full">
+                    <option value="120">2 min</option>
+                    <option value="300" selected>5 min</option>
+                    <option value="600">10 min</option>
+                  </select>
+                </label>
+              </div>
+              <p class="mt-2 text-xs text-ink-faint">Each one is lit at your flare point from Plume 3D, relative to the updraft.</p>
+            </section>
 
-            <div class="panel p-4">
-              <p class="t-subheading text-secondary">Field</p>
-              <label class="label gap-2 py-2">
-                <span class="t-label w-20 text-ink-faint">File</span>
-                <select id="dose-source" class="select select-sm flex-1"></select>
-              </label>
-              <label class="label gap-2 py-2">
-                <span class="t-label w-20 text-ink-faint">Field</span>
-                <select id="dose-field" class="select select-sm flex-1"></select>
-              </label>
-              <label class="label gap-2 py-2">
-                <span class="t-label w-20 text-ink-faint">Show</span>
-                <select id="dose-stat" class="select select-sm flex-1"></select>
-              </label>
-              <label class="label gap-2 py-2">
-                <input type="checkbox" id="dose-whole" class="checkbox checkbox-sm" />
-                <span>Whole grid</span>
-              </label>
-              <label class="label flex-col items-stretch gap-1 py-2">
-                <span id="dose-clock" class="t-data"></span>
-                <input id="dose-time" type="range" min="0" max="0" step="1" value="0" class="range range-accent range-sm" aria-label="Output time" />
-              </label>
-              <div class="mt-3">
-                <div class="t-label text-ink-faint" id="dose-ramp-title"></div>
-                <div id="dose-ramp" class="ramp mt-1"></div>
-                <div class="ramp-labels mt-1 flex justify-between">
-                  <span id="dose-ramp-lo"></span>
-                  <span id="dose-ramp-hi"></span>
+            <section class="panel p-4">
+              <p class="t-subheading text-secondary">Result</p>
+              <div class="mt-2 flex items-center gap-2">
+                <button id="seq-play" class="btn btn-primary btn-sm">Play</button>
+                <input id="seq-time" type="range" min="0" max="0" step="1" value="0" class="range range-accent range-xs flex-1" aria-label="Time" />
+              </div>
+              <p id="seq-clock" class="t-coord mt-1 text-ink-faint"></p>
+              <p id="seq-status" class="mt-1 text-xs text-ink-muted"></p>
+              <div class="stats stats-horizontal result-stats mt-2">
+                <div class="stat">
+                  <div class="stat-value"><span id="seq-lit">—</span></div>
+                  <div id="seq-lit-desc" class="stat-desc"></div>
+                </div>
+                <div class="stat">
+                  <div class="stat-value text-accent"><span id="seq-share">—</span></div>
+                  <div id="seq-share-desc" class="stat-desc"></div>
+                </div>
+                <div class="stat">
+                  <div class="stat-value"><span id="seq-peak">—</span></div>
+                  <div id="seq-peak-desc" class="stat-desc"></div>
                 </div>
               </div>
-              <p class="mt-2 text-xs text-ink-faint">
-                Without “Whole grid” the view is zoomed to every cell any member reaches at any time.
-                The colour scale is fixed over all output times, so frames compare. Mass fields use a
-                log scale over four decades; smaller non-zero values take the lowest colour. On the
-                ensemble mean, dot size is the spread: the standard deviation over members as a share
-                of the mean, a full dot at 1 or more. Dashed circle: the prescribed updraft radius;
-                tan, the downdraft's. Numbered rings: each release's start, filled once lit.
-              </p>
-            </div>
+              <p id="seq-readout" class="mt-3 text-sm text-ink-muted"></p>
+            </section>
 
-            <div class="panel p-4">
-              <p class="t-subheading text-secondary">Cell</p>
-              <div id="dose-readout" class="mt-2 text-sm text-ink-muted"></div>
-            </div>
+            <section class="panel p-4">
+              <label class="block">
+                <span class="t-label text-ink-faint">Colour</span>
+                <select id="seq-show" class="select select-sm mt-1 w-full" aria-label="Colour"></select>
+              </label>
+              <div id="seq-ramp-title" class="t-label mt-3 text-ink-faint"></div>
+              <div id="seq-ramp" class="ramp mt-1"></div>
+              <div class="ramp-labels mt-1 flex justify-between">
+                <span id="seq-ramp-lo"></span>
+                <span id="seq-ramp-hi"></span>
+              </div>
+            </section>
 
             <details class="collapse collapse-arrow">
-              <summary class="collapse-title t-label">Advanced: releases, members, notes, files, and export</summary>
-              <div class="collapse-content space-y-4 p-1 pt-2">
-                <p class="t-label text-ink-faint">Releases (run metrics at the end of the sequence, range over members)</p>
-                <div id="dose-releases" class="text-xs text-ink-muted overflow-auto"></div>
-
-                <p class="t-label text-ink-faint">Members (what each drew)</p>
-                <pre id="dose-draws" class="t-coord text-ink-muted whitespace-pre-wrap"></pre>
-
-                <p class="t-label text-ink-faint">Notes</p>
-                <ul id="dose-notes" class="pl-4 text-xs text-ink-muted list-disc"></ul>
-
-                <p class="t-label text-ink-faint">Header</p>
-                <pre id="dose-header" class="t-coord text-ink-faint max-h-64 overflow-auto whitespace-pre-wrap"></pre>
-
-                <div class="flex flex-wrap items-start gap-2">
-                  <button id="dose-export-image" class="btn btn-outline btn-sm">Export image</button>
-                  <span class="text-xs text-ink-faint">PNG of the view with the badge, colour scale, spread key, and the file's notes.</span>
-                </div>
-
-                <label class="label gap-2 py-2">
-                  <span class="t-label text-ink-faint">Load a dose file</span>
-                  <input type="file" id="dose-file" accept=".json,application/json" class="w-full text-xs" />
-                </label>
-                <div id="dose-error" role="alert" class="alert alert-error" hidden></div>
+              <summary class="collapse-title t-label">Export</summary>
+              <div class="collapse-content flex flex-wrap gap-2">
+                <button id="seq-export-image" class="btn btn-outline btn-sm">Image</button>
+                <button id="seq-export" class="btn btn-ghost btn-sm">Dose file</button>
               </div>
             </details>
           </section>

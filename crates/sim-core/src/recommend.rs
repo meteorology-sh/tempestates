@@ -26,8 +26,8 @@ use crate::config::{Config, ConfigError};
 use crate::flow::{Flow, KinematicStorm};
 use crate::sim::Sim;
 use crate::sweep::{
-    environment_of, metrics_of, mix, perturb_member, Perturbations, RunMetrics, SevereScreen,
-    METRICS, UAV_IGNITION_LIMIT_M,
+    environment_of, metrics_of, mix, perturb_member, run_batch, Perturbations, RunMetrics,
+    SevereScreen, METRICS, UAV_IGNITION_LIMIT_M,
 };
 use crate::thermo::Thermo;
 
@@ -1421,22 +1421,6 @@ impl Job {
         let field = self.field.as_ref().expect("search done");
         self.result = Some(recommend(&self.case, &self.lattice, field, choices)?);
         Ok(())
-    }
-}
-
-/// Run `f` over a range of run indices, on rayon's pool with the `parallel` feature.
-fn run_batch(
-    range: std::ops::Range<usize>,
-    f: impl Fn(usize) -> Result<RunMetrics, ConfigError> + Sync + Send,
-) -> Result<Vec<RunMetrics>, ConfigError> {
-    #[cfg(feature = "parallel")]
-    {
-        use rayon::prelude::*;
-        range.into_par_iter().map(f).collect()
-    }
-    #[cfg(not(feature = "parallel"))]
-    {
-        range.map(f).collect()
     }
 }
 

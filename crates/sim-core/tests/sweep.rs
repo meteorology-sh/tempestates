@@ -2,7 +2,7 @@
 
 use sim_core::{
     sweep::{Axis, Perturbations, SevereScreen, METRICS},
-    Config, SweepSpec,
+    Config, SweepJob, SweepSpec,
 };
 
 const V0: &str = include_str!("../../../examples/v0-baseline.json");
@@ -236,6 +236,11 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/sweep-v1-maf-20250804-texarc-narrow.json"),
         include_str!("../../../examples/maps/sweep-v1-maf-20250804-texarc-narrow.map.json"),
     );
+    // The research view's release map of the steady updraft (the spec the page builds).
+    check_map(
+        include_str!("../../../examples/release-map-v1-wk82.json"),
+        include_str!("../../../examples/maps/release-map-v1-wk82.map.json"),
+    );
 }
 
 fn check_map(spec_json: &str, map_json: &str) {
@@ -445,4 +450,20 @@ fn near_best_for_a_time_prefers_the_fastest() {
     assert!(near_best(&[vec![None], vec![None]], 2, 1, 0.9, true)
         .iter()
         .all(|r| r[0].is_none()));
+}
+
+#[test]
+fn a_map_computed_in_steps_equals_the_whole_sweep() {
+    let spec = tiny(V1);
+    let whole = spec.run_all().unwrap();
+    for step in [1, 4, 100] {
+        let mut job = SweepJob::new(spec.clone()).unwrap();
+        let mut last = 0.0;
+        while !job.advance(step).unwrap() {
+            assert!(job.progress() > last && job.progress() < 1.0);
+            last = job.progress();
+        }
+        assert_eq!(job.progress(), 1.0);
+        assert_eq!(job.map().unwrap(), &whole, "step {step}");
+    }
 }

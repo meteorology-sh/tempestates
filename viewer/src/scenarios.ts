@@ -159,3 +159,11 @@ export function renderTable(table: HTMLTableElement, a: [string, string][], b?: 
     }
   });
 }
+
+/** Where a configuration's sounding came from, by its provenance note (`thermo.source`). */
+export function soundingKind(source: string | undefined): string | null {
+  if (!source) return null;
+  if (source.startsWith("observed:")) return "observed";
+  if (source.startsWith("model: HRRR")) return "HRRR model";
+  return "external";
+}

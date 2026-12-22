@@ -764,6 +764,81 @@ impl SweepSpec {
     }
 }
 
+/// A sweep computed in steps, so a caller can show progress between them (the browser's
+/// release map). The map is the same for any step size and thread count, and equals
+/// [`SweepSpec::run_all`].
+pub struct SweepJob {
+    spec: SweepSpec,
+    results: Vec<RunMetrics>,
+    map: Option<ResponseMap>,
+}
+
+impl SweepJob {
+    pub fn new(spec: SweepSpec) -> Result<Self, ConfigError> {
+        spec.validate()?;
+        Ok(SweepJob {
+            spec,
+            results: Vec::new(),
+            map: None,
+        })
+    }
+
+    pub fn spec(&self) -> &SweepSpec {
+        &self.spec
+    }
+
+    fn total(&self) -> usize {
+        self.spec.n_points() * self.spec.members
+    }
+
+    /// Run up to `n` more runs (in parallel with the `parallel` feature). Returns whether
+    /// the map is ready.
+    pub fn advance(&mut self, n: usize) -> Result<bool, ConfigError> {
+        if self.map.is_some() {
+            return Ok(true);
+        }
+        let start = self.results.len();
+        let end = (start + n.max(1)).min(self.total());
+        let spec = &self.spec;
+        let nm = spec.members;
+        let batch = run_batch(start..end, |k| spec.run(k / nm, k % nm))?;
+        self.results.extend(batch);
+        if self.results.len() == self.total() {
+            self.map = Some(self.spec.assemble(&self.results)?);
+        }
+        Ok(self.map.is_some())
+    }
+
+    /// Share of the runs done, in [0, 1].
+    pub fn progress(&self) -> f64 {
+        if self.map.is_some() {
+            1.0
+        } else {
+            (self.results.len() as f64 / self.total() as f64).min(0.999)
+        }
+    }
+
+    pub fn map(&self) -> Option<&ResponseMap> {
+        self.map.as_ref()
+    }
+}
+
+/// Run `f` over a range of run indices, on rayon's pool with the `parallel` feature.
+pub(crate) fn run_batch(
+    range: std::ops::Range<usize>,
+    f: impl Fn(usize) -> Result<RunMetrics, ConfigError> + Sync + Send,
+) -> Result<Vec<RunMetrics>, ConfigError> {
+    #[cfg(feature = "parallel")]
+    {
+        use rayon::prelude::*;
+        range.into_par_iter().map(f).collect()
+    }
+    #[cfg(not(feature = "parallel"))]
+    {
+        range.map(f).collect()
+    }
+}
+
 /// Diagnostics of an environment (`base` with its sounding) and the severe screen's verdict.
 pub fn environment_of(
     base: &Config,
