@@ -36,15 +36,10 @@ function frame(slot: Slot, attr: string, withSummary: boolean, stepMs: number): 
 const MAP_STEP = 64;
 let job = 0;
 
-async function runJob(id: number, kind: "map" | "dose", spec: string): Promise<void> {
+async function runJob(id: number, spec: string): Promise<void> {
   job = id;
   const t0 = performance.now();
   try {
-    if (kind === "dose") {
-      const result = mod!.dose_field(spec);
-      post({ type: "job-done", id, result, ms: performance.now() - t0 });
-      return;
-    }
     const mapper = new mod!.Mapper(spec);
     try {
       while (!mapper.advance(MAP_STEP)) {
@@ -64,7 +59,7 @@ async function runJob(id: number, kind: "map" | "dose", spec: string): Promise<v
 
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const m = e.data;
-  if (m.type === "job") return runJob(m.id, m.kind, m.spec);
+  if (m.type === "job") return runJob(m.id, m.spec);
   if (m.type === "cancel") {
     if (job === m.id) job = 0;
     return;

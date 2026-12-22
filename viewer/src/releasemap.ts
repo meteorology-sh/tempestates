@@ -18,7 +18,7 @@ export interface MapResult {
   metrics: Record<string, { mean: (number | null)[]; min: (number | null)[]; max: (number | null)[] }>;
 }
 
-type Show = { id: string; metric: string; label: string; short: string; unit: "%" | "min"; higherIsBetter: boolean };
+type Show = { id: string; metric: string; label: string; desc: string; unit: "%" | "min"; higherIsBetter: boolean };
 
 /** What the colour shows, per flare. The first is the one the figures use. */
 function showsFor(cfg: any): Show[] {
@@ -26,18 +26,22 @@ function showsFor(cfg: any): Show[] {
   const win = `${minus(warm)} to ${minus(cold)} °C`;
   if (cfg.source.agent === "hygroscopic")
     return [
-      { id: "share", metric: "ccn.frac_entered_cloud", label: "Enters cloud base in the updraft", short: "enters cloud base", unit: "%", higherIsBetter: true },
-      { id: "taken", metric: "frac_ingested", label: "Taken in by the updraft", short: "taken in", unit: "%", higherIsBetter: true },
+      { id: "share", metric: "ccn.frac_entered_cloud", label: "Enters cloud base in the updraft", desc: "enters cloud base in the updraft", unit: "%", higherIsBetter: true },
+      { id: "taken", metric: "frac_ingested", label: "Taken in by the updraft", desc: "taken in by the updraft", unit: "%", higherIsBetter: true },
     ];
   return [
-    { id: "share", metric: "frac_reached_window", label: `Reaches ${win}`, short: `reaches ${win}`, unit: "%", higherIsBetter: true },
-    { id: "fast", metric: "time_to_half_in_window_s", label: `Minutes until half is at ${win}`, short: "half there after", unit: "min", higherIsBetter: false },
-    { id: "taken", metric: "frac_ingested", label: "Taken in by the updraft", short: "taken in", unit: "%", higherIsBetter: true },
+    { id: "share", metric: "frac_reached_window", label: `Reaches ${win}`, desc: `reaches ${win}`, unit: "%", higherIsBetter: true },
+    { id: "fast", metric: "time_to_half_in_window_s", label: `Minutes until half is at ${win}`, desc: "until half is there", unit: "min", higherIsBetter: false },
+    { id: "taken", metric: "frac_ingested", label: "Taken in by the updraft", desc: "taken in by the updraft", unit: "%", higherIsBetter: true },
   ];
 }
 
 const minus = (x: number) => `${x}`.replace("-", "−");
 const km = (m: number) => `${(Math.abs(m) / 1000).toFixed(1).replace(/\.0$/, "")} km`;
+const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+/** How far off a release can land, for the worst-case figure: the radar core sits about
+ * 1 km from the updraft (szumowski1997rainband), and the map's spacing is 1 km. */
+const MISS_M = 1000;
 const fmtVal = (s: Show, v: number | null) => (v == null ? "—" : s.unit === "%" ? `${Math.round(v * 100)} %` : `${Math.round(v / 60)} min`);
 
 /** A point relative to the updraft, in words along the storm's motion ("1 km ahead, 2 km
@@ -93,39 +97,40 @@ export class ReleaseMap {
   private show = "share";
   private selected: Cell | null = null;
   private hover: Cell | null = null;
-  private layout: { x0: number; y0: number; c: number; sy0: number; sh: number } | null = null;
+  private layout: { x0: number; y0: number; c: number; sy0: number; sh: number; left: number; right: number } | null = null;
   private computing = false;
   private $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   constructor(private canvas: HTMLCanvasElement, private deps: ReleaseMapDeps) {
     canvas.addEventListener("pointermove", (e) => {
       const c = this.cellAt(e);
-      if (c?.ix !== this.hover?.ix || c?.iy !== this.hover?.iy) {
+      if (c?.ix !== this.hover?.ix || c?.iy !== this.hover?.iy || c?.iz !== this.hover?.iz) {
         this.hover = c;
-        this.readout();
         this.draw();
       }
       canvas.style.cursor = c ? "pointer" : "";
     });
     canvas.addEventListener("pointerleave", () => {
       this.hover = null;
-      this.readout();
       this.draw();
     });
     canvas.addEventListener("click", (e) => {
       const c = this.cellAt(e);
-      if (!c) return;
-      if (c.iz !== undefined) this.iz = c.iz;
-      this.selected = { ix: c.ix, iy: c.iy };
-      this.controls();
-      this.readout();
-      this.draw();
+      if (c) this.select(c.ix, c.iy, c.iz ?? this.iz);
     });
     canvas.addEventListener("dblclick", (e) => {
       const c = this.cellAt(e);
       if (c) this.open(c);
     });
     this.$("map-open").addEventListener("click", () => this.selected && this.open(this.selected));
+    this.$("map-pick-best").addEventListener("click", () => {
+      const b = this.best();
+      if (b) this.select(b.ix, b.iy, b.iz);
+    });
+    this.$("map-pick-flare").addEventListener("click", () => {
+      const f = this.flareCell();
+      if (f) this.select(f.ix, f.iy, f.iz);
+    });
     new ResizeObserver(() => this.draw()).observe(canvas);
   }
 
@@ -165,7 +170,7 @@ export class ReleaseMap {
     this.deps.setBadge(`${this.deps.badge()} · release map: ${MAP_COUNT} × ${MAP_COUNT} points 1 km apart × 3 heights, ${MAP_PARTICLES} particles each`);
     this.controls();
     if (key === this.key && (this.map || this.computing)) {
-      if (this.map) this.figures(), this.readout(), this.draw();
+      if (this.map) this.showResult(), this.draw();
       return;
     }
     this.key = key;
@@ -195,9 +200,22 @@ export class ReleaseMap {
     if (best) this.iz = best.iz;
     this.selected = best ? { ix: best.ix, iy: best.iy } : null;
     this.controls();
-    this.figures();
-    this.readout();
+    this.showResult();
     this.draw();
+  }
+
+  /** Select a square at a height: the Result card and the side view follow it. */
+  select(ix: number, iy: number, iz: number) {
+    this.selected = { ix, iy };
+    this.iz = iz;
+    this.controls();
+    this.showResult();
+    this.draw();
+  }
+
+  /** The selected square and height, for checks. */
+  get selection(): { ix: number; iy: number; iz: number } | null {
+    return this.selected ? { ix: this.selected.ix, iy: this.selected.iy, iz: this.iz } : null;
   }
 
   private progress(share: number) {
@@ -228,12 +246,7 @@ export class ReleaseMap {
         b.setAttribute("role", "tab");
         b.setAttribute("aria-selected", String(k === this.iz));
         b.textContent = `${Math.round(h).toLocaleString("en-US")} m${k === z.length - 1 ? " · cloud base" : ""}`;
-        b.addEventListener("click", () => {
-          this.iz = k;
-          this.controls();
-          this.readout();
-          this.draw();
-        });
+        b.addEventListener("click", () => (this.selected ? this.select(this.selected.ix, this.selected.iy, k) : ((this.iz = k), this.controls(), this.draw())));
         return b;
       }),
     );
@@ -244,7 +257,6 @@ export class ReleaseMap {
     sel.onchange = () => {
       this.show = sel.value;
       this.legend();
-      this.readout();
       this.draw();
     };
     this.legend();
@@ -302,58 +314,52 @@ export class ReleaseMap {
     return { ix: near(m.x, x), iy: near(m.y, y), iz: near(m.z, z) };
   }
 
-  /** How far from the best point the flare can land and still give half the best, at the
-   * best point's height: the radius of the largest circle of grid points around it that all
-   * reach half. */
-  private room(b: { ix: number; iy: number; iz: number; v: number }): number {
+  /** The lowest share of the main measure within MISS_M of a square, at its height: the
+   * square itself and the squares 1 km east, west, north and south. */
+  private worst(ix: number, iy: number, iz: number): number | null {
     const m = this.map!;
     const s = this.shows()[0];
-    let r = Infinity;
-    for (let iy = 0; iy < m.y.length; iy++)
-      for (let ix = 0; ix < m.x.length; ix++) {
-        const v = this.value(s.metric, ix, iy, b.iz) ?? 0;
-        if (v < 0.5 * b.v) r = Math.min(r, Math.hypot(m.x[ix] - m.x[b.ix], m.y[iy] - m.y[b.iy]));
+    let lo: number | null = null;
+    for (let jy = 0; jy < m.y.length; jy++)
+      for (let jx = 0; jx < m.x.length; jx++) {
+        if (Math.hypot(m.x[jx] - m.x[ix], m.y[jy] - m.y[iy]) > MISS_M + 1) continue;
+        const v = this.value(s.metric, jx, jy, iz) ?? 0;
+        lo = lo == null ? v : Math.min(lo, v);
       }
-    return r;
+    return lo;
   }
 
-  private figures() {
+  /** The Result card: the selected square's figures. */
+  private showResult() {
     const m = this.map;
-    const s = this.shows()[0];
-    const b = this.best();
-    const motion = (this.cfg?.storm?.motion ?? [0, 0]) as [number, number];
-    if (!m || !s || !b) {
-      this.$("map-best").textContent = m ? "0 %" : "—";
-      this.$("map-best-desc").textContent = m ? `${s?.label.toLowerCase() ?? ""} from no point on the map` : "";
-      this.$("map-room").textContent = "—";
-      this.$("map-room-desc").textContent = "";
-    } else {
-      this.$("map-best").textContent = fmtVal(s, b.v);
-      this.$("map-best-desc").textContent = `best: ${relWords(m.x[b.ix], m.y[b.iy], motion)}, ${Math.round(m.z[b.iz])} m up`;
-      const r = this.room(b);
-      this.$("map-room").textContent = r === Infinity ? "6+ km" : r <= 0 ? "0 km" : `${(r / 1000).toFixed(1)} km`;
-      this.$("map-room-desc").textContent = "off the best point and still half as good";
-    }
-    const f = this.flareCell();
-    const fv = f ? this.value(s.metric, f.ix, f.iy, f.iz) : null;
-    this.$("map-flare").textContent = f ? fmtVal(s, fv) : "—";
-    this.$("map-flare-desc").textContent = f ? "at your flare in the plume view (nearest point)" : "";
-  }
-
-  private readout() {
-    const m = this.map;
-    const c = this.hover ?? this.selected;
-    const el = this.$("map-readout");
-    this.$<HTMLButtonElement>("map-open").disabled = !this.selected || !m;
-    if (!m || !c) {
-      el.textContent = m ? "Point at a square." : "";
+    const c = this.selected;
+    const shows = this.shows();
+    this.$<HTMLButtonElement>("map-open").disabled = !m || !c;
+    this.$<HTMLButtonElement>("map-pick-best").disabled = !m || !this.best();
+    this.$<HTMLButtonElement>("map-pick-flare").disabled = !m;
+    const set = (k: number, v: string, d: string) => {
+      this.$(`map-v${k}`).textContent = v;
+      this.$(`map-v${k}-desc`).textContent = d;
+    };
+    if (!m || !c || shows.length < 2) {
+      this.$("map-where").textContent = m ? "Click a square." : "";
+      for (const k of [1, 2, 3]) set(k, "—", "");
       return;
     }
     const motion = (this.cfg?.storm?.motion ?? [0, 0]) as [number, number];
-    const [x, y, z] = [m.x[c.ix], m.y[c.iy], m.z[this.iz]];
-    const parts = this.shows().map((s) => `${s.short} ${fmtVal(s, this.value(s.metric, c.ix, c.iy, this.iz))}`);
-    const where = relWords(x, y, motion);
-    el.textContent = `${where[0].toUpperCase()}${where.slice(1)}, ${Math.round(z)} m up: ${parts.join(" · ")}`;
+    const b = this.best();
+    const f = this.flareCell();
+    const tags = [
+      b && b.ix === c.ix && b.iy === c.iy && b.iz === this.iz ? "best square" : "",
+      f && f.ix === c.ix && f.iy === c.iy && f.iz === this.iz ? "your flare" : "",
+    ].filter(Boolean);
+    const height = `${Math.round(m.z[this.iz]).toLocaleString("en-US")} m up`;
+    this.$("map-where").textContent = `${cap(relWords(m.x[c.ix], m.y[c.iy], motion))}, ${height}${tags.length ? ` · ${tags.join(", ")}` : ""}`;
+    const [main, second] = shows;
+    set(1, fmtVal(main, this.value(main.metric, c.ix, c.iy, this.iz)), main.desc);
+    const v2 = this.value(second.metric, c.ix, c.iy, this.iz);
+    set(2, fmtVal(second, v2), v2 == null && second.unit === "min" ? "less than half gets there" : second.desc);
+    set(3, fmtVal(main, this.worst(c.ix, c.iy, this.iz)), "worst case if you miss by 1 km");
   }
 
   private open(c: Cell) {
@@ -369,10 +375,10 @@ export class ReleaseMap {
     const px = e.clientX - r.left, py = e.clientY - r.top;
     const ix = Math.floor((px - L.x0) / L.c);
     if (ix < 0 || ix >= m.x.length) return null;
-    // Top view rows run north up; the side view's columns are the same eastings.
+    // Top view rows run north up; the side view's columns line up with the top view's.
     const iy = m.y.length - 1 - Math.floor((py - L.y0) / L.c);
     if (iy >= 0 && iy < m.y.length && py >= L.y0) return { ix, iy };
-    if (py >= L.sy0 && py < L.sy0 + L.sh) {
+    if (py >= L.sy0 && py < L.sy0 + L.sh && ix >= L.left && ix <= L.right) {
       const iz = m.z.length - 1 - Math.floor(((py - L.sy0) / L.sh) * m.z.length);
       return { ix, iy: this.selected?.iy ?? Math.floor(m.y.length / 2), iz };
     }
@@ -400,10 +406,14 @@ export class ReleaseMap {
     const n = MAP_COUNT;
     // Top view (n × n), and under it the side view (3 rows) on the same eastings.
     const sideRows = 3;
-    const c = Math.max(8, Math.floor(Math.min((w - 140) / n, (h - 120) / (n + sideRows * 1.4 + 2.2))));
+    const c = Math.max(8, Math.floor(Math.min((w - 140) / n, (h - 150) / (n + sideRows * 1.4 + 2.2))));
     const x0 = Math.round((w - n * c) / 2), y0 = 34;
     const sy0 = y0 + n * c + Math.round(2.2 * c), sh = Math.round(sideRows * 1.4 * c);
-    this.layout = { x0, y0, c, sy0, sh };
+    // The side view is centred on the selected square, its columns under the top view's.
+    const half = (n - 1) / 2;
+    const selIx = this.selected?.ix ?? half;
+    const left = selIx - half, right = selIx + half;
+    this.layout = { x0, y0, c, sy0, sh, left, right };
     const s = this.current();
     ctx.font = font(12);
     ctx.fillStyle = rgb(p.ink);
@@ -499,13 +509,18 @@ export class ReleaseMap {
     }
     // Best point, your flare, the selected and hovered squares.
     const b = this.best();
-    const outline = (cell: Cell, colourRgb: string, width: number) => {
-      ctx.strokeStyle = colourRgb;
+    // A light line inside a dark one, so a square reads as picked on any colour.
+    const box = (x: number, y: number, bw: number, bh: number, width: number, alpha = 1) => {
+      ctx.strokeStyle = rgb(p.ground, 0.9 * alpha);
+      ctx.lineWidth = width + 2;
+      ctx.strokeRect(x + (width + 2) / 2, y + (width + 2) / 2, bw - width - 2, bh - width - 2);
+      ctx.strokeStyle = rgb(p.ink, alpha);
       ctx.lineWidth = width;
-      ctx.strokeRect(x0 + cell.ix * c + width / 2, y0 + (n - 1 - cell.iy) * c + width / 2, c - width, c - width);
+      ctx.strokeRect(x + width + 2.5, y + width + 2.5, bw - 2 * width - 5, bh - 2 * width - 5);
     };
-    if (this.selected) outline(this.selected, rgb(p.ink), 2);
-    if (this.hover) outline(this.hover, rgb(p.ink, 0.6), 1.5);
+    const outline = (cell: Cell, width: number) => box(x0 + cell.ix * c, y0 + (n - 1 - cell.iy) * c, c, c, width, width > 2 ? 1 : 0.6);
+    if (this.selected) outline(this.selected, 2.5);
+    if (this.hover && this.hover.iz === undefined) outline(this.hover, 1.5);
     if (b && b.iz === this.iz) {
       ctx.beginPath();
       ctx.arc(x0 + b.ix * c + c / 2, y0 + (n - 1 - b.iy) * c + c / 2, c * 0.28, 0, 2 * Math.PI);
@@ -547,37 +562,57 @@ export class ReleaseMap {
     ctx.textAlign = "center";
     ctx.fillText("km north of the updraft", 0, 0);
     ctx.restore();
-    // Side view through the selected row.
-    const row = this.selected?.iy ?? Math.floor(n / 2);
+    // Side view through the selected square, centred under it: one column per kilometre,
+    // the same columns as the top view, and the heights of the map.
+    const row = this.selected?.iy ?? half;
+    const colX = (ix: number) => x0 + ix * c;
+    const sx0 = Math.max(48, colX(left)), sx1 = Math.min(w - 4, colX(right + 1));
     ctx.textAlign = "left";
     ctx.font = font(12);
     ctx.fillStyle = rgb(p.ink);
-    const north = m.y[row];
-    ctx.fillText(`Side view, ${Math.abs(north) < 1 ? "through the updraft" : `${km(north)} ${north > 0 ? "north" : "south"} of the updraft`}`, x0, sy0 - 8);
+    ctx.fillText("Side view through the selected square", sx0, sy0 - 10);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx0, sy0 - 8, sx1 - sx0, sh + 40);
+    ctx.clip();
     const rh = sh / m.z.length;
     for (let iz = 0; iz < m.z.length; iz++)
-      for (let ix = 0; ix < n; ix++) {
-        const fill = colour(this.value(s.metric, ix, row, iz));
-        ctx.fillStyle = fill ?? rgb(p.surface);
-        ctx.fillRect(x0 + ix * c, sy0 + (m.z.length - 1 - iz) * rh, c, rh);
-        if (iz === this.iz && this.selected?.ix === ix) {
-          ctx.strokeStyle = rgb(p.ink);
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x0 + ix * c + 1, sy0 + (m.z.length - 1 - iz) * rh + 1, c - 2, rh - 2);
-        }
+      for (let ix = left; ix <= right; ix++) {
+        const on = ix >= 0 && ix < n;
+        const fill = on ? colour(this.value(s.metric, ix, row, iz)) : null;
+        ctx.fillStyle = fill ?? rgb(p.surface, on ? 1 : 0.5);
+        ctx.fillRect(colX(ix), sy0 + (m.z.length - 1 - iz) * rh, c, rh);
       }
     ctx.strokeStyle = rgb(p.ground, 0.6);
     ctx.lineWidth = 1;
     for (let iz = 0; iz <= m.z.length; iz++) {
       ctx.beginPath();
-      ctx.moveTo(x0, sy0 + iz * rh + 0.5);
-      ctx.lineTo(x0 + n * c, sy0 + iz * rh + 0.5);
+      ctx.moveTo(colX(left), sy0 + iz * rh + 0.5);
+      ctx.lineTo(colX(right + 1), sy0 + iz * rh + 0.5);
       ctx.stroke();
     }
+    for (let ix = left; ix <= right + 1; ix++) {
+      ctx.beginPath();
+      ctx.moveTo(colX(ix) + 0.5, sy0);
+      ctx.lineTo(colX(ix) + 0.5, sy0 + sh);
+      ctx.stroke();
+    }
+    if (this.selected) {
+      box(colX(this.selected.ix), sy0 + (m.z.length - 1 - this.iz) * rh, c, rh, 2.5);
+    }
+    if (this.hover?.iz !== undefined) {
+      box(colX(this.hover.ix), sy0 + (m.z.length - 1 - this.hover.iz) * rh, c, rh, 1.5, 0.6);
+    }
+    // Distance from the selected square along the row.
     ctx.font = font(10);
     ctx.fillStyle = rgb(p["ink-muted"]);
+    ctx.textAlign = "center";
+    for (let k = -half; k <= half; k += 2) ctx.fillText(`${k > 0 ? "+" : k < 0 ? "−" : ""}${Math.abs(k)}`, colX(selIx + k) + c / 2, sy0 + sh + 14);
+    ctx.restore();
+    ctx.textAlign = "center";
+    ctx.fillText("km east of the selected square", (sx0 + sx1) / 2, sy0 + sh + 28);
     ctx.textAlign = "right";
-    for (let iz = 0; iz < m.z.length; iz++) ctx.fillText(`${Math.round(m.z[iz])} m`, x0 - 6, sy0 + (m.z.length - 1 - iz + 0.5) * rh + 3);
+    for (let iz = 0; iz < m.z.length; iz++) ctx.fillText(`${Math.round(m.z[iz]).toLocaleString("en-US")} m`, sx0 - 6, sy0 + (m.z.length - 1 - iz + 0.5) * rh + 3);
     ctx.textAlign = "left";
   }
 }
