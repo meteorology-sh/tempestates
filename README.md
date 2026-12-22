@@ -65,7 +65,7 @@ npm install
 npm run dev          # builds the engine, then serves http://localhost:5173/
 ```
 
-Open http://localhost:5173/ for the operator page: pick a case, set the cell's motion and the drone's ceiling, and press **Find the release point**. **Research view** in its header opens the research tools (http://localhost:5173/research.html): pick an updraft scenario and a flare (ice or salt), drag the flare in the top view under the 3D view, open the **Release map** to see every release point around the updraft, or **Several flares** to light it more than once. On ChromeOS (Linux container) the same addresses work from the ChromeOS browser. To try it without the dev server, `npm run build && npx vite preview` serves the production build at http://localhost:4173/.
+Open http://localhost:5173/ for the operator page: pick a case, set the cell's motion and the drone's ceiling, and press **Find the release point**. **Research view** in its header opens the research tools (http://localhost:5173/research.html): pick an updraft scenario and a flare (ice or salt), drag the flare in the top view under the 3D view, or open the **Release map** to see every release point around the updraft. On ChromeOS (Linux container) the same addresses work from the ChromeOS browser. To try it without the dev server, `npm run build && npx vite preview` serves the production build at http://localhost:4173/.
 
 **Threads.** The engine runs in a Web Worker and, when it can, steps particles on a thread pool, which is about 4 to 6 times faster at 10⁵ particles and above. That needs two things, and the panel says which one is missing if the viewer falls back to one thread:
 1. The threaded build, which needs the pinned nightly toolchain: `rustup toolchain install nightly-2026-12-01 --component rust-src --target wasm32-unknown-unknown`. `npm run dev` and `npm run build` build it when that toolchain is present and skip it otherwise.
@@ -78,7 +78,6 @@ The time slider seeks: going back re-runs from t = 0, so the state at a time is 
 **URL parameters** open the operator page with `?case=maf-20250804&run=1&advanced=1`, and a research view (`research.html`) directly:
 - `research.html?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-dying` to show a second run beside it (same camera, one colour scale), and `&flare=salt` for the salt flare.
 - `research.html?view=map&example=v1-wk82-weak`: the **Release map** of a storm: every release point around the updraft, for the chosen flare.
-- `research.html?view=dose`: **Several flares**: the same flare lit several times, and where the agent goes.
 - `research.html?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/research/BUDGET.md`).
 
 ### Command line

@@ -18,7 +18,6 @@ import { Orbit, Renderer } from "./render";
 import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
 import { ReleaseMap } from "./releasemap";
-import { Sequence } from "./sequence";
 import { PlanBox } from "./planbox";
 import { SCENARIOS, describe, flareOf, renderTable, soundingKind, withFlare, type FlareKind } from "./scenarios";
 import { drawUpdraftChart } from "./updraftchart";
@@ -380,7 +379,7 @@ async function main() {
   const reply = () => new Promise<FromWorker>((resolve) => waiters.push(resolve));
 
   let playing = true;
-  type Mode = "plume" | "map" | "dose";
+  type Mode = "plume" | "map";
   let mode: Mode = "plume";
   const setBadge = (t: string) => ($("badge").textContent = t);
   const speed = $<HTMLInputElement>("speed");
@@ -419,7 +418,7 @@ async function main() {
     if (inPlume) setBadge(plumeBadge());
   }
 
-  // Jobs on the worker: the release map and the several-flares field.
+  // Jobs on the worker: the release map.
   let jobId = 0;
   const jobs = new Map<number, { resolve: (r: string) => void; reject: (e: Error) => void; progress: (s: number) => void }>();
   const runJob = (kind: JobKind, spec: string, progress: (share: number) => void) =>
@@ -449,19 +448,16 @@ async function main() {
     setBadge,
     badge: () => A.badge,
   });
-  const sequence = new Sequence($<HTMLCanvasElement>("doseview"), { current, runJob, setBadge, badge: () => A.badge });
   (window as any).__map = releaseMap;
-  (window as any).__seq = sequence;
 
   const HEADINGS: Record<Mode, [string, string]> = {
     plume: ["Where does the flare go?", "Drag the flare in the top view. The big number is how much of it the updraft takes in."],
     map: ["Where should I light it?", "Each square is one flare, lit there relative to the updraft. Click a square to read it; double-click to watch it in Plume 3D."],
-    dose: ["What do several flares do?", "Light the same flare several times and watch where the agent goes."],
   };
 
   function setMode(m: Mode) {
     mode = m;
-    for (const k of ["plume", "map", "dose"] as Mode[]) {
+    for (const k of ["plume", "map"] as Mode[]) {
       $(`tab-${k}`).classList.toggle("tab-active", m === k);
       $(`tab-${k}`).setAttribute("aria-selected", String(m === k));
       $(`${k}-panel`).classList.toggle("hidden", m !== k);
@@ -475,12 +471,10 @@ async function main() {
     $("view-help").textContent = HEADINGS[m][1];
     for (const el of document.querySelectorAll<HTMLElement>("[data-plume-only]")) el.hidden = m !== "plume";
     releaseMap.setVisible(m === "map");
-    sequence.setVisible(m === "dose");
     layout();
   }
   $("tab-plume").addEventListener("click", () => setMode("plume"));
   $("tab-map").addEventListener("click", () => setMode("map"));
-  $("tab-dose").addEventListener("click", () => setMode("dose"));
 
   // One colour scale for A and B, from A's configuration.
   const colourRange = (): [number, number] => (A.cfg ? MODES[colourSel.value].range(A.cfg) : [0, 1]);
@@ -652,7 +646,6 @@ async function main() {
       showRelease(cfg.source.position);
       $("flare-note").textContent = flareNote(cfg);
       void releaseMap.update();
-      void sequence.update();
     }
     if (r.slot === "a")
       $("window-note").textContent = salty
@@ -981,14 +974,9 @@ async function main() {
   const scenarioName = () => (SCENARIOS[exampleSel.value]?.label ?? "your run").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   $("map-export-image").addEventListener("click", () => {
     if (!releaseMap.result) return;
-    exportView("mapview", "map", [`${chosen("example")}, ${flareOf(A.cfg) === "salt" ? "salt" : "ice"} flare.`, text("map-best-desc"), text("map-readout")], `tempestates-release-map-${scenarioName()}.png`);
+    exportView("mapview", "map", [`${chosen("example")}, ${flareOf(A.cfg) === "salt" ? "salt" : "ice"} flare.`, text("map-where"), `${text("map-v1")} ${text("map-v1-desc")} · ${text("map-v3")} ${text("map-v3-desc")}`], `tempestates-release-map-${scenarioName()}.png`);
   });
   $("map-export").addEventListener("click", () => releaseMap.result && saveJson(releaseMap.result, `tempestates-release-map-${scenarioName()}.map.json`));
-  $("seq-export-image").addEventListener("click", () => {
-    if (!sequence.result) return;
-    exportView("doseview", "seq", [`${chosen("example")}, ${flareOf(A.cfg) === "salt" ? "salt" : "ice"} flare.`, text("seq-clock"), `${text("seq-lit")} ${text("seq-lit-desc")}`], `tempestates-several-flares-${scenarioName()}.png`);
-  });
-  $("seq-export").addEventListener("click", () => sequence.result && saveJson(sequence.result, `tempestates-several-flares-${scenarioName()}.dose.json`));
 
   // Open playing from the start. ?t= jumps exactly where asked and leaves the view paused.
   const requested = params.has("t") ? Number(params.get("t")) : -1;
@@ -1001,7 +989,6 @@ async function main() {
   }
   transportLabel();
   if (params.get("view") === "map") setMode("map");
-  if (params.get("view") === "dose") setMode("dose");
 
   // Benchmark: skip to the end of the burn untimed, then play `?steps=N` steps per update
   // (default 1) for SECONDS after 1.5 s of warm-up. Drawing and stepping are separate:

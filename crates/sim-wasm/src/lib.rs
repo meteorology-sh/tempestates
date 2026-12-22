@@ -1,8 +1,6 @@
 //! WebAssembly bindings. Thin: all logic lives in `sim-core`.
 
-use sim_core::{
-    dose::DoseSpec, recommend::Job, Attribute, Case, Config, Sim, SweepJob, SweepSpec, FLARES,
-};
+use sim_core::{recommend::Job, Attribute, Case, Config, Sim, SweepJob, SweepSpec, FLARES};
 use wasm_bindgen::prelude::*;
 
 /// `initThreadPool(n)` in JavaScript: start `n` worker threads for the step. Only in the
@@ -169,14 +167,6 @@ impl Mapper {
             .map()
             .map(|m| serde_json::to_string(m).expect("a map serialises"))
     }
-}
-
-/// The dose field of a dose spec (`tempestates dose`), every member in turn.
-#[wasm_bindgen]
-pub fn dose_field(spec_json: &str) -> Result<String, JsError> {
-    let spec = DoseSpec::from_json(spec_json).map_err(|e| JsError::new(&e.to_string()))?;
-    let field = spec.run_all().map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&field).expect("a dose field serialises"))
 }
 
 /// One HRRR column read from NOAA's archive record by record (`data_prep::hrrr`). The page

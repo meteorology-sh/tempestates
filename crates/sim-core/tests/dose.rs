@@ -245,12 +245,6 @@ fn committed_examples_are_current() {
             include_str!("../../../examples/dose/dose-v1-maf-20250804-hrrr.dose.json"),
             "examples/dose/dose-v1-maf-20250804-hrrr.dose.json",
         ),
-        // The research view's several-flares field of the steady updraft.
-        (
-            include_str!("../../../examples/several-flares-v1-wk82.json"),
-            include_str!("../../../examples/dose/several-flares-v1-wk82.dose.json"),
-            "examples/dose/several-flares-v1-wk82.dose.json",
-        ),
     ] {
         let spec = DoseSpec::from_json(spec).unwrap();
         let field: DoseField = serde_json::from_str(field).unwrap();

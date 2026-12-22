@@ -34,7 +34,6 @@ export type Module = {
   Simulation: new (config: string) => Sim;
   Recommender: new (caseJson: string) => Recommender;
   Mapper: new (specJson: string) => Mapper;
-  dose_field: (specJson: string) => string;
   flares_json: () => string;
   threaded: () => boolean;
   initThreadPool?: (n: number) => Promise<unknown>;
