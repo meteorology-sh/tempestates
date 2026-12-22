@@ -337,6 +337,21 @@ for (const [example, golden] of cases) {
   const page = got ? JSON.parse(got) : null;
   const sameSpec = page && JSON.stringify(page.spec) === JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/release-map-v1-wk82.json"), "utf8")));
   const sameMap = page && Object.keys(file.metrics).every((k) => JSON.stringify(page.map.metrics[k]) === JSON.stringify(file.metrics[k]));
+  // Clicking a square selects it: the Result card names it and gives its value.
+  let picked = null;
+  if (sameMap) {
+    picked = await evalJs(`(() => {
+      const c = document.getElementById('mapview'), r = c.getBoundingClientRect(), L = window.__map.layout;
+      c.dispatchEvent(new MouseEvent('click', { clientX: r.left + L.x0 + 2.5 * L.c, clientY: r.top + L.y0 + 3.5 * L.c, bubbles: true }));
+      return JSON.stringify({ sel: window.__map.selection, where: document.getElementById('map-where').textContent, v: document.getElementById('map-v1').textContent });
+    })()`);
+    picked = picked && JSON.parse(picked);
+    // Back to the best square for the open check below.
+    await evalJs(`document.getElementById('map-pick-best').click()`);
+  }
+  const n = file.x.length;
+  const pk = picked?.sel ? picked.sel.ix + n * (picked.sel.iy + file.y.length * picked.sel.iz) : -1;
+  const pickedOk = !!picked && picked.sel?.ix === 2 && picked.sel?.iy === n - 4 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, [0-9,]+ m up/.test(picked.where);
   let opened = null;
   if (sameMap) {
     await evalJs(`document.getElementById('map-open').click()`);
@@ -354,8 +369,8 @@ for (const [example, golden] of cases) {
     if (v != null && (bi < 0 || v > reach[bi] + 1e-12 || (Math.abs(v - reach[bi]) <= 1e-12 && d(i) < d(bi)))) bi = i;
   });
   const bestPos = [file.x[bi % nx], file.y[Math.floor(bi / nx) % ny], file.z[Math.floor(bi / (nx * ny))]];
-  const ok = !!sameSpec && !!sameMap && opened === JSON.stringify(bestPos);
-  console.log(`${ok ? "ok  " : "FAIL"} release map on ${threads} thread(s): spec ${sameSpec ? "matches" : "differs"}, map ${sameMap ? "matches the native file" : "differs"}, best point ${JSON.stringify(bestPos)} opened at ${opened}`);
+  const ok = !!sameSpec && !!sameMap && pickedOk && opened === JSON.stringify(bestPos);
+  console.log(`${ok ? "ok  " : "FAIL"} release map on ${threads} thread(s): spec ${sameSpec ? "matches" : "differs"}, map ${sameMap ? "matches the native file" : "differs"}, click picked ${picked ? `${JSON.stringify(picked.sel)} "${picked.where}" ${picked.v}` : "nothing"}, best point ${JSON.stringify(bestPos)} opened at ${opened}`);
   if (!ok) {
     failures++;
     if (thrown) console.log(`     page error: ${thrown}`);
@@ -363,34 +378,6 @@ for (const [example, golden] of cases) {
   }
 }
 
-// Several flares: the page builds the committed spec, and its field equals the native one.
-{
-  thrown = "";
-  consoleLines = [];
-  const file = JSON.parse(readFileSync(path.join(root, "examples/dose/several-flares-v1-wk82.dose.json"), "utf8"));
-  await send("Page.navigate", { url: `${base}research.html?view=dose&threads=1` });
-  let got = null;
-  for (let i = 0; i < 480 && !got && !thrown; i++) {
-    await sleep(250);
-    got = await evalJs(`window.__seq?.result ? JSON.stringify({ spec: window.__seq.spec, dose: window.__seq.result }) : null`);
-  }
-  const page = got ? JSON.parse(got) : null;
-  const sameSpec = page && JSON.stringify(page.spec) === JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/several-flares-v1-wk82.json"), "utf8")));
-  const sameField = page && JSON.stringify(page.dose.members) === JSON.stringify(file.members);
-  // It plays from the first frame; by the end all three are lit.
-  let lit = null;
-  for (let i = 0; page && i < 80 && lit !== "3 of 3"; i++) {
-    await sleep(250);
-    lit = await evalJs(`document.getElementById('seq-lit').textContent`);
-  }
-  const ok = !!sameSpec && !!sameField && lit === "3 of 3";
-  console.log(`${ok ? "ok  " : "FAIL"} several flares on 1 thread: spec ${sameSpec ? "matches" : "differs"}, field ${sameField ? "matches the native file" : "differs"}, lit ${lit}`);
-  if (!ok) {
-    failures++;
-    if (thrown) console.log(`     page error: ${thrown}`);
-    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
-  }
-}
 
 // Operator page: compute each example answer in the browser and compare it with the
 // committed native answer (examples/cases/answers); then the Advanced comparison table.

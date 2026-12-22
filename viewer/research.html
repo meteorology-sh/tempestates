@@ -27,7 +27,6 @@
           <div role="tablist" class="tabs tabs-border tabs-sm">
             <button id="tab-plume" role="tab" aria-selected="true" class="tab tab-active">Plume 3D</button>
             <button id="tab-map" role="tab" aria-selected="false" class="tab">Release map</button>
-            <button id="tab-dose" role="tab" aria-selected="false" class="tab">Several flares</button>
           </div>
         </div>
       </header>
@@ -37,7 +36,6 @@
           <canvas id="view" class="view-canvas" aria-label="3D plume view"></canvas>
           <canvas id="view-b" class="view-canvas" hidden aria-label="Comparison plume view"></canvas>
           <canvas id="mapview" class="view-canvas" hidden aria-label="Release map"></canvas>
-          <canvas id="doseview" class="view-canvas" hidden aria-label="Several flares"></canvas>
 
           <div id="strip" class="strip">
             <div id="planbox" class="strip-panel">
@@ -243,21 +241,25 @@
               <p class="t-subheading text-secondary">Result</p>
               <progress id="map-progress" class="progress progress-accent mt-2 w-full" value="0" max="1" hidden></progress>
               <p id="map-status" class="mt-1 text-xs text-ink-muted"></p>
+              <p id="map-where" class="mt-1 text-sm"></p>
               <div class="stats stats-horizontal result-stats mt-2">
                 <div class="stat">
-                  <div class="stat-value text-accent"><span id="map-best">—</span></div>
-                  <div id="map-best-desc" class="stat-desc"></div>
+                  <div class="stat-value text-accent"><span id="map-v1">—</span></div>
+                  <div id="map-v1-desc" class="stat-desc"></div>
                 </div>
                 <div class="stat">
-                  <div class="stat-value"><span id="map-room">—</span></div>
-                  <div id="map-room-desc" class="stat-desc"></div>
+                  <div class="stat-value"><span id="map-v2">—</span></div>
+                  <div id="map-v2-desc" class="stat-desc"></div>
                 </div>
                 <div class="stat">
-                  <div class="stat-value"><span id="map-flare">—</span></div>
-                  <div id="map-flare-desc" class="stat-desc"></div>
+                  <div class="stat-value"><span id="map-v3">—</span></div>
+                  <div id="map-v3-desc" class="stat-desc"></div>
                 </div>
               </div>
-              <p id="map-readout" class="mt-3 text-sm text-ink-muted"></p>
+              <div class="mt-2 flex gap-2">
+                <button id="map-pick-best" class="btn btn-outline btn-xs" disabled>Best square</button>
+                <button id="map-pick-flare" class="btn btn-outline btn-xs" disabled>Your flare's square</button>
+              </div>
               <button id="map-open" class="btn btn-primary btn-sm mt-2 w-full" disabled>Light the flare here in Plume 3D</button>
             </section>
 
@@ -286,70 +288,6 @@
             </details>
           </section>
 
-          <section id="dose-panel" class="hidden space-y-3" hidden>
-            <section class="panel p-4">
-              <p class="t-subheading text-secondary">Flares</p>
-              <div class="mt-2 grid grid-cols-2 gap-2">
-                <label class="flex flex-col gap-1 text-xs text-ink-faint">how many
-                  <input id="seq-count" type="number" min="1" max="6" step="1" value="3" class="input input-sm w-full font-mono" />
-                </label>
-                <label class="flex flex-col gap-1 text-xs text-ink-faint">every
-                  <select id="seq-every" class="select select-sm w-full">
-                    <option value="120">2 min</option>
-                    <option value="300" selected>5 min</option>
-                    <option value="600">10 min</option>
-                  </select>
-                </label>
-              </div>
-              <p class="mt-2 text-xs text-ink-faint">Each one is lit at your flare point from Plume 3D, relative to the updraft.</p>
-            </section>
-
-            <section class="panel p-4">
-              <p class="t-subheading text-secondary">Result</p>
-              <div class="mt-2 flex items-center gap-2">
-                <button id="seq-play" class="btn btn-primary btn-sm">Play</button>
-                <input id="seq-time" type="range" min="0" max="0" step="1" value="0" class="range range-accent range-xs flex-1" aria-label="Time" />
-              </div>
-              <p id="seq-clock" class="t-coord mt-1 text-ink-faint"></p>
-              <p id="seq-status" class="mt-1 text-xs text-ink-muted"></p>
-              <div class="stats stats-horizontal result-stats mt-2">
-                <div class="stat">
-                  <div class="stat-value"><span id="seq-lit">—</span></div>
-                  <div id="seq-lit-desc" class="stat-desc"></div>
-                </div>
-                <div class="stat">
-                  <div class="stat-value text-accent"><span id="seq-share">—</span></div>
-                  <div id="seq-share-desc" class="stat-desc"></div>
-                </div>
-                <div class="stat">
-                  <div class="stat-value"><span id="seq-peak">—</span></div>
-                  <div id="seq-peak-desc" class="stat-desc"></div>
-                </div>
-              </div>
-              <p id="seq-readout" class="mt-3 text-sm text-ink-muted"></p>
-            </section>
-
-            <section class="panel p-4">
-              <label class="block">
-                <span class="t-label text-ink-faint">Colour</span>
-                <select id="seq-show" class="select select-sm mt-1 w-full" aria-label="Colour"></select>
-              </label>
-              <div id="seq-ramp-title" class="t-label mt-3 text-ink-faint"></div>
-              <div id="seq-ramp" class="ramp mt-1"></div>
-              <div class="ramp-labels mt-1 flex justify-between">
-                <span id="seq-ramp-lo"></span>
-                <span id="seq-ramp-hi"></span>
-              </div>
-            </section>
-
-            <details class="collapse collapse-arrow">
-              <summary class="collapse-title t-label">Export</summary>
-              <div class="collapse-content flex flex-wrap gap-2">
-                <button id="seq-export-image" class="btn btn-outline btn-sm">Image</button>
-                <button id="seq-export" class="btn btn-ghost btn-sm">Dose file</button>
-              </div>
-            </details>
-          </section>
         </aside>
       </main>
     </div>

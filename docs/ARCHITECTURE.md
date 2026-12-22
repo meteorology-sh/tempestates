@@ -130,7 +130,7 @@ The operator page reads the same column itself, from the same archive, with no s
 
 ## Viewer
 
-Two pages. `index.html` is the operator page (simplification epic, S3–S4); `research.html` is the research view (S5) with the 3D plume, the release map, and several flares, unchanged and linked from the operator page's header.
+Two pages. `index.html` is the operator page (simplification epic, S3–S4); `research.html` is the research view (S5) with the 3D plume and the release map, unchanged and linked from the operator page's header.
 
 ### Operator page (`index.html`, `src/operator.ts`)
 
@@ -173,17 +173,10 @@ Two pages. `index.html` is the operator page (simplification epic, S3–S4); `re
 The "Release map" tab lights the plume view's storm and flare from every point of a grid around the updraft and shows how much of the flare each point delivers. It computes the map in the browser (`src/releasemap.ts`), so it follows the Storm menu and the flare tabs: one storm, one flare, three views.
 
 - **The map.** A `tempestates-sweep` spec built from the plume view's configuration (`mapSpec`): 13 × 13 points 1 km apart around the updraft at the moment of lighting, at three heights from 200 m to cloud base (or the updraft base, when it is higher), one run of 400 particles per point, base storm only (no storm variations, so a square is the plume Plume 3D would show from there, with fewer particles). The engine's `SweepJob` runs it in steps on the plume worker's thread pool (`Mapper` in WASM) and the page shows progress; the map equals `tempestates sweep` of the same spec. Maps are kept per storm and flare for the session; moving the flare does not recompute.
-- **What it shows.** A top view at one height and, under it on the same eastings, a side view through the selected row. The colour is how much reaches −5 to −15 °C (ice), how much enters cloud base in the updraft (salt), how soon half of the ice flare is at −5 to −15 °C, or how much the updraft takes in. Overlays: the updraft, the new cell and the downdraft, the storm's motion, the best point, and the plume view's flare.
-- **Figures.** The best point (over every height, ties to the point nearest the updraft), how far from it the flare can land and still deliver half as much (the radius of the largest circle of grid points around it at its height that all do), and the value at the nearest point to the plume view's flare. Hovering reads a square; clicking selects it and its row; "Light the flare here in Plume 3D" (or a double-click) moves the flare there and plays from the start.
+- **What it shows.** A top view at one height and the side view under it. The colour is how much reaches −5 to −15 °C (ice), how much enters cloud base in the updraft (salt), how soon half of the ice flare is at −5 to −15 °C, or how much the updraft takes in. Overlays: the updraft, the new cell and the downdraft, the storm's motion, the best point, and the plume view's flare.
+- **Result.** The selected square (the best one when the map loads): where it is relative to the updraft and its height; how much reaches −5 to −15 °C (ice) or enters cloud base (salt); how soon half is there (ice) or how much the updraft takes in (salt); and the worst case if the flare lands 1 km off, the lowest share over the square and the four squares 1 km east, west, north and south at its height (1 km: the radar core sits about 1 km from the updraft, `szumowski1997rainband`, and the map spacing is 1 km). "Best square" and "Your flare's square" select those. Clicking a square selects it; "Light the flare here in Plume 3D" (or a double-click) moves the flare there and plays from the start.
+- **Side view.** Through the selected square, centred under it: thirteen columns 1 km apart that line up with the top view's, at the map's three heights, labelled in km east of the selected square. Clicking it picks the height.
 - `?view=map` opens it. The committed maps under `examples/maps/` are command-line outputs and stay out of the view.
-
-### Several flares (WP 11)
-
-The "Several flares" tab lights the plume view's flare several times, at the plume view's flare point relative to the updraft each time, and plays where the agent goes, seen from above (`src/sequence.ts`).
-
-- **The field.** A `tempestates-dose-field` spec built from the plume view's configuration (`sequenceSpec`): 1–6 flares, 2, 5 or 10 min apart, 3000 particles each, base storm only, on a 500 m storm-relative grid every minute, for at least 20 min after the last flare. `dose_field` (WASM) computes it on the plume worker; it equals `tempestates dose` of the same spec.
-- **What it shows.** One field at one time, on a log scale over four decades below its peak at any time: agent at −5 to −15 °C, in cloud, or all of it, and the ice nuclei (or salt particles) in the densest 500 m layer. Play, pause and Reset step through the frames. Figures: flares lit and agent out so far; the share of it at −5 to −15 °C (ice) or in cloud (salt); and the peak ice-nucleus (or salt-particle) concentration.
-- `?view=dose` opens it. The ensemble dose files for the attribution epic (`tempestates dose`, `examples/dose/`) keep their format; the tab is one member of the same computation.
 
 ### JSON numbers
 

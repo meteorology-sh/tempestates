@@ -1,6 +1,6 @@
 // Messages between the viewer and the simulation worker (simworker.ts). The worker holds
 // up to two runs, A and B, for side-by-side comparison; they share one thread pool. It
-// also computes the release map and the several-flares field (jobs), on the same pool.
+// also computes the release map (a job), on the same pool.
 
 export type Slot = "a" | "b";
 
@@ -10,12 +10,11 @@ export type ToWorker =
   | { type: "unload"; slot: Slot }
   // Advance `steps` timesteps, or (with `until`) to that model time, then send a frame.
   | { type: "step"; slot: Slot; gen: number; steps: number; until?: number; attr: string; summary: boolean }
-  // A release map (sweep spec) or a several-flares field (dose spec). A newer job or a
-  // cancel stops a running map between its steps.
+  // A release map (sweep spec). A newer job or a cancel stops it between its steps.
   | { type: "job"; id: number; kind: JobKind; spec: string }
   | { type: "cancel"; id: number };
 
-export type JobKind = "map" | "dose";
+export type JobKind = "map";
 
 export type FromWorker =
   | { type: "ready"; threaded: boolean; threads: number; note: string }
