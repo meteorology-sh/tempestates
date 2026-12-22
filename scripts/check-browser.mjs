@@ -237,8 +237,8 @@ for (const [example, golden] of cases) {
   // Null until the page has its configurations (the boxes are empty while it loads).
   const page = () =>
     evalJs(`(() => { try { return JSON.stringify({ clock: document.getElementById('clock').textContent, play: document.getElementById('play').textContent, a: JSON.parse(document.getElementById('config').value).source.position, b: JSON.parse(document.getElementById('config-b').value || 'null')?.source.position ?? null, scenario: document.getElementById('example').value }); } catch { return 'null'; } })()`).then((t) => (typeof t === "string" ? JSON.parse(t) : null));
-  async function until(test) {
-    const deadline = Date.now() + limitMs;
+  async function until(test, ms = limitMs) {
+    const deadline = Date.now() + ms;
     while (Date.now() < deadline && !thrown) {
       await sleep(250);
       const p = await page();
@@ -270,7 +270,8 @@ for (const [example, golden] of cases) {
   if (ok) {
     // A's clock can say finished a frame before B's run ends; the button turns to Reset
     // once both have.
-    ended = await until((p) => p.clock.includes("finished") && p.play === "Reset");
+    // Playing 30 model minutes of two runs takes about the limit on a CI runner; allow more.
+    ended = await until((p) => p.clock.includes("finished") && p.play === "Reset", 3 * limitMs);
     ok = ended !== null;
   }
   if (ok) {
