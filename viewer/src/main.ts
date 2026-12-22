@@ -6,6 +6,12 @@ import v1Wk82 from "../../examples/v1-wk82.json?raw";
 import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
 import v1Wk82Downdraft from "../../examples/v1-wk82-downdraft.json?raw";
+import v1Wk82Growing from "../../examples/v1-wk82-growing.json?raw";
+import v1Wk82Dying from "../../examples/v1-wk82-dying.json?raw";
+import v1Wk82Elevated from "../../examples/v1-wk82-elevated.json?raw";
+import v1Wk82NoUpdraft from "../../examples/v1-wk82-no-updraft.json?raw";
+import v1Wk82Weak from "../../examples/v1-wk82-weak.json?raw";
+import v1Wk82NewCell from "../../examples/v1-wk82-new-cell.json?raw";
 import v1Maf20250804 from "../../examples/v1-maf-20250804.json?raw";
 import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
 import { Orbit, Renderer } from "./render";
@@ -15,7 +21,8 @@ import { DoseMode } from "./dosemode";
 import { MapMode } from "./mapmode";
 import { soundingKind } from "./mapview";
 import { PlanBox } from "./planbox";
-import { GROUPS, SCENARIOS, describe, renderTable } from "./scenarios";
+import { SCENARIOS, describe, flareOf, renderTable, withFlare, type FlareKind } from "./scenarios";
+import { drawUpdraftChart } from "./updraftchart";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -24,6 +31,12 @@ const EXAMPLES: Record<string, string> = {
   "v1-wk82-hygroscopic": v1Wk82Hygro,
   "v1-wk82-lifecycle": v1Wk82Lifecycle,
   "v1-wk82-downdraft": v1Wk82Downdraft,
+  "v1-wk82-growing": v1Wk82Growing,
+  "v1-wk82-dying": v1Wk82Dying,
+  "v1-wk82-elevated": v1Wk82Elevated,
+  "v1-wk82-no-updraft": v1Wk82NoUpdraft,
+  "v1-wk82-weak": v1Wk82Weak,
+  "v1-wk82-new-cell": v1Wk82NewCell,
   "v1-maf-20250804": v1Maf20250804,
   "v1-maf-20250804-hrrr": v1Maf20250804Hrrr,
   "v0-baseline": v0Baseline,
@@ -53,6 +66,8 @@ const BADGE: Record<string, string> = {
 interface ColourMode {
   label: string;
   v1Only: boolean;
+  /** Meaningful for the ice (silver iodide) flare only. */
+  iceOnly?: boolean;
   range: (cfg: any) => [number, number];
   unit: string;
 }
@@ -62,8 +77,8 @@ const MODES: Record<string, ColourMode> = {
   age: { label: "age since emission", v1Only: false, range: (c) => [0, c.duration], unit: "s" },
   ingested: { label: "ever ingested (0/1)", v1Only: false, range: () => [0, 1], unit: "" },
   temperature: { label: "temperature", v1Only: true, range: () => [-50, 30], unit: "°C" },
-  window_time: { label: "in-cloud time in window", v1Only: true, range: () => [0, 240], unit: "s" },
-  activated_o24: { label: "AgI frozen fraction, O24 (lab)", v1Only: true, range: () => [0, 0.97], unit: "" },
+  window_time: { label: "in-cloud time in window", v1Only: true, iceOnly: true, range: () => [0, 240], unit: "s" },
+  activated_o24: { label: "AgI frozen fraction, O24 (lab)", v1Only: true, iceOnly: true, range: () => [0, 0.97], unit: "" },
 };
 
 const pct = (x: number) => `${(100 * x).toFixed(1)} %`;
@@ -173,44 +188,73 @@ function renderSinks(k: any, box: HTMLElement) {
 }
 
 const minus = (x: number | string) => String(x).replace("-", "−");
+/** The configuration with its release at `pos` (m); the same text when it is there already. */
+function withPosition(json: string, pos: number[]): string {
+  const c = JSON.parse(json);
+  if (JSON.stringify(c.source.position) === JSON.stringify(pos)) return json;
+  c.source.position = pos;
+  return JSON.stringify(c, null, 2);
+}
 /** The release start of a configuration, for labels and exports. */
 const releaseText = (cfg: any) => {
   const p = cfg?.source?.position;
   return p ? `release ${minus((p[0] / 1000).toFixed(1))}, ${minus((p[1] / 1000).toFixed(1))} km, ${Math.round(p[2])} m` : "";
 };
 
+/** The flare-specific result: how much reached where the flare seeds, and what it put
+ * there. Ice (silver iodide) seeds at −5 to −15 °C in the updraft; salt at cloud base. */
+function seeding(s: any): { big: string; desc: string; effBig: string; effDesc: string } {
+  const cc = s.ccn_increment;
+  if (cc) {
+    const q = cc.at_entry_per_cm3, b = cc.background;
+    return {
+      big: pct(cc.frac_entered_cloud),
+      desc: `entered cloud base in the updraft${cc.time_to_entry_s ? `, median after ${min(cc.time_to_entry_s.p50)}` : ""}`,
+      effBig: q ? `${q.p50.toFixed(1)} /cm³` : "—",
+      effDesc: q && b ? `salt particles at cloud base, at most ${(b.upper_bound_ratio_p50[1] * 100).toFixed(1)} % of the cloud's own CCN` : "salt particles at cloud base",
+    };
+  }
+  const v = s.v1;
+  if (!v) return { big: "—", desc: "seeding level: needs a sounding", effBig: "—", effDesc: "seeding effect: needs a sounding" };
+  const [cold, warm] = v.window_c;
+  const n = v.agi?.ice_nuclei;
+  return {
+    big: pct(v.frac_reached_window),
+    desc: `reached ${minus(warm)} to ${minus(cold)} °C${v.time_to_window_s ? `, median after ${min(v.time_to_window_s.p50)}` : ""}`,
+    effBig: n ? `${Math.round(n.peak_per_litre).toLocaleString("en-US")} /L` : "—",
+    effDesc: n ? `ice nuclei in the densest ${n.cell_m} m cell, an upper bound` : "ice nuclei: no yield for this flare",
+  };
+}
+
 function renderSummary(s: any) {
   $<HTMLElement>("ingested-big").textContent = pct(s.frac_ingested);
-  $<HTMLElement>("cloud-base-big").textContent = `${Math.round(s.cloud_base_m).toLocaleString("en-US")} m`;
-  const q = s.v1?.time_to_window_s?.p50;
-  if (q) {
-    const [cold, warm] = s.v1.window_c;
-    $<HTMLElement>("window-time-big").textContent = min(q);
-    $<HTMLElement>("window-time-desc").textContent = `median time to reach ${minus(warm)} to ${minus(cold)} °C`;
-  } else {
-    $<HTMLElement>("window-time-big").textContent = "—";
-    $<HTMLElement>("window-time-desc").textContent = s.v1 ? "the window stayed empty" : "V1 only";
-  }
+  const k = seeding(s);
+  $("seed-big").textContent = k.big;
+  $("seed-desc").textContent = k.desc;
+  $("effect-big").textContent = k.effBig;
+  $("effect-desc").textContent = k.effDesc;
   renderSinks(s.sinks, $("fate-bars"));
 }
 
 function renderB(s: any, cfg: any) {
-  const bits = [
-    releaseText(cfg),
-    `taken in ${pct(s.frac_ingested)}`,
-    `cloud base ${Math.round(s.cloud_base_m).toLocaleString("en-US")} m`,
-  ];
-  const q = s.v1?.time_to_window_s?.p50;
-  if (q) bits.push(`time to window ${min(q)}`);
+  const k = seeding(s);
+  const bits = [releaseText(cfg), `taken in ${pct(s.frac_ingested)}`, `${k.big} ${k.desc.split(",")[0]}`, `${k.effBig} ${k.effDesc.split(",")[0]}`];
   $("compare-stats").textContent = bits.join(" · ");
 }
 
 function resetReadout() {
-  $<HTMLElement>("ingested-big").textContent = "—";
-  $<HTMLElement>("cloud-base-big").textContent = "—";
-  $<HTMLElement>("window-time-big").textContent = "—";
-  $<HTMLElement>("window-time-desc").textContent = "V1 only";
+  for (const id of ["ingested-big", "seed-big", "effect-big"]) $<HTMLElement>(id).textContent = "—";
+  for (const id of ["seed-desc", "effect-desc"]) $<HTMLElement>(id).textContent = "";
   $("fate-bars").innerHTML = "";
+}
+
+/** One line on what the flare is and where it seeds. */
+function flareNote(cfg: any): string {
+  const src = cfg.source;
+  const burn = `burns ${(src.burn_duration / 60).toFixed(1).replace(/\.0$/, "")} min`;
+  return src.agent === "hygroscopic"
+    ? `${(src.mass_g / 1000).toLocaleString("en-US")} kg of salt, ${burn}. It seeds where the plume enters cloud base in the updraft.`
+    : `${src.mass_g.toLocaleString("en-US")} g of silver iodide, ${burn}. It seeds where the plume reaches −5 to −15 °C in the updraft.`;
 }
 
 type Frame = Extract<FromWorker, { type: "frame" }>;
@@ -236,27 +280,33 @@ async function main() {
 
   const orbit = new Orbit();
   const plan = new PlanBox($("plan") as HTMLCanvasElement, $("plan-readout"));
-  window.addEventListener("resize", () => plan.invalidate());
+  const planB = new PlanBox($("plan-b") as HTMLCanvasElement, $("plan-b-readout"));
+  window.addEventListener("resize", () => {
+    plan.invalidate();
+    planB.invalidate();
+  });
   const runs: Record<Slot, Run> = {
     a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), badge: "", pending: false },
     b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), badge: "", pending: false },
   };
   const A = runs.a, B = runs.b;
+  let chartKey = "";
   const renderer = A.renderer;
   const configBox = $<HTMLTextAreaElement>("config");
   const configBoxB = $<HTMLTextAreaElement>("config-b");
   const exampleSel = $<HTMLSelectElement>("example");
   const compareSel = $<HTMLSelectElement>("compare-b");
   const colourSel = $<HTMLSelectElement>("colour");
-  // Scenarios in groups; the first is the one to start from.
-  for (const group of GROUPS) {
-    for (const sel of [exampleSel, compareSel]) {
-      const og = document.createElement("optgroup");
-      og.label = group;
-      for (const [id, sc] of Object.entries(SCENARIOS))
-        if (sc.group === group && EXAMPLES[id]) og.append(new Option(`${sc.label}`, id));
-      sel.append(og);
-    }
+  // The updraft scenarios, the first the one to start from. The other examples stay
+  // reachable by ?example= (hidden), for the checks and the response map.
+  for (const sel of [exampleSel, compareSel]) {
+    for (const [id, sc] of Object.entries(SCENARIOS)) if (EXAMPLES[id]) sel.add(new Option(sc.label, id));
+    for (const id of Object.keys(EXAMPLES))
+      if (!SCENARIOS[id]) {
+        const o = new Option(id, id);
+        o.hidden = true;
+        sel.add(o);
+      }
   }
   const updateExampleNote = () => {
     $("example-note").textContent = SCENARIOS[exampleSel.value]?.note ?? "";
@@ -285,16 +335,30 @@ async function main() {
   if (params.get("colour") && MODES[params.get("colour")!]) colourSel.value = params.get("colour")!;
   const frameSel = $<HTMLSelectElement>("frame");
   if (params.get("frame") === "ground") frameSel.value = "ground";
-  configBox.value = EXAMPLES[exampleSel.value];
+  // The flare: ?flare=ice|salt, else the example's own.
+  let flare: FlareKind = params.get("flare") === "salt" || params.get("flare") === "ice" ? (params.get("flare") as FlareKind) : flareOf(JSON.parse(EXAMPLES[exampleSel.value]));
+  const flared = (json: string) => withFlare(json, flare, v1Wk82, v1Wk82Hygro);
+  const showFlare = () => {
+    for (const k of ["ice", "salt"] as FlareKind[]) {
+      $(`flare-${k}`).classList.toggle("tab-active", flare === k);
+      $(`flare-${k}`).setAttribute("aria-selected", String(flare === k));
+    }
+  };
+  showFlare();
+  configBox.value = flared(EXAMPLES[exampleSel.value]);
+  const releaseOf = (json: string): number[] => JSON.parse(json).source.position;
   let comparing = false;
+  // The scenario each slot was opened with (an example or a map point), so a moved
+  // release can go back to it.
+  const origin: Record<Slot, string> = { a: configBox.value, b: "" };
   if (params.get("b") && EXAMPLES[params.get("b")!]) {
     compareSel.value = params.get("b")!;
-    configBoxB.value = EXAMPLES[compareSel.value];
+    // A and B share one flare: B starts at A's release.
+    origin.b = flared(EXAMPLES[compareSel.value]);
+    configBoxB.value = withPosition(origin.b, releaseOf(configBox.value));
     comparing = true;
+    $<HTMLDetailsElement>("compare-details").open = true;
   }
-  // The configuration each slot was opened with (an example or a map point), so a moved
-  // release can go back to it.
-  const origin: Record<Slot, string> = { a: configBox.value, b: configBoxB.value };
   // ?particles=N overrides the examples' particle count (used to measure the budget).
   const nParam = Number(params.get("particles"));
   if (nParam > 0) {
@@ -348,7 +412,10 @@ async function main() {
         (slot === "a" ? configBox : configBoxB).value = configJson;
         origin[slot] = configJson;
         if (slot === "a") $("example-note").textContent = `One run behind the response map: ${label}.`;
-        if (slot === "b") comparing = true;
+        if (slot === "b") {
+          comparing = true;
+          $<HTMLDetailsElement>("compare-details").open = true;
+        }
         setMode("plume");
         void start();
       },
@@ -368,11 +435,10 @@ async function main() {
     const split = comparing && mode === "plume";
     const inPlume = mode === "plume";
     $("stage").classList.toggle("split", split);
+    $("stage").classList.toggle("with-strip", inPlume);
+    $("planbox-b").hidden = !split;
+    planB.invalidate();
     $("view-b").hidden = !split;
-    $("label-a").hidden = !split || !inPlume;
-    $("label-b").hidden = !split || !inPlume;
-    $("label-a").textContent = `A · ${chosen("example")} · ${releaseText(A.cfg)}`;
-    $("label-b").textContent = `B · ${chosen("compare-b")} · ${releaseText(B.cfg)}`;
     $("clock-b").hidden = !comparing;
     $("compare-strip").hidden = !comparing;
     $("b-advanced").hidden = !comparing;
@@ -391,7 +457,7 @@ async function main() {
       $(`${k}-panel`).hidden = m !== k;
     }
     $("transport").hidden = m !== "plume";
-    $("planbox").hidden = m !== "plume";
+    $("strip").hidden = m !== "plume";
     plan.invalidate();
     $("view").hidden = m !== "plume";
     $("mapview").hidden = m !== "map";
@@ -446,7 +512,7 @@ async function main() {
   function onFrame(r: Run, f: Frame) {
     const t0 = performance.now();
     r.renderer.setParticles(f.positions, f.values, colourRange());
-    if (r.slot === "a") plan.setParticles(f.positions, f.values, colourRange());
+    (r.slot === "a" ? plan : planB).setParticles(f.positions, f.values, colourRange());
     const upload = performance.now() - t0;
     r.cur = { fidelity: r.cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? r.cur?.summary ?? "" };
     placeFrame(r);
@@ -458,6 +524,7 @@ async function main() {
       scrub.value = String(f.time);
       scrubLabel(f.time);
     }
+    transportLabel();
     if (f.summary) {
       const s = JSON.parse(f.summary);
       if (r.slot === "a") {
@@ -527,11 +594,16 @@ async function main() {
     r.cur = { fidelity: m.fidelity, time: 0, finished: false, summary: m.summary };
     r.badge = badge(m.fidelity, cfg.source.agent, !!cfg.storm.lifecycle, !!cfg.storm.downdraft, soundingKind(cfg.thermo?.source));
     const v1 = JSON.parse(m.summary).v1;
+    const salty = cfg.source.agent === "hygroscopic";
+    const nc = cfg.storm.new_cell;
+    const newCell = nc ? { offsetKm: [nc.offset[0] / 1000, nc.offset[1] / 1000] as [number, number], radiusKm: nc.updraft_radius / 1000 } : undefined;
     r.renderer.setStorm({
       radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
       cloudBaseKm: (r.cloudBase = m.cloudBase) / 1000,
       topKm: cfg.storm.top / 1000,
-      windowKm: v1 ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
+      baseKm: (cfg.storm.base ?? 0) / 1000,
+      // The seeding window matters for the ice flare; the salt flare seeds at cloud base.
+      windowKm: v1 && !salty ? (v1.window_core_m.map((z: number | null) => (z === null ? null : z / 1000)) as [number | null, number | null]) : undefined,
       downdraft: cfg.storm.downdraft
         ? {
             offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000],
@@ -539,23 +611,28 @@ async function main() {
             topKm: cfg.storm.downdraft.top / 1000,
           }
         : undefined,
+      newCell,
     });
     r.renderer.setRelease(cfg.source.position.map((m: number) => m / 1000) as [number, number, number]);
-    if (r.slot === "a") {
-      plan.setStorm(
+    (r.slot === "a" ? plan : planB).setStorm(
         {
           radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
           motion: cfg.storm.motion ?? [0, 0],
           downdraft: cfg.storm.downdraft
             ? { offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000], radiusKm: cfg.storm.downdraft.radius / 1000 }
             : undefined,
+          newCell,
         },
         [cfg.source.position[0] / 1000, cfg.source.position[1] / 1000],
       );
+    if (r.slot === "a") {
       showRelease(cfg.source.position);
+      $("flare-note").textContent = flareNote(cfg);
     }
     if (r.slot === "a")
-      $("window-note").textContent = v1
+      $("window-note").textContent = salty
+        ? `The salt flare seeds where the plume enters cloud base (${(m.cloudBase / 1000).toFixed(1)} km) inside the updraft.`
+        : v1
         ? `Green rings: the ${v1.window_c[1]} to ${v1.window_c[0]} °C window on the updraft axis (${(v1.window_core_m[0] / 1000).toFixed(1)}–${(v1.window_core_m[1] / 1000).toFixed(1)} km); in the environment it is lower (${(v1.window_env_m[0] / 1000).toFixed(1)}–${(v1.window_env_m[1] / 1000).toFixed(1)} km).`
         : "";
     if (r.slot === "a" && cfg.thermo?.source) $("window-note").textContent += ` Sounding: ${cfg.thermo.source}.`;
@@ -578,21 +655,44 @@ async function main() {
     relInputs[1].value = (m[1] / 1000).toFixed(1);
     relInputs[2].value = String(Math.round(m[2]));
     plan.setRelease([m[0] / 1000, m[1] / 1000]);
+    // A and B share one flare: both views show it where it is.
+    if (comparing) {
+      planB.setRelease([m[0] / 1000, m[1] / 1000]);
+      B.renderer.setRelease([m[0] / 1000, m[1] / 1000, m[2] / 1000]);
+    }
+    A.renderer.setRelease([m[0] / 1000, m[1] / 1000, m[2] / 1000]);
     $("rel-restore").hidden = !A.cfg || samePosition(origin.a, A.cfg.source.position);
   }
   let moves = Promise.resolve();
-  function moveRelease(slot: Slot, m: number[], exact = false) {
-    const box = slot === "a" ? configBox : configBoxB;
-    let c: any;
-    try {
-      c = JSON.parse(box.value);
-    } catch {
-      return;
-    }
+  /** Moves the flare: A's and, when comparing, B's (they share one flare). */
+  function moveRelease(m: number[], exact = false) {
     // Metres, to 10 m in the horizontal: finer than a drag can place it.
-    // Going back restores the example's own numbers.
-    c.source.position = exact ? m : [Math.round(m[0] / 10) * 10, Math.round(m[1] / 10) * 10, Math.max(0, Math.round(m[2]))];
-    box.value = JSON.stringify(c, null, 2);
+    // Going back restores the scenario's own numbers.
+    const p = exact ? m : [Math.round(m[0] / 10) * 10, Math.round(m[1] / 10) * 10, Math.max(0, Math.round(m[2]))];
+    configBox.value = withPosition(configBox.value, p);
+    if (comparing) configBoxB.value = withPosition(configBoxB.value, p);
+    rerunAtSameTime();
+  }
+  const finishedAll = () => active().length > 0 && active().every((r) => r.cur?.finished);
+  function transportLabel() {
+    $("play").textContent = finishedAll() ? "Reset" : playing ? "Pause" : "Play";
+  }
+  /** Runs the configurations from the start and plays them. */
+  function restart() {
+    moves = moves.then(async () => {
+      playing = true;
+      const none = new Float32Array(0);
+      for (const r of [A, B]) r.renderer.setParticles(none, none, colourRange());
+      plan.setParticles(none, none, colourRange());
+      planB.setParticles(none, none, colourRange());
+      scrub.value = "0";
+      scrubLabel(0);
+      await start();
+      transportLabel();
+    });
+  }
+  /** Runs the configurations again and returns to the time on the clock. */
+  function rerunAtSameTime() {
     const t = A.cur?.time ?? 0;
     moves = moves.then(async () => {
       if ((await start()) && t > 0) {
@@ -608,29 +708,30 @@ async function main() {
     const box = $(slot === "a" ? "view" : "view-b").getBoundingClientRect();
     return q ? [box.left + q[0], box.top + q[1]] : null;
   };
-  plan.onRelease = (xy, done) => {
-    if (!A.cfg) return;
-    const m = [xy[0] * 1000, xy[1] * 1000, A.cfg.source.position[2]];
-    A.renderer.setRelease([xy[0], xy[1], m[2] / 1000]);
-    showRelease(m);
-    if (done) moveRelease("a", m);
-  };
+  // Dragging the flare in either top view moves the one flare A and B share.
+  for (const box of [plan, planB])
+    box.onRelease = (xy, done) => {
+      if (!A.cfg) return;
+      const m = [xy[0] * 1000, xy[1] * 1000, A.cfg.source.position[2]];
+      showRelease(m);
+      if (done) moveRelease(m);
+    };
   // For the browser check: where the flare is in the plan view.
   (window as any).__planRelease = () => plan.releaseScreen();
   (window as any).__planAt = (x: number, y: number) => plan.screenOf(x, y);
   for (const r of [A, B])
     r.renderer.onRelease = (p, done) => {
       const m = p.map((k) => k * 1000);
-      if (r.slot === "a") showRelease(m);
-      if (done) moveRelease(r.slot, m);
+      showRelease(m);
+      if (done) moveRelease(m);
     };
   for (const input of relInputs)
     input.addEventListener("change", () => {
       const v = relInputs.map((i) => Number(i.value));
       if (!v.every(Number.isFinite) || v[2] < 0) return showRelease(A.cfg.source.position);
-      moveRelease("a", [v[0] * 1000, v[1] * 1000, v[2]]);
+      moveRelease([v[0] * 1000, v[1] * 1000, v[2]]);
     });
-  $("rel-restore").addEventListener("click", () => moveRelease("a", JSON.parse(origin.a).source.position, true));
+  $("rel-restore").addEventListener("click", () => moveRelease(JSON.parse(origin.a).source.position, true));
 
   function stopB() {
     comparing = false;
@@ -641,6 +742,8 @@ async function main() {
     $("metrics-b").textContent = "";
     $("summary-b").textContent = "";
     $("compare-stats").textContent = "";
+    compareSel.value = "";
+    $<HTMLDetailsElement>("compare-details").open = false;
     $("clock").textContent = $("clock").textContent!.replace(/^A: /, "");
     legend();
     layout();
@@ -651,11 +754,18 @@ async function main() {
     $("error").textContent = "";
     resetReadout();
     $("compare-stats").textContent = "";
-    if (!(await load(A, configBox.value))) return false;
+    if (!(await load(A, configBox.value))) {
+      layout();
+      return false;
+    }
     if (comparing && !(await load(B, configBoxB.value))) B.cur = null;
     // V1-only colourings need every run shown to be V1.
     const allV1 = active().every((r) => r.cur?.fidelity === "V1");
-    for (const opt of Array.from(colourSel.options)) opt.disabled = MODES[opt.value].v1Only && !allV1;
+    const salt = active().some((r) => r.cfg?.source?.agent === "hygroscopic");
+    for (const opt of Array.from(colourSel.options)) {
+      opt.disabled = (MODES[opt.value].v1Only && !allV1) || (!!MODES[opt.value].iceOnly && salt);
+      opt.hidden = !!MODES[opt.value].iceOnly && salt;
+    }
     if (colourSel.selectedOptions[0]?.disabled) colourSel.value = "height";
     legend();
     layout();
@@ -700,34 +810,57 @@ async function main() {
   scrub.addEventListener("change", async () => {
     const target = Number(scrub.value);
     playing = false;
-    $("play").textContent = "Play";
+    transportLabel();
     const ahead = active().every((r) => r.cur && r.cur.time <= target);
     if (ahead || (await start())) await skipTo(target);
     scrubbing = false;
   });
 
+  // A new scenario keeps the flare where it is and plays from the start.
   exampleSel.addEventListener("change", () => {
     if (!EXAMPLES[exampleSel.value]) return;
     updateExampleNote();
-    configBox.value = origin.a = EXAMPLES[exampleSel.value];
-    void start();
+    const keep = A.cfg ? A.cfg.source.position : null;
+    origin.a = flared(EXAMPLES[exampleSel.value]);
+    configBox.value = keep ? withPosition(origin.a, keep) : origin.a;
+    restart();
   });
+  // The flare tabs: the same storm (and release) with the other flare, for A and B.
+  for (const k of ["ice", "salt"] as FlareKind[])
+    $(`flare-${k}`).addEventListener("click", () => {
+      if (flare === k) return;
+      flare = k;
+      showFlare();
+      if (EXAMPLES[exampleSel.value]) origin.a = flared(EXAMPLES[exampleSel.value]);
+      configBox.value = flared(configBox.value);
+      if (comparing) {
+        if (EXAMPLES[compareSel.value]) origin.b = flared(EXAMPLES[compareSel.value]);
+        configBoxB.value = flared(configBoxB.value);
+      }
+      rerunAtSameTime();
+    });
   compareSel.addEventListener("change", () => {
     if (!compareSel.value) return stopB();
-    if (EXAMPLES[compareSel.value]) configBoxB.value = origin.b = EXAMPLES[compareSel.value];
+    $<HTMLDetailsElement>("compare-details").open = true;
+    if (EXAMPLES[compareSel.value]) {
+      origin.b = flared(EXAMPLES[compareSel.value]);
+      configBoxB.value = withPosition(origin.b, releaseOf(configBox.value));
+    }
     comparing = true;
-    void start();
+    restart();
   });
+  $("remove-comparison").addEventListener("click", () => stopB());
   colourSel.addEventListener("change", () => {
     legend();
     refresh = true;
   });
+  // The transport button: Play, Pause, and Reset once every shown run has finished.
   $("play").addEventListener("click", () => {
+    if (finishedAll()) return restart();
     playing = !playing;
-    $("play").textContent = playing ? "Pause" : "Play";
+    transportLabel();
   });
-  $("reset").addEventListener("click", () => void start());
-  $("apply").addEventListener("click", () => void start());
+  $("apply").addEventListener("click", () => restart());
   $("export").addEventListener("click", () => {
     if (!A.cur?.summary) return;
     // An export is the configuration (with its seed) plus the summary, which carries the
@@ -772,7 +905,9 @@ async function main() {
       c.stroke();
       c.font = `${12 * scale}px system-ui, sans-serif`;
       c.textBaseline = "bottom";
-      for (const [x, label] of [[0, text("label-a")], [viewA.width, text("label-b")]] as [number, string][]) {
+      const labelA = `A · ${chosen("example")} · ${releaseText(A.cfg)}`;
+      const labelB = `B · ${chosen("compare-b")} · ${releaseText(B.cfg)}`;
+      for (const [x, label] of [[0, labelA], [viewA.width, labelB]] as [number, string][]) {
         const w = c.measureText(label).width + 14 * scale;
         c.fillStyle = rgb(t.surface);
         c.fillRect(x + 10 * scale, canvas.height - 34 * scale, w, 22 * scale);
@@ -826,19 +961,16 @@ async function main() {
     void downloadPng(png, `tempestates-${name}-${$<HTMLSelectElement>("map-metric").value}.png`);
   });
 
-  const started = await start();
+  // Open playing from the start. ?t= jumps exactly where asked and leaves the view paused.
   const requested = params.has("t") ? Number(params.get("t")) : -1;
-  if (started && A.cfg) {
-    // Open on a developed plume, not on the first second of the burn. ?t= still jumps
-    // exactly where asked and leaves the view paused.
-    const target = requested >= 0 ? requested : Math.round(A.cfg.duration * 0.6);
-    await skipTo(target);
-    scrub.value = String(target);
-    scrubLabel(target);
-    // Open paused on a developed plume. Play is the one action that starts the run.
-    playing = false;
-    $("play").textContent = "Play";
+  if (requested >= 0) playing = false;
+  const started = await start();
+  if (started && A.cfg && requested >= 0) {
+    await skipTo(requested);
+    scrub.value = String(requested);
+    scrubLabel(requested);
   }
+  transportLabel();
   if (params.get("view") === "map") setMode("map");
   if (params.get("view") === "dose") setMode("dose");
 
@@ -902,6 +1034,21 @@ async function main() {
     renderer.draw();
     if (comparing && B.cur) B.renderer.draw();
     plan.draw();
+    if (comparing) planB.draw();
+    if (mode === "plume") {
+      const key = `${A.gen}|${B.gen}|${comparing}|${A.cur?.time}|${$("updraft-chart").clientWidth}`;
+      if (key !== chartKey) {
+        chartKey = key;
+        drawUpdraftChart(
+          $("updraft-chart") as HTMLCanvasElement,
+          [
+            { cfg: A.cfg, label: `A · ${SCENARIOS[exampleSel.value]?.label ?? "your run"}` },
+            ...(comparing ? [{ cfg: B.cfg, label: `B · ${SCENARIOS[compareSel.value]?.label ?? "your run"}` }] : []),
+          ],
+          A.cur?.time ?? 0,
+        );
+      }
+    }
     if (bench) {
       renderer.finish();
       const t1 = performance.now();

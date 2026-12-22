@@ -1,0 +1,120 @@
+{
+  "fidelity": "V1",
+  "seed": 20260101,
+  "time_s": 1800.0,
+  "particles": 20000,
+  "emitted": 20000,
+  "mass_g": 200.0,
+  "mean_position": [
+    8667.589164080078,
+    3876.641430211576,
+    875.118907210041
+  ],
+  "mean_storm_relative": [
+    -5732.410835919922,
+    -1523.3585697884241,
+    875.118907210041
+  ],
+  "cloud_base_m": 999.3428914422044,
+  "w_at_release_m_s": 0.0,
+  "frac_above_cloud_base": 0.2877,
+  "frac_ingested": 0.10525,
+  "max_height_m": 6910.506973404305,
+  "bulk_shear_0_6km_m_s": 8.171767114754175,
+  "fate": {
+    "in_updraft": 0.1039,
+    "detrained_aloft": 0.0011,
+    "detrained_below_base": 0.00025,
+    "missed_below_base": 0.71045,
+    "missed_aloft": 0.1843
+  },
+  "v1": {
+    "lcl_m": 999.3428914422044,
+    "cape_j_kg": 2041.9206737508055,
+    "window_c": [
+      -15.0,
+      -5.0
+    ],
+    "window_env_m": [
+      4474.777448071213,
+      5965.671641791046
+    ],
+    "window_core_m": [
+      5524.463268945697,
+      7126.96365487389
+    ],
+    "frac_reached_window": 0.00045,
+    "time_to_window_s": {
+      "p10": 1683.2509997978163,
+      "p50": 1706.4437028650636,
+      "p90": 1761.5759303129253
+    },
+    "time_in_window_s": {
+      "p10": 40.0,
+      "p50": 66.0,
+      "p90": 94.0
+    },
+    "agi": {
+      "activated_in_window": {
+        "o24": 0.0002802832324990223,
+        "m25": 4.942866538099859e-6
+      },
+      "activated_total": {
+        "o24": 0.0002841788590589679,
+        "m25": 5.327112735006597e-6
+      },
+      "frac_in_window_extrapolated": 0.8888888888888888,
+      "frac_total_extrapolated": 0.9629629629629629,
+      "measured_range_c": [
+        -8.3,
+        -5.1
+      ],
+      "ice_nuclei": {
+        "yield_source": "ICE glaciogenic pyrotechnic, CSU isothermal cloud chamber at LWC 1.5 g/m3 (DeMott 1999, via gilbert2016alberta Table 2); another formulation than zeus-mk2, applied here as a transfer",
+        "formulation_transfer": true,
+        "yield_range_c": [
+          -10.5,
+          -4.0
+        ],
+        "total": 2053372787699.2961,
+        "per_gram_emitted": 10266863938.498377,
+        "frac_held_at_cold_limit": 0.7475505710387311,
+        "frac_mass_warmer_than_measured": 0.0007500000000001385,
+        "cell_m": 500.0,
+        "peak_per_litre": 4.912,
+        "particles_in_peak_cell": 2,
+        "peak_cell_center_m": [
+          -1250.0,
+          -250.0,
+          6250.0
+        ],
+        "mean_per_litre": 3.113090779056576
+      }
+    }
+  },
+  "sinks": {
+    "in_updraft": 0.1039,
+    "downdraft": null,
+    "outflow": null,
+    "anvil": 0.0,
+    "detrained_mid_level": 0.0011,
+    "detrained_below_base": 0.00025,
+    "flank": 0.1843,
+    "not_ingested_below_base": 0.71045,
+    "anvil_base_m": 6000.0,
+    "ever_in_downdraft": null
+  },
+  "lifecycle": {
+    "lifetime_s": 2562.0,
+    "age_at_start_s": 0.0,
+    "age_now_s": 1800.0,
+    "strength_now": 1.0,
+    "frac_ingested_first_half_life": 0.00865,
+    "share_of_ingested_in_first_half_life": 0.0821852731591449,
+    "age_at_ingestion_s": {
+      "p10": 1310.0,
+      "p50": 1594.0,
+      "p90": 1766.0
+    }
+  }
+}

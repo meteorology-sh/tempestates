@@ -9,6 +9,8 @@ export type PlanStorm = {
   /** Storm motion over the ground, m/s east and north. */
   motion: [number, number];
   downdraft?: { offsetKm: [number, number]; radiusKm: number };
+  /** A second updraft cell, storm-relative. */
+  newCell?: { offsetKm: [number, number]; radiusKm: number };
 };
 
 export class PlanBox {
@@ -57,7 +59,8 @@ export class PlanBox {
   setStorm(s: PlanStorm, releaseKm: [number, number]) {
     this.storm = s;
     this.release = releaseKm;
-    this.half = Math.max(s.radiusKm + 3, Math.abs(releaseKm[0]) + 2, Math.abs(releaseKm[1]) + 2, 6);
+    const nc = s.newCell ? Math.max(Math.abs(s.newCell.offsetKm[0]), Math.abs(s.newCell.offsetKm[1])) + s.newCell.radiusKm + 1 : 0;
+    this.half = Math.max(s.radiusKm + 3, Math.abs(releaseKm[0]) + 2, Math.abs(releaseKm[1]) + 2, nc, 6);
     this.pos = new Float32Array(0);
     this.dirty = true;
     this.updateReadout();
@@ -171,6 +174,18 @@ export class PlanBox {
         ctx.fillStyle = rgb(p.primary);
         ctx.fillText("updraft", g.px(0) - s.radiusKm * g.s, g.py(0) - s.radiusKm * g.s - 4);
       }
+      if (s.newCell) {
+        const n = s.newCell;
+        ctx.strokeStyle = rgb(p.primary);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(g.px(n.offsetKm[0]), g.py(n.offsetKm[1]), n.radiusKm * g.s, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = rgb(p.primary);
+        ctx.fillText("new cell", g.px(n.offsetKm[0]) - n.radiusKm * g.s, g.py(n.offsetKm[1]) + n.radiusKm * g.s + 12);
+      }
       const [lo, hi] = this.range;
       const n = Math.min(this.pos.length / 3, this.values.length);
       for (let i = 0; i < n; i++) {
@@ -200,8 +215,10 @@ export class PlanBox {
         ctx.lineTo(ax - 7 * Math.cos(ang + 0.4), ay - 7 * Math.sin(ang + 0.4));
         ctx.closePath();
         ctx.fill();
-        const label = "storm motion";
-        ctx.fillText(label, bx - ctx.measureText(label).width / 2, by + (uy > 0 ? 14 : -8));
+        // Past the arrow head, on its side.
+        const label = "motion";
+        const lw = ctx.measureText(label).width;
+        ctx.fillText(label, ax + ux * 6 - (ux < 0 ? lw : 0), ay - uy * 6 + 4);
       }
     }
 
@@ -217,7 +234,10 @@ export class PlanBox {
     ctx.closePath();
     ctx.stroke();
     ctx.fill();
-    ctx.fillText("flare", rx + 8, ry + 4);
+    // On the side away from the updraft, so it clears the labels inside it.
+    const fw = ctx.measureText("flare").width;
+    const left = rx < g.px(0) && rx - 8 - fw >= 2;
+    ctx.fillText("flare", left ? rx - 8 - fw : rx + 8, ry + 4);
 
     // Scale and north.
     ctx.fillStyle = rgb(p["ink-faint"]);

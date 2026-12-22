@@ -23,11 +23,6 @@
           <span class="hidden text-sm text-ink-muted md:inline">Research view</span>
           <a href="./" class="link link-hover text-sm text-accent">Operator view</a>
         </div>
-        <div class="navbar-center hidden lg:block">
-          <p class="text-sm text-ink-muted">
-            Where a flare release goes, and how much of it the storm takes in.
-          </p>
-        </div>
         <div class="navbar-end">
           <div role="tablist" class="tabs tabs-border tabs-sm">
             <button id="tab-plume" role="tab" aria-selected="true" class="tab tab-active">Plume 3D</button>
@@ -46,14 +41,22 @@
           <canvas id="mapview" class="view-canvas" hidden aria-label="Response map"></canvas>
           <canvas id="doseview" class="view-canvas" hidden aria-label="Dose field"></canvas>
 
-          <div id="planbox" class="planbox">
-            <p class="t-label planbox-title">Top view · drag the flare</p>
-            <canvas id="plan" class="planbox-canvas" aria-label="Top view: drag the flare to move it"></canvas>
-            <p id="plan-readout" class="planbox-readout"></p>
+          <div id="strip" class="strip">
+            <div id="planbox" class="strip-panel">
+              <p class="t-label strip-title"><span class="strip-tag">A</span> Top view · drag the flare</p>
+              <canvas id="plan" class="planbox-canvas" aria-label="Top view of A: drag the flare to move it"></canvas>
+              <p id="plan-readout" class="planbox-readout"></p>
+            </div>
+            <div id="planbox-b" class="strip-panel" hidden>
+              <p class="t-label strip-title"><span class="strip-tag">B</span> Top view · drag the flare</p>
+              <canvas id="plan-b" class="planbox-canvas" aria-label="Top view of B: drag the flare to move it"></canvas>
+              <p id="plan-b-readout" class="planbox-readout"></p>
+            </div>
+            <div class="strip-panel strip-chart">
+              <p class="t-label strip-title">Peak updraft over time</p>
+              <canvas id="updraft-chart" class="updraft-chart" aria-label="Peak updraft speed over the run"></canvas>
+            </div>
           </div>
-
-          <div id="label-a" class="runlabel" hidden></div>
-          <div id="label-b" class="runlabel" hidden></div>
 
           <div id="transport" class="transport">
             <button id="play" class="btn btn-primary btn-sm">Play</button>
@@ -90,15 +93,26 @@
               <p class="t-subheading text-secondary">Storm</p>
               <select id="example" class="select select-sm mt-2 w-full" aria-label="Storm"></select>
               <p id="example-note" class="mt-2 text-xs text-ink-muted"></p>
-              <label class="label mt-2 gap-2 py-1">
-                <span class="t-label w-24 text-ink-faint">Compare with</span>
-                <select id="compare-b" class="select select-sm flex-1">
-                  <option value="">none</option>
-                </select>
-              </label>
-              <div id="compare-hints" class="mt-1 flex flex-wrap gap-1"></div>
+              <div role="tablist" class="tabs tabs-box tabs-sm mt-3" aria-label="Flare">
+                <button id="flare-ice" role="tab" class="tab tab-active" aria-selected="true">Ice flare (silver iodide)</button>
+                <button id="flare-salt" role="tab" class="tab" aria-selected="false">Salt flare</button>
+              </div>
+              <p id="flare-note" class="mt-2 text-xs text-ink-muted"></p>
+              <details id="compare-details" class="collapse collapse-arrow mt-2">
+                <summary class="collapse-title t-label">Compare with</summary>
+                <div class="collapse-content">
+                  <label class="block">
+                    <span class="sr-only">Compare with</span>
+                    <select id="compare-b" class="select select-sm w-full" aria-label="Compare with">
+                      <option value="">none</option>
+                    </select>
+                  </label>
+                  <div id="compare-hints" class="mt-1 flex flex-wrap gap-1"></div>
+                </div>
+              </details>
               <details id="scenario-details" class="mt-2">
                 <summary class="cursor-pointer text-xs text-ink-faint">Settings</summary>
+                <p class="mb-1 text-xs text-ink-faint">Positions are Δ from the updraft centre, in metres.</p>
                 <table id="scenario-table" class="scenario-table mt-1"></table>
               </details>
             </section>
@@ -119,37 +133,34 @@
               </div>
               <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the storm's flare</button>
               <div class="mt-2 flex flex-wrap gap-2">
-                <button id="reset" class="btn btn-outline btn-sm flex-1">Reset</button>
                 <button id="export" class="btn btn-ghost btn-sm flex-1">Export run</button>
               </div>
             </section>
 
             <section class="panel p-4">
               <p class="t-subheading text-secondary">Result</p>
-              <div class="stats stats-vertical mt-2">
+              <div class="stats stats-horizontal result-stats mt-2">
                 <div class="stat">
-                  <div class="stat-title text-ink-muted">Ever taken in by the updraft</div>
                   <div class="stat-value text-accent"><span id="ingested-big">—</span></div>
-                  <div class="stat-desc text-ink-faint">of the released particles, at any time</div>
+                  <div class="stat-desc">of the released particles, taken in at any time</div>
                 </div>
                 <div class="stat">
-                  <div class="stat-title text-ink-muted">Cloud base</div>
-                  <div class="stat-value"><span id="cloud-base-big">—</span></div>
-                  <div class="stat-desc text-ink-faint">height where cloud forms</div>
+                  <div class="stat-value"><span id="seed-big">—</span></div>
+                  <div id="seed-desc" class="stat-desc"></div>
                 </div>
                 <div class="stat">
-                  <div class="stat-title text-ink-muted">Time to the window</div>
-                  <div class="stat-value"><span id="window-time-big">—</span></div>
-                  <div id="window-time-desc" class="stat-desc text-ink-faint">V1 only</div>
+                  <div class="stat-value"><span id="effect-big">—</span></div>
+                  <div id="effect-desc" class="stat-desc"></div>
                 </div>
               </div>
 
-              <div id="compare-strip" class="mt-3 rounded border border-hairline bg-base-100 p-2" hidden>
+              <div id="compare-strip" class="mt-3 flex flex-wrap items-center gap-2 rounded border border-hairline bg-base-100 p-2" hidden>
                 <div id="clock-b" class="t-coord text-ink-faint"></div>
                 <div id="compare-stats" class="t-coord text-ink-muted"></div>
+                <button id="remove-comparison" type="button" class="btn btn-ghost btn-xs ml-auto">Remove comparison</button>
               </div>
 
-              <p class="t-label text-ink-faint mt-4">Where they are now</p>
+              <p class="t-label text-ink-faint mt-4">Where the particles are now</p>
               <div id="fate-bars" class="mt-2 space-y-2"></div>
               <p class="mt-2 text-xs text-ink-faint">Hover a bar to see what it counts.</p>
             </section>

@@ -52,6 +52,16 @@ Optional. Without it the updraft and its inflow start at the ground. With it the
 
 **Example.** HRRR at the 13 December 2026 storm near Austin (21 UTC analysis): no CAPE from the ground, 625 J/kg from 1300 m, so the base is 1300 m (4,270 ft).
 
+## New cell (`storm.new_cell`, example `v1-wk82-new-cell`)
+
+Optional. A second updraft with the main updraft's shape, base and top, about a centre offset from the storm centre (it moves with the storm), with its own radius, peak speed and life cycle. Its flow adds to the main updraft's, so the field stays non-divergent. A particle counts as ingested in either cell, and inside either core its temperature follows the parcel (the nearer core sets the weight).
+
+**Example.** The dying cell of `v1-wk82-dying` (26 min old at release) and a new cell born at release, 5 km upshear: opposite to the 0–6 km shear of the Weisman–Klemp wind profile, which points east-northeast, so the offset is (−4.9, −1.0) km. Its radius, peak speed and life cycle equal the main cell's. Seeding the new growth on the upshear side is the practice in `gilbert2016alberta` ("the new growth zone … located on the upshear side of linear multicell storms") and `wctma2002ops` ("Developing turrets on the upshear sides of cloud systems should be the primary targets"). The 5 km spacing has no source.
+
+## Weak updraft (example `v1-wk82-weak`)
+
+`w_max` 9.7 m/s instead of 20, so the axis updraft at the Weisman–Klemp cloud base (999 m, top 12 km) is 2.5 m/s: the "about 500 ft/min" measured under West Texas seeding targets in `twdb1996texarc` (see the Midland map with the Texas-flight updraft below). Radius and everything else are unchanged.
+
 ## Storm life cycle (`storm.lifecycle`, examples `v1-wk82-lifecycle` and `sweep-v1-wk82-lifecycle`)
 
 Optional. Without it the updraft is steady. With it, the whole updraft field (`w` and the inflow that feeds it) is multiplied by a factor of cloud age, so the flow stays non-divergent at every instant. The factor is a trapezoid: 0 at birth, rising linearly to 1 at `growth_end × lifetime`, 1 until `decay_start × lifetime`, then falling linearly to 0 at the end of life.
@@ -299,6 +309,7 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 | Cell motion error (`perturb.motion_offset_m_s`) | 2 m/s radius in the example cases | Input, unsourced |
 | Storm settings and variation ranges of `maf-20250804` and `maf-20250804-hrrr` | Those of `sweep-v1-maf-20250804-texarc`: `w_max` 6.1 m/s (×0.69–1.41), radius 3 km (×0.8–1.2), wind ×0.8–1.2 | Cloud-base updraft from `twdb1996texarc` (section above); ranges unsourced |
 | Storm settings of `wk82` | Those of `v1-wk82` and `sweep-v1-wk82` | Placeholders (section above) |
+| Updraft from CAPE (`updraft_from_cape`, optional) | Peak updraft `factor × √(2·CAPE)`, with `factor` drawn per storm variation from 0.42–0.89 (replaces `w_max` and its range); CAPE of the parcel the search lifts (the elevated one for an elevated storm). With 0 J/kg the answer is No-go | `marinescu2020updraft`: "The ratio of w_air to w_MLCAPE ranges from 42% to 89%", from five radiosondes in two supercells, with 0–90 hPa mixed-layer CAPE. Here the parcel is the lifted one, by temperature; the ratio is from supercells and is used for every storm. Midland with it: right flank, 1.5 km SW of the updraft at 5,150 ft, about 100 % (28–59 m/s) |
 | Flare | `twma-agi-27` (Midland cases), `zeus-mk2` (`wk82`) | Flare catalogue; the 60 s burn of `twma-agi-27` is unsourced |
 
 **How fast (S2, S7).** Native, 8 threads on this laptop: `maf-20250804` 14.6 s, `wk82` 7.7 s; in headless Chrome on 8 threads, `maf-20250804` about 25 s. The S2 comparison of the earlier time-ranked search against fuller searches is in the git history (before the S7 change); the S7 search has not been compared with a fuller one yet.

@@ -31,6 +31,36 @@ const CASES: &[(&str, &str, &str)] = &[
         "v1_wk82_downdraft.json",
     ),
     (
+        "v1-wk82-growing",
+        include_str!("../../../examples/v1-wk82-growing.json"),
+        "v1_wk82_growing.json",
+    ),
+    (
+        "v1-wk82-dying",
+        include_str!("../../../examples/v1-wk82-dying.json"),
+        "v1_wk82_dying.json",
+    ),
+    (
+        "v1-wk82-elevated",
+        include_str!("../../../examples/v1-wk82-elevated.json"),
+        "v1_wk82_elevated.json",
+    ),
+    (
+        "v1-wk82-no-updraft",
+        include_str!("../../../examples/v1-wk82-no-updraft.json"),
+        "v1_wk82_no_updraft.json",
+    ),
+    (
+        "v1-wk82-weak",
+        include_str!("../../../examples/v1-wk82-weak.json"),
+        "v1_wk82_weak.json",
+    ),
+    (
+        "v1-wk82-new-cell",
+        include_str!("../../../examples/v1-wk82-new-cell.json"),
+        "v1_wk82_new_cell.json",
+    ),
+    (
         "v1-maf-20250804",
         include_str!("../../../examples/v1-maf-20250804.json"),
         "v1_maf_20250804.json",

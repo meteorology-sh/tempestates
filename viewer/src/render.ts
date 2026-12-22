@@ -80,10 +80,14 @@ export interface StormGeometry {
   radiusKm: number;
   cloudBaseKm: number;
   topKm: number;
+  /** Height where the updraft starts, km; 0 for the ground. */
+  baseKm?: number;
   /** Seeding-window edges on the updraft axis [warm, cold], km; absent in V0. */
   windowKm?: [number | null, number | null];
   /** Prescribed downdraft, storm-relative. */
   downdraft?: { offsetKm: [number, number]; radiusKm: number; topKm: number };
+  /** A second updraft cell, storm-relative, with the main updraft's base and top. */
+  newCell?: { offsetKm: [number, number]; radiusKm: number };
 }
 
 interface LineSet {
@@ -289,9 +293,17 @@ export class Renderer {
     // No updraft (radius 0): no column to draw.
     first = begin();
     if (g.radiusKm > 0) {
-      seg([0, 0, 0], [0, 0, g.topKm]);
+      seg([0, 0, g.baseKm ?? 0], [0, 0, g.topKm]);
+      if (g.baseKm) ring(g.baseKm, g.radiusKm);
       ring(g.cloudBaseKm, g.radiusKm);
       ring(g.topKm, g.radiusKm);
+    }
+    if (g.newCell) {
+      const [ox, oy] = g.newCell.offsetKm;
+      seg([ox, oy, g.baseKm ?? 0], [ox, oy, g.topKm]);
+      if (g.baseKm) ring(g.baseKm, g.newCell.radiusKm, ox, oy);
+      ring(g.cloudBaseKm, g.newCell.radiusKm, ox, oy);
+      ring(g.topKm, g.newCell.radiusKm, ox, oy);
     }
     end(first, this.storm.updraft);
 
