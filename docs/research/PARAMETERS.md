@@ -52,6 +52,16 @@ Optional. Without it the updraft and its inflow start at the ground. With it the
 
 **Example.** HRRR at the 13 December 2026 storm near Austin (21 UTC analysis): no CAPE from the ground, 625 J/kg from 1300 m, so the base is 1300 m (4,270 ft).
 
+## New cell (`storm.new_cell`, example `v1-wk82-new-cell`)
+
+Optional. A second updraft with the main updraft's shape, base and top, about a centre offset from the storm centre (it moves with the storm), with its own radius, peak speed and life cycle. Its flow adds to the main updraft's, so the field stays non-divergent. A particle counts as ingested in either cell, and inside either core its temperature follows the parcel (the nearer core sets the weight).
+
+**Example.** The dying cell of `v1-wk82-dying` (26 min old at release) and a new cell born at release, 5 km upshear: opposite to the 0–6 km shear of the Weisman–Klemp wind profile, which points east-northeast, so the offset is (−4.9, −1.0) km. Its radius, peak speed and life cycle equal the main cell's. Seeding the new growth on the upshear side is the practice in `gilbert2016alberta` ("the new growth zone … located on the upshear side of linear multicell storms") and `wctma2002ops` ("Developing turrets on the upshear sides of cloud systems should be the primary targets"). The 5 km spacing has no source.
+
+## Weak updraft (example `v1-wk82-weak`)
+
+`w_max` 9.7 m/s instead of 20, so the axis updraft at the Weisman–Klemp cloud base (999 m, top 12 km) is 2.5 m/s: the "about 500 ft/min" measured under West Texas seeding targets in `twdb1996texarc` (see the Midland map with the Texas-flight updraft below). Radius and everything else are unchanged.
+
 ## Storm life cycle (`storm.lifecycle`, examples `v1-wk82-lifecycle` and `sweep-v1-wk82-lifecycle`)
 
 Optional. Without it the updraft is steady. With it, the whole updraft field (`w` and the inflow that feeds it) is multiplied by a factor of cloud age, so the flow stays non-divergent at every instant. The factor is a trapezoid: 0 at birth, rising linearly to 1 at `growth_end × lifetime`, 1 until `decay_start × lifetime`, then falling linearly to 0 at the end of life.

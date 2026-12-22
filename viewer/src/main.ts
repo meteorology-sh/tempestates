@@ -203,40 +203,34 @@ const releaseText = (cfg: any) => {
 
 /** The flare-specific result: how much reached where the flare seeds, and what it put
  * there. Ice (silver iodide) seeds at −5 to −15 °C in the updraft; salt at cloud base. */
-function seeding(s: any): { title: string; big: string; desc: string; effTitle: string; effBig: string; effDesc: string } {
+function seeding(s: any): { big: string; desc: string; effBig: string; effDesc: string } {
   const cc = s.ccn_increment;
   if (cc) {
     const q = cc.at_entry_per_cm3, b = cc.background;
     return {
-      title: "Entered cloud base in the updraft",
       big: pct(cc.frac_entered_cloud),
-      desc: cc.time_to_entry_s ? `median after ${min(cc.time_to_entry_s.p50)}` : "none entered",
-      effTitle: "Salt particles at cloud base",
+      desc: `entered cloud base in the updraft${cc.time_to_entry_s ? `, median after ${min(cc.time_to_entry_s.p50)}` : ""}`,
       effBig: q ? `${q.p50.toFixed(1)} /cm³` : "—",
-      effDesc: q && b ? `median; at most ${(b.upper_bound_ratio_p50[1] * 100).toFixed(1)} % of the cloud's own CCN` : "median where they enter",
+      effDesc: q && b ? `salt particles at cloud base, at most ${(b.upper_bound_ratio_p50[1] * 100).toFixed(1)} % of the cloud's own CCN` : "salt particles at cloud base",
     };
   }
   const v = s.v1;
-  if (!v) return { title: "Reached the seeding level", big: "—", desc: "needs a sounding", effTitle: "Seeding effect", effBig: "—", effDesc: "needs a sounding" };
+  if (!v) return { big: "—", desc: "seeding level: needs a sounding", effBig: "—", effDesc: "seeding effect: needs a sounding" };
   const [cold, warm] = v.window_c;
   const n = v.agi?.ice_nuclei;
   return {
-    title: `Reached ${minus(warm)} to ${minus(cold)} °C`,
     big: pct(v.frac_reached_window),
-    desc: v.time_to_window_s ? `median after ${min(v.time_to_window_s.p50)}` : "none arrived",
-    effTitle: "Ice nuclei, peak",
+    desc: `reached ${minus(warm)} to ${minus(cold)} °C${v.time_to_window_s ? `, median after ${min(v.time_to_window_s.p50)}` : ""}`,
     effBig: n ? `${Math.round(n.peak_per_litre).toLocaleString("en-US")} /L` : "—",
-    effDesc: n ? `densest ${n.cell_m} m cell; an upper bound` : "no yield for this flare",
+    effDesc: n ? `ice nuclei in the densest ${n.cell_m} m cell, an upper bound` : "ice nuclei: no yield for this flare",
   };
 }
 
 function renderSummary(s: any) {
   $<HTMLElement>("ingested-big").textContent = pct(s.frac_ingested);
   const k = seeding(s);
-  $("seed-title").textContent = k.title;
   $("seed-big").textContent = k.big;
   $("seed-desc").textContent = k.desc;
-  $("effect-title").textContent = k.effTitle;
   $("effect-big").textContent = k.effBig;
   $("effect-desc").textContent = k.effDesc;
   renderSinks(s.sinks, $("fate-bars"));
@@ -244,7 +238,7 @@ function renderSummary(s: any) {
 
 function renderB(s: any, cfg: any) {
   const k = seeding(s);
-  const bits = [releaseText(cfg), `taken in ${pct(s.frac_ingested)}`, `${k.title.toLowerCase()} ${k.big}`, `${k.effTitle.toLowerCase()} ${k.effBig}`];
+  const bits = [releaseText(cfg), `taken in ${pct(s.frac_ingested)}`, `${k.big} ${k.desc.split(",")[0]}`, `${k.effBig} ${k.effDesc.split(",")[0]}`];
   $("compare-stats").textContent = bits.join(" · ");
 }
 
@@ -363,6 +357,7 @@ async function main() {
     origin.b = flared(EXAMPLES[compareSel.value]);
     configBoxB.value = withPosition(origin.b, releaseOf(configBox.value));
     comparing = true;
+    $<HTMLDetailsElement>("compare-details").open = true;
   }
   // ?particles=N overrides the examples' particle count (used to measure the budget).
   const nParam = Number(params.get("particles"));
@@ -417,7 +412,10 @@ async function main() {
         (slot === "a" ? configBox : configBoxB).value = configJson;
         origin[slot] = configJson;
         if (slot === "a") $("example-note").textContent = `One run behind the response map: ${label}.`;
-        if (slot === "b") comparing = true;
+        if (slot === "b") {
+          comparing = true;
+          $<HTMLDetailsElement>("compare-details").open = true;
+        }
         setMode("plume");
         void start();
       },
@@ -441,10 +439,6 @@ async function main() {
     $("planbox-b").hidden = !split;
     planB.invalidate();
     $("view-b").hidden = !split;
-    $("label-a").hidden = !split || !inPlume;
-    $("label-b").hidden = !split || !inPlume;
-    $("label-a").textContent = `A · ${chosen("example")} · ${releaseText(A.cfg)}`;
-    $("label-b").textContent = `B · ${chosen("compare-b")} · ${releaseText(B.cfg)}`;
     $("clock-b").hidden = !comparing;
     $("compare-strip").hidden = !comparing;
     $("b-advanced").hidden = !comparing;
@@ -748,6 +742,8 @@ async function main() {
     $("metrics-b").textContent = "";
     $("summary-b").textContent = "";
     $("compare-stats").textContent = "";
+    compareSel.value = "";
+    $<HTMLDetailsElement>("compare-details").open = false;
     $("clock").textContent = $("clock").textContent!.replace(/^A: /, "");
     legend();
     layout();
@@ -845,6 +841,7 @@ async function main() {
     });
   compareSel.addEventListener("change", () => {
     if (!compareSel.value) return stopB();
+    $<HTMLDetailsElement>("compare-details").open = true;
     if (EXAMPLES[compareSel.value]) {
       origin.b = flared(EXAMPLES[compareSel.value]);
       configBoxB.value = withPosition(origin.b, releaseOf(configBox.value));
@@ -852,6 +849,7 @@ async function main() {
     comparing = true;
     restart();
   });
+  $("remove-comparison").addEventListener("click", () => stopB());
   colourSel.addEventListener("change", () => {
     legend();
     refresh = true;
@@ -907,7 +905,9 @@ async function main() {
       c.stroke();
       c.font = `${12 * scale}px system-ui, sans-serif`;
       c.textBaseline = "bottom";
-      for (const [x, label] of [[0, text("label-a")], [viewA.width, text("label-b")]] as [number, string][]) {
+      const labelA = `A · ${chosen("example")} · ${releaseText(A.cfg)}`;
+      const labelB = `B · ${chosen("compare-b")} · ${releaseText(B.cfg)}`;
+      for (const [x, label] of [[0, labelA], [viewA.width, labelB]] as [number, string][]) {
         const w = c.measureText(label).width + 14 * scale;
         c.fillStyle = rgb(t.surface);
         c.fillRect(x + 10 * scale, canvas.height - 34 * scale, w, 22 * scale);
