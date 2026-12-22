@@ -4,6 +4,7 @@
 
 import { palette, rampAt, rampCss, rgb } from "./palette";
 import type { JobKind } from "./simprotocol";
+import { updraftFloor } from "./scenarios";
 
 /** Grid: 13 × 13 points 1 km apart around the updraft, at three heights. */
 export const MAP_HALF_M = 6000;
@@ -22,23 +23,25 @@ type Show = { id: string; metric: string; label: string; desc: string; unit: "%"
 
 /** What the colour shows, per flare. The first is the one the figures use. */
 function showsFor(cfg: any): Show[] {
-  const [cold, warm] = cfg.thermo?.window_c ?? [-15, -5];
-  const win = `${minus(warm)} to ${minus(cold)} °C`;
   if (cfg.source.agent === "hygroscopic")
     return [
       { id: "share", metric: "ccn.frac_entered_cloud", label: "Enters cloud base in the updraft", desc: "enters cloud base in the updraft", unit: "%", higherIsBetter: true },
       { id: "taken", metric: "frac_ingested", label: "Taken in by the updraft", desc: "taken in by the updraft", unit: "%", higherIsBetter: true },
     ];
   return [
-    { id: "share", metric: "frac_reached_window", label: `Reaches ${win}`, desc: `reaches ${win}`, unit: "%", higherIsBetter: true },
-    { id: "fast", metric: "time_to_half_in_window_s", label: `Minutes until half is at ${win}`, desc: "until half is there", unit: "min", higherIsBetter: false },
+    { id: "share", metric: "frac_reached_window", label: "Reaches the seeding band", desc: "reaches the seeding band", unit: "%", higherIsBetter: true },
+    { id: "fast", metric: "time_to_half_in_window_s", label: "Minutes until half is in the seeding band", desc: "until half is there", unit: "min", higherIsBetter: false },
     { id: "taken", metric: "frac_ingested", label: "Taken in by the updraft", desc: "taken in by the updraft", unit: "%", higherIsBetter: true },
   ];
 }
 
-const minus = (x: number) => `${x}`.replace("-", "−");
 const km = (m: number) => `${(Math.abs(m) / 1000).toFixed(1).replace(/\.0$/, "")} km`;
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+/** A height from the updraft floor, in words; within 25 m (half the map's rounding) is "at". */
+const fromFloor = (dz: number) =>
+  Math.abs(dz) < 25 ? "at the updraft floor" : `${Math.round(Math.abs(dz)).toLocaleString("en-US")} m ${dz < 0 ? "below" : "above"} the updraft floor`;
+/** A height from the updraft floor as a signed number of metres. */
+const signedM = (dz: number) => (Math.abs(dz) < 25 ? "0 m" : `${dz < 0 ? "−" : "+"}${Math.round(Math.abs(dz)).toLocaleString("en-US")} m`);
 /** How far off a release can land, for the worst-case figure: the radar core sits about
  * 1 km from the updraft (szumowski1997rainband), and the map's spacing is 1 km. */
 const MISS_M = 1000;
@@ -80,8 +83,6 @@ export interface ReleaseMapDeps {
   cancelJobs(): void;
   /** Light the flare at this point in the plume view. */
   openPoint(pos: [number, number, number]): void;
-  setBadge(text: string): void;
-  badge(): string;
 }
 
 /** A square of the top view; `iz` is set when it was picked in the side view. */
@@ -92,6 +93,8 @@ export class ReleaseMap {
   private key = "";
   private map: MapResult | null = null;
   private cfg: any = null;
+  /** The updraft floor of the shown storm, m above ground; heights are shown from it. */
+  private floor = 0;
   private visible = false;
   private iz = 0;
   private show = "share";
@@ -167,7 +170,7 @@ export class ReleaseMap {
     keyCfg.base.source.position = [0, 0, 0];
     const key = JSON.stringify(keyCfg);
     this.cfg = cur.cfg;
-    this.deps.setBadge(`${this.deps.badge()} · release map: ${MAP_COUNT} × ${MAP_COUNT} points 1 km apart × 3 heights, ${MAP_PARTICLES} particles each`);
+    this.floor = updraftFloor(cur.cfg, cur.cloudBase);
     this.controls();
     if (key === this.key && (this.map || this.computing)) {
       if (this.map) this.showResult(), this.draw();
@@ -245,7 +248,7 @@ export class ReleaseMap {
         b.className = `tab ${k === this.iz ? "tab-active" : ""}`;
         b.setAttribute("role", "tab");
         b.setAttribute("aria-selected", String(k === this.iz));
-        b.textContent = `${Math.round(h).toLocaleString("en-US")} m${k === z.length - 1 ? " · cloud base" : ""}`;
+        b.textContent = Math.abs(h - this.floor) < 25 ? "at the floor" : signedM(h - this.floor);
         b.addEventListener("click", () => (this.selected ? this.select(this.selected.ix, this.selected.iy, k) : ((this.iz = k), this.controls(), this.draw())));
         return b;
       }),
@@ -353,7 +356,7 @@ export class ReleaseMap {
       b && b.ix === c.ix && b.iy === c.iy && b.iz === this.iz ? "best square" : "",
       f && f.ix === c.ix && f.iy === c.iy && f.iz === this.iz ? "your flare" : "",
     ].filter(Boolean);
-    const height = `${Math.round(m.z[this.iz]).toLocaleString("en-US")} m up`;
+    const height = fromFloor(m.z[this.iz] - this.floor);
     this.$("map-where").textContent = `${cap(relWords(m.x[c.ix], m.y[c.iy], motion))}, ${height}${tags.length ? ` · ${tags.join(", ")}` : ""}`;
     const [main, second] = shows;
     set(1, fmtVal(main, this.value(main.metric, c.ix, c.iy, this.iz)), main.desc);
@@ -418,7 +421,7 @@ export class ReleaseMap {
     ctx.font = font(12);
     ctx.fillStyle = rgb(p.ink);
     ctx.textBaseline = "alphabetic";
-    ctx.fillText(m && s ? `${s.label} · flare lit ${Math.round(m.z[this.iz])} m up` : "Release map", x0, y0 - 12);
+    ctx.fillText(m && s ? `${s.label} · flare lit ${fromFloor(m.z[this.iz] - this.floor)}` : "Release map", x0, y0 - 12);
     if (!m || !s) {
       ctx.fillStyle = rgb(p["ink-muted"]);
       ctx.fillText(this.computing ? "Computing…" : "", x0, y0 + 20);
@@ -612,7 +615,7 @@ export class ReleaseMap {
     ctx.textAlign = "center";
     ctx.fillText("km east of the selected square", (sx0 + sx1) / 2, sy0 + sh + 28);
     ctx.textAlign = "right";
-    for (let iz = 0; iz < m.z.length; iz++) ctx.fillText(`${Math.round(m.z[iz]).toLocaleString("en-US")} m`, sx0 - 6, sy0 + (m.z.length - 1 - iz + 0.5) * rh + 3);
+    for (let iz = 0; iz < m.z.length; iz++) ctx.fillText(signedM(m.z[iz] - this.floor), sx0 - 6, sy0 + (m.z.length - 1 - iz + 0.5) * rh + 3);
     ctx.textAlign = "left";
   }
 }

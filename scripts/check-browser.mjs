@@ -353,7 +353,7 @@ for (const [example, golden] of cases) {
   }
   const n = file.x.length;
   const pk = picked?.sel ? picked.sel.ix + n * (picked.sel.iy + file.y.length * picked.sel.iz) : -1;
-  const pickedOk = !!picked && picked.sel?.ix === 2 && picked.sel?.iy === n - 4 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, [0-9,]+ m up/.test(picked.where);
+  const pickedOk = !!picked && picked.sel?.ix === 2 && picked.sel?.iy === n - 4 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, (at the updraft floor|[0-9,]+ m (below|above) the updraft floor)/.test(picked.where);
   let opened = null;
   if (sameMap) {
     await evalJs(`document.getElementById('map-open').click()`);

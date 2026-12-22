@@ -55,7 +55,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   "v1-wk82-elevated": {
     label: "Elevated storm",
-    note: "The updraft starts 1.5 km up, over a cool layer at the ground. Raise the flare above 1,500 m to feed it.",
+    note: "The updraft starts 1.5 km up, over a cool layer at the ground. Raise the flare to the updraft floor to feed it.",
     compare: [{ id: "v1-wk82", why: "ground-fed" }],
   },
   "v1-wk82-no-updraft": {
@@ -89,6 +89,14 @@ const kt = (ms: number) => Math.round(ms * 1.943844);
 /** Compass point of an offset east and north. */
 const compass = (x: number, y: number) => COMPASS[Math.round((((Math.atan2(x, y) * 180) / Math.PI + 360) % 360) / 22.5) % 16];
 
+/** The updraft floor, m above ground, to the nearest 10 m: cloud base, or the updraft's own
+ * base when the storm feeds from above it (an elevated storm). Release heights in the
+ * research view are measured from it, so a flare lit below it has a negative height. */
+export function updraftFloor(cfg: any, cloudBaseM?: number): number {
+  const cb = cfg.thermo && cloudBaseM != null && Number.isFinite(cloudBaseM) ? cloudBaseM : (cfg.storm.cloud_base ?? 0);
+  return Math.round(Math.max(cb, cfg.storm.base ?? 0) / 10) * 10;
+}
+
 /** The settings that make one run differ from another, read from its configuration. */
 export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
   const s = cfg.storm, src = cfg.source;
@@ -100,7 +108,13 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
     "Sounding",
     !th ? "none (plume only)" : source.startsWith("observed") ? `weather balloon, ${when}` : source.startsWith("model: HRRR") ? `HRRR model, ${when}` : "Weisman–Klemp (1982)",
   ]);
-  rows.push(["Cloud base", th && cloudBaseM != null ? `${km(cloudBaseM)} above ground` : s.cloud_base != null ? `${km(s.cloud_base)} (set)` : "—"]);
+  const floor = updraftFloor(cfg, cloudBaseM);
+  const elevated = (s.base ?? 0) > 0 && (s.base ?? 0) >= floor;
+  rows.push(["Updraft floor", `${km(floor)} above ground (${elevated ? "the updraft's own base" : "cloud base"})`]);
+  if (th && src.agent === "agi") {
+    const [cold, warm] = th.window_c;
+    rows.push(["Seeding band", `${`${warm}`.replace("-", "−")} to ${`${cold}`.replace("-", "−")} °C`]);
+  }
   const lc = s.lifecycle;
   const life = lc
     ? `cell ${Math.round(lc.age_at_start_s / 60)} min old at release, lives ${Math.round(lc.lifetime_s / 60)} min`
@@ -127,7 +141,7 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
   const metres = (m: number) => `${Math.round(m).toLocaleString("en-US")} m`.replace("-", "−");
   rows.push(["ΔX (east)", metres(x)]);
   rows.push(["ΔY (north)", metres(y)]);
-  rows.push(["ΔZ (height above ground)", metres(z)]);
+  rows.push(["ΔZ (from the updraft floor)", metres(z - floor)]);
   rows.push(["Release motion", withCell ? "flown with the cell" : moving ? "moving" : "hovering"]);
   rows.push(["Run", `${cfg.particles.toLocaleString("en-US")} particles, ${Math.round(cfg.duration / 60)} min`]);
   return rows;
@@ -160,10 +174,3 @@ export function renderTable(table: HTMLTableElement, a: [string, string][], b?: 
   });
 }
 
-/** Where a configuration's sounding came from, by its provenance note (`thermo.source`). */
-export function soundingKind(source: string | undefined): string | null {
-  if (!source) return null;
-  if (source.startsWith("observed:")) return "observed";
-  if (source.startsWith("model: HRRR")) return "HRRR model";
-  return "external";
-}

@@ -1,5 +1,5 @@
 // Image export. A picture leaves the page without the panel around it, so the PNG carries
-// what the panel shows next to the view: the fidelity badge, the colour scale, the spread
+// what the panel shows next to the view: the colour scale, the spread
 // (or the fact that a single run has none), and the caveats (docs/research/PLAN.md §9: every
 // screenshot carries the layer badge and the ensemble spread).
 
@@ -11,7 +11,7 @@ export type Snapshot = {
   canvas: HTMLCanvasElement;
   // Device pixels per CSS pixel of the canvas; read from the canvas when it is on the page.
   scale?: number;
-  badge: string;
+  badge?: string;
   ramps: Ramp[];
   // Draw the spread key: by default, dot diameter is the member sd as a share of the colour range.
   spreadDots: boolean;
@@ -52,7 +52,7 @@ export function compose(s: Snapshot): HTMLCanvasElement {
   const lines = s.lines.flatMap((l) => wrap(c, l, W - 2 * pad));
   c.font = font;
   const badgeWidth = Math.min(W - 2 * pad, 0.7 * W);
-  const badge = wrap(c, s.badge, badgeWidth - 16 * k);
+  const badge = s.badge ? wrap(c, s.badge, badgeWidth - 16 * k) : [];
 
   const rampBlock = 2 * lh + 16 * k;
   const footer = pad + s.ramps.length * rampBlock + (s.spreadDots ? 2 * lh : 0) + lines.length * lh + pad;
@@ -63,9 +63,9 @@ export function compose(s: Snapshot): HTMLCanvasElement {
   c.fillRect(0, 0, out.width, out.height);
   c.drawImage(s.canvas, 0, 0);
 
-  // The badge, drawn where the page draws it.
   c.font = font;
   c.textBaseline = "top";
+  if (badge.length) {
   const bw = Math.max(...badge.map((l) => c.measureText(l).width)) + 16 * k;
   const bh = badge.length * lh + 12 * k;
   c.fillStyle = rgb(t["surface-raised"]);
@@ -75,6 +75,7 @@ export function compose(s: Snapshot): HTMLCanvasElement {
   c.strokeRect(pad, pad, bw, bh);
   c.fillStyle = rgb(t.accent);
   badge.forEach((l, i) => c.fillText(l, pad + 8 * k, pad + 6 * k + i * lh));
+  }
 
   let y = s.canvas.height + pad;
   const rampW = Math.min(W - 2 * pad, 360 * k);
