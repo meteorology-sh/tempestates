@@ -41,8 +41,9 @@ const EXAMPLES: Record<string, string> = {
   "v0-cloudlab-hover": v0Cloudlab,
 };
 
-// The badge is always visible: every picture carries its fidelity layer and what it leaves out.
-// What the layer claims depends on the agent: a hygroscopic run has no AgI activation.
+// The model line: the fidelity layer and what it leaves out. It is not drawn on the page;
+// it sits in the Storm card's Settings table and in exported images. What the layer claims
+// depends on the agent: a hygroscopic run has no AgI activation.
 function badge(fid: string, agent: string, lifecycle = false, downdraft = false, sounding: string | null = null): string {
   let b =
     fid === "V1" && agent === "hygroscopic"
@@ -381,7 +382,9 @@ async function main() {
   let playing = true;
   type Mode = "plume" | "map";
   let mode: Mode = "plume";
-  const setBadge = (t: string) => ($("badge").textContent = t);
+  // The model line, held for the Settings table and for exports; it is not in the DOM.
+  let modelLine = "";
+  const setBadge = (t: string) => (modelLine = t);
   const speed = $<HTMLInputElement>("speed");
   let lastSummary = 0;
   const active = (): Run[] => (comparing && B.cur ? [A, B] : [A]);
@@ -390,7 +393,7 @@ async function main() {
     return sel.selectedOptions[0]?.text ?? sel.value;
   };
 
-  // With B shown, the badge names both layers when they differ.
+  // With B shown, the model line names both layers when they differ.
   function plumeBadge(): string {
     if (!comparing || !B.cur || B.badge === A.badge) return A.badge;
     return `A: ${A.badge}   |   B: ${B.badge}`;
@@ -399,8 +402,20 @@ async function main() {
   function scenarioTable() {
     if (!A.cfg) return;
     const two = comparing && B.cfg;
-    renderTable($("scenario-table") as HTMLTableElement, describe(A.cfg, A.cloudBase), two ? describe(B.cfg, B.cloudBase) : undefined);
+    const table = $("scenario-table") as HTMLTableElement;
+    renderTable(table, describe(A.cfg, A.cloudBase), two ? describe(B.cfg, B.cloudBase) : undefined);
+    modelRow(table, two ? [A.badge, B.badge] : [A.badge]);
     if (two) ($("scenario-details") as HTMLDetailsElement).open = true;
+  }
+
+  /** The Model row: the fidelity layer and what it leaves out. */
+  function modelRow(table: HTMLTableElement, values: string[]) {
+    const tr = table.tBodies[0].insertRow(0);
+    const th = document.createElement("th");
+    th.textContent = "Model";
+    th.scope = "row";
+    tr.append(th);
+    for (const v of values) tr.insertCell().textContent = v;
   }
 
   function layout() {
@@ -946,7 +961,7 @@ async function main() {
     const png = compose({
       canvas,
       scale,
-      badge: text("badge"),
+      badge: modelLine,
       ramps: [{ title: `colour: ${chosen("colour")}`, lo: text("ramp-lo"), hi: text("ramp-hi") }],
       spreadDots: false,
       lines,
@@ -956,7 +971,7 @@ async function main() {
   const exportView = (canvasId: string, rampPrefix: string, lines: string[], name: string) => {
     const png = compose({
       canvas: $<HTMLCanvasElement>(canvasId),
-      badge: text("badge"),
+      badge: modelLine,
       ramps: [{ title: text(`${rampPrefix}-ramp-title`), lo: text(`${rampPrefix}-ramp-lo`), hi: text(`${rampPrefix}-ramp-hi`) }],
       spreadDots: false,
       spreadKey: ["Spread: none shown", "one run per point, the base storm"],
