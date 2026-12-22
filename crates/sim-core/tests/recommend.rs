@@ -269,3 +269,58 @@ fn small_case_matches_golden_file() {
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(rec, want);
 }
+
+#[test]
+fn updraft_from_cape_scales_parcel_theory_across_the_storm_variations() {
+    use sim_core::recommend::{UpdraftFromCape, CAPE_UPDRAFT_FACTOR};
+    let mut c = small();
+    c.updraft_from_cape = Some(UpdraftFromCape {
+        factor: CAPE_UPDRAFT_FACTOR,
+    });
+    let r = run(&c);
+    let u = r.setting.updraft.as_ref().expect("updraft from CAPE");
+    let cape = r.setting.cape_j_kg.expect("a sounding");
+    assert!(
+        (u.cape_j_kg - cape).abs() <= 0.5,
+        "{} vs {cape}",
+        u.cape_j_kg
+    );
+    assert!((u.parcel_w_m_s - (2.0 * u.cape_j_kg).sqrt()).abs() < 0.5);
+    assert_eq!(u.factor, [0.42, 0.89]);
+    assert!((u.w_max_m_s[0] - 0.42 * u.parcel_w_m_s).abs() < 1e-9);
+    assert!((u.w_max_m_s[1] - 0.89 * u.parcel_w_m_s).abs() < 1e-9);
+    // The search ran with that updraft: the base is parcel theory, each member a factor
+    // in the range.
+    assert!((r.case.base.storm.w_max - u.parcel_w_m_s).abs() < 1e-9);
+    assert_eq!(r.case.perturb.w_max, Some(CAPE_UPDRAFT_FACTOR));
+    assert!(
+        r.text.why.iter().any(|w| w.contains("supercell")),
+        "{:?}",
+        r.text.why
+    );
+    // A bad range is refused.
+    let mut bad = small();
+    bad.updraft_from_cape = Some(UpdraftFromCape { factor: [0.9, 0.4] });
+    assert!(Job::new(bad).and_then(|j| j.run()).is_err());
+}
+
+#[test]
+fn a_sounding_without_cape_is_no_go_when_the_updraft_comes_from_cape() {
+    use sim_core::recommend::UpdraftFromCape;
+    let mut c = small();
+    // A dry column: no parcel from any level reaches saturation with positive buoyancy.
+    for l in &mut c.base.thermo.as_mut().unwrap().sounding {
+        l.td_c = l.t_c - 40.0;
+    }
+    c.updraft_from_cape = Some(UpdraftFromCape {
+        factor: [0.42, 0.89],
+    });
+    let r = run(&c);
+    assert_eq!(r.decision, Decision::NoGo);
+    assert!(
+        r.text.reason.contains("0 J/kg of CAPE"),
+        "{}",
+        r.text.reason
+    );
+    assert!(r.release.is_none());
+}
