@@ -439,3 +439,75 @@ fn an_elevated_updraft_starts_at_its_base_and_stays_non_divergent() {
     assert!(run(500.0) < 0.05, "{}", run(500.0));
     assert!(run(1800.0) > 0.5, "{}", run(1800.0));
 }
+
+#[test]
+fn a_new_cell_adds_its_own_updraft_and_stays_non_divergent() {
+    use sim_core::{Lifecycle, NewCell};
+    let mut cfg = baseline();
+    // A new cell 8 km west, born at the release start, full strength after 600 s.
+    cfg.storm.new_cell = Some(NewCell {
+        offset: [-8000.0, 0.0],
+        updraft_radius: 2000.0,
+        w_max: cfg.storm.w_max,
+        lifecycle: Lifecycle {
+            lifetime_s: 3000.0,
+            age_at_start_s: 0.0,
+            growth_end: 0.2,
+            decay_start: 0.8,
+        },
+    });
+    let flow = KinematicStorm::new(&cfg);
+    let at_new = |t: f64| {
+        let c = flow.center_at(t);
+        [c[0] - 8000.0, c[1], 3000.0]
+    };
+    assert_eq!(flow.w_peak_new_cell(0.0), 0.0);
+    assert!(flow.updraft(at_new(0.0), 0.0).abs() < 0.05 * cfg.storm.w_max);
+    assert!(flow.updraft(at_new(900.0), 900.0) > 0.4 * cfg.storm.w_max);
+    let h = 1.0;
+    let div = |p: [f64; 3], t: f64| {
+        let f = |q: [f64; 3]| flow.velocity(q, t);
+        (f([p[0] + h, p[1], p[2]])[0] - f([p[0] - h, p[1], p[2]])[0] + f([p[0], p[1] + h, p[2]])[1]
+            - f([p[0], p[1] - h, p[2]])[1]
+            + f([p[0], p[1], p[2] + h])[2]
+            - f([p[0], p[1], p[2] - h])[2])
+            / (2.0 * h)
+    };
+    for p in [
+        [-7000.0, 300.0, 2000.0],
+        [-4000.0, -1000.0, 6000.0],
+        [500.0, 5.0, 4000.0],
+    ] {
+        assert!(
+            div(p, 900.0).abs() < 1e-6,
+            "divergence {} at {:?}",
+            div(p, 900.0),
+            p
+        );
+    }
+    // A release under the new cell is taken in once the cell has grown.
+    let mut c2 = cfg.clone();
+    c2.particles = 1000;
+    c2.source.position = [-8000.0, 0.0, 1500.0];
+    c2.source.burn_duration = 0.0;
+    let mut sim = Sim::new(c2).unwrap();
+    sim.run();
+    assert!(
+        sim.summary().frac_ingested > 0.9,
+        "{}",
+        sim.summary().frac_ingested
+    );
+    // Without the new cell the same release is not.
+    let mut c3 = cfg.clone();
+    c3.storm.new_cell = None;
+    c3.particles = 1000;
+    c3.source.position = [-8000.0, 0.0, 1500.0];
+    c3.source.burn_duration = 0.0;
+    let mut sim = Sim::new(c3).unwrap();
+    sim.run();
+    assert!(
+        sim.summary().frac_ingested < 0.1,
+        "{}",
+        sim.summary().frac_ingested
+    );
+}

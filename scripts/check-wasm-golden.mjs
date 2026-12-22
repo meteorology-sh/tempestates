@@ -19,6 +19,8 @@ const cases = [
   ["examples/v1-wk82-dying.json", "crates/sim-core/tests/golden/v1_wk82_dying.json"],
   ["examples/v1-wk82-elevated.json", "crates/sim-core/tests/golden/v1_wk82_elevated.json"],
   ["examples/v1-wk82-no-updraft.json", "crates/sim-core/tests/golden/v1_wk82_no_updraft.json"],
+  ["examples/v1-wk82-weak.json", "crates/sim-core/tests/golden/v1_wk82_weak.json"],
+  ["examples/v1-wk82-new-cell.json", "crates/sim-core/tests/golden/v1_wk82_new_cell.json"],
   ["examples/v1-maf-20250804.json", "crates/sim-core/tests/golden/v1_maf_20250804.json"],
   ["examples/v1-maf-20250804-hrrr.json", "crates/sim-core/tests/golden/v1_maf_20250804_hrrr.json"],
 ];

@@ -62,6 +62,27 @@ pub struct StormParams {
     /// A prescribed downdraft, whose low-level divergence is the outflow pool. Absent: none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downdraft: Option<Downdraft>,
+    /// A second updraft cell moving with the storm, such as a new tower growing upshear
+    /// of a mature cell. Absent: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_cell: Option<NewCell>,
+}
+
+/// A second updraft cell moving with the storm: the main updraft's column shape, base
+/// and top about a centre offset from the storm centre, with its own radius, strength and
+/// life cycle. Its flow adds to the main updraft's, so the field stays non-divergent; a
+/// particle counts as ingested, and its temperature follows the parcel, in either cell.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewCell {
+    /// Centre relative to the storm centre (east, north), m.
+    pub offset: [f64; 2],
+    /// Horizontal e-folding radius, m.
+    pub updraft_radius: f64,
+    /// Peak updraft speed at full strength, m/s.
+    pub w_max: f64,
+    /// The cell's life cycle; `age_at_start_s` 0 means it is born at the release start.
+    pub lifecycle: Lifecycle,
 }
 
 /// A prescribed downdraft column moving with the storm:
@@ -331,13 +352,26 @@ impl Config {
                 return bad("downdraft needs radius > 0, w_max >= 0, and top > 0");
             }
         }
-        if let Some(l) = &s.lifecycle {
+        let check_lifecycle = |l: &Lifecycle| {
             if !(l.lifetime_s.is_finite() && l.lifetime_s > 0.0 && l.age_at_start_s.is_finite()) {
                 return bad("lifecycle.lifetime_s must be positive and age_at_start_s finite");
             }
             if !(0.0 < l.growth_end && l.growth_end <= l.decay_start && l.decay_start < 1.0) {
                 return bad("lifecycle needs 0 < growth_end <= decay_start < 1");
             }
+            Ok(())
+        };
+        if let Some(l) = &s.lifecycle {
+            check_lifecycle(l)?;
+        }
+        if let Some(c) = &s.new_cell {
+            if !(finite(&c.offset) && finite(&[c.updraft_radius, c.w_max])) {
+                return bad("new_cell values must be finite");
+            }
+            if !(c.updraft_radius > 0.0 && c.w_max >= 0.0) {
+                return bad("new_cell needs updraft_radius > 0 and w_max >= 0");
+            }
+            check_lifecycle(&c.lifecycle)?;
         }
         match (s.cloud_base, &self.thermo) {
             (Some(_), Some(_)) => {

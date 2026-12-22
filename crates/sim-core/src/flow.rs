@@ -12,7 +12,7 @@
 //! absent and must not be read as a result.
 
 use crate::{
-    config::{Config, Lifecycle},
+    config::{Config, Lifecycle, NewCell},
     Vec3,
 };
 
@@ -87,6 +87,7 @@ pub struct KinematicStorm {
     lifecycle: Option<Lifecycle>,
     /// (offset, radius, peak downward speed, top).
     downdraft: Option<([f64; 2], f64, f64, f64)>,
+    new_cell: Option<NewCell>,
 }
 
 impl KinematicStorm {
@@ -105,7 +106,15 @@ impl KinematicStorm {
                 .downdraft
                 .as_ref()
                 .map(|d| (d.offset, d.radius, d.w_max, d.top)),
+            new_cell: cfg.storm.new_cell.clone(),
         }
+    }
+
+    /// Peak updraft speed of the new cell at time `t`; zero without one.
+    pub fn w_peak_new_cell(&self, t: f64) -> f64 {
+        self.new_cell.as_ref().map_or(0.0, |c| {
+            c.w_max * c.lifecycle.strength(c.lifecycle.age_at_start_s + t)
+        })
     }
 
     /// Peak updraft speed at time `t`: `w_max` times the life-cycle factor.
@@ -156,6 +165,20 @@ impl Flow for KinematicStorm {
             self.w_peak(t),
         );
         let mut out = [u + up[0], v + up[1], up[2]];
+        if let Some(cell) = &self.new_cell {
+            let n = column(
+                p[0] - c[0] - cell.offset[0],
+                p[1] - c[1] - cell.offset[1],
+                p[2],
+                cell.updraft_radius,
+                self.base,
+                self.top,
+                self.w_peak_new_cell(t),
+            );
+            for k in 0..3 {
+                out[k] += n[k];
+            }
+        }
         if let Some((off, radius, w_d, top)) = self.downdraft {
             let d = column(
                 p[0] - c[0] - off[0],
@@ -197,15 +220,28 @@ impl Flow for KinematicStorm {
         let c = self.center_at(t);
         let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
         let g = libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius));
-        self.w_peak(t)
-            * g
-            * libm::sin(core::f64::consts::PI / (self.top - self.base) * (p[2] - self.base))
+        let vertical =
+            libm::sin(core::f64::consts::PI / (self.top - self.base) * (p[2] - self.base));
+        let mut w = self.w_peak(t) * g * vertical;
+        if let Some(cell) = &self.new_cell {
+            let (nx, ny) = (dx - cell.offset[0], dy - cell.offset[1]);
+            let gn = libm::exp(-(nx * nx + ny * ny) / (cell.updraft_radius * cell.updraft_radius));
+            w += self.w_peak_new_cell(t) * gn * vertical;
+        }
+        w
     }
 
     fn core_weight(&self, p: Vec3, t: f64) -> f64 {
         let c = self.center_at(t);
         let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
-        libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius))
+        let g = libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius));
+        // In either core: the nearer one sets the weight.
+        self.new_cell.as_ref().map_or(g, |cell| {
+            let (nx, ny) = (dx - cell.offset[0], dy - cell.offset[1]);
+            g.max(libm::exp(
+                -(nx * nx + ny * ny) / (cell.updraft_radius * cell.updraft_radius),
+            ))
+        })
     }
 
     fn column_top(&self) -> f64 {

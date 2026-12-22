@@ -105,6 +105,7 @@
                 <button id="flare-ice" role="tab" class="tab tab-active" aria-selected="true">Ice flare (silver iodide)</button>
                 <button id="flare-salt" role="tab" class="tab" aria-selected="false">Salt flare</button>
               </div>
+              <p id="flare-note" class="mt-2 text-xs text-ink-muted"></p>
               <label class="label mt-2 gap-2 py-1">
                 <span class="t-label w-24 text-ink-faint">Compare with</span>
                 <select id="compare-b" class="select select-sm flex-1">
@@ -134,7 +135,6 @@
               </div>
               <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the storm's flare</button>
               <div class="mt-2 flex flex-wrap gap-2">
-                <button id="reset" class="btn btn-outline btn-sm flex-1">Reset</button>
                 <button id="export" class="btn btn-ghost btn-sm flex-1">Export run</button>
               </div>
             </section>
@@ -148,14 +148,14 @@
                   <div class="stat-desc text-ink-faint">of the released particles, at any time</div>
                 </div>
                 <div class="stat">
-                  <div class="stat-title text-ink-muted">Cloud base</div>
-                  <div class="stat-value"><span id="cloud-base-big">—</span></div>
-                  <div class="stat-desc text-ink-faint">height where cloud forms</div>
+                  <div id="seed-title" class="stat-title text-ink-muted">Reached the seeding level</div>
+                  <div class="stat-value"><span id="seed-big">—</span></div>
+                  <div id="seed-desc" class="stat-desc text-ink-faint"></div>
                 </div>
                 <div class="stat">
-                  <div class="stat-title text-ink-muted">Time to the window</div>
-                  <div class="stat-value"><span id="window-time-big">—</span></div>
-                  <div id="window-time-desc" class="stat-desc text-ink-faint">V1 only</div>
+                  <div id="effect-title" class="stat-title text-ink-muted">Seeding effect</div>
+                  <div class="stat-value"><span id="effect-big">—</span></div>
+                  <div id="effect-desc" class="stat-desc text-ink-faint"></div>
                 </div>
               </div>
 

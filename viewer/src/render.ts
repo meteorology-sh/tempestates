@@ -86,6 +86,8 @@ export interface StormGeometry {
   windowKm?: [number | null, number | null];
   /** Prescribed downdraft, storm-relative. */
   downdraft?: { offsetKm: [number, number]; radiusKm: number; topKm: number };
+  /** A second updraft cell, storm-relative, with the main updraft's base and top. */
+  newCell?: { offsetKm: [number, number]; radiusKm: number };
 }
 
 interface LineSet {
@@ -295,6 +297,13 @@ export class Renderer {
       if (g.baseKm) ring(g.baseKm, g.radiusKm);
       ring(g.cloudBaseKm, g.radiusKm);
       ring(g.topKm, g.radiusKm);
+    }
+    if (g.newCell) {
+      const [ox, oy] = g.newCell.offsetKm;
+      seg([ox, oy, g.baseKm ?? 0], [ox, oy, g.topKm]);
+      if (g.baseKm) ring(g.baseKm, g.newCell.radiusKm, ox, oy);
+      ring(g.cloudBaseKm, g.newCell.radiusKm, ox, oy);
+      ring(g.topKm, g.newCell.radiusKm, ox, oy);
     }
     end(first, this.storm.updraft);
 

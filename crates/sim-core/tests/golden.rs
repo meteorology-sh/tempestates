@@ -51,6 +51,16 @@ const CASES: &[(&str, &str, &str)] = &[
         "v1_wk82_no_updraft.json",
     ),
     (
+        "v1-wk82-weak",
+        include_str!("../../../examples/v1-wk82-weak.json"),
+        "v1_wk82_weak.json",
+    ),
+    (
+        "v1-wk82-new-cell",
+        include_str!("../../../examples/v1-wk82-new-cell.json"),
+        "v1_wk82_new_cell.json",
+    ),
+    (
         "v1-maf-20250804",
         include_str!("../../../examples/v1-maf-20250804.json"),
         "v1_maf_20250804.json",
