@@ -230,8 +230,8 @@ fn committed_example_maps_are_current() {
     );
     // The research view's release map of the steady updraft (the spec the page builds).
     check_map(
-        include_str!("../../../examples/release-map-v1-wk82.json"),
-        include_str!("../../../examples/maps/release-map-v1-wk82.map.json"),
+        include_str!("../../../examples/release-map-v1-texas.json"),
+        include_str!("../../../examples/maps/release-map-v1-texas.map.json"),
     );
 }
 

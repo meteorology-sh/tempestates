@@ -197,10 +197,11 @@ export class PlanBox {
       const sp = Math.hypot(s.motion[0], s.motion[1]);
       if (sp > 0.1) {
         const ux = s.motion[0] / sp, uy = s.motion[1] / sp;
-        // From the updraft centre, inside the circle, so it never covers the flare.
-        const L = Math.max(0.8, s.radiusKm * 0.6);
-        const bx = g.px(0), by = g.py(0);
-        const ax = g.px(ux * L), ay = g.py(uy * L);
+        // In the bottom right corner, clear of the flare, which is often lit ahead of the updraft.
+        const L = 24;
+        const cx = g.w - 6 - L / 2, cy = g.h - 6 - L / 2;
+        const bx = cx - (ux * L) / 2, by = cy + (uy * L) / 2;
+        const ax = cx + (ux * L) / 2, ay = cy - (uy * L) / 2;
         ctx.strokeStyle = rgb(p.accent);
         ctx.fillStyle = rgb(p.accent);
         ctx.lineWidth = 1.5;
@@ -215,10 +216,8 @@ export class PlanBox {
         ctx.lineTo(ax - 7 * Math.cos(ang + 0.4), ay - 7 * Math.sin(ang + 0.4));
         ctx.closePath();
         ctx.fill();
-        // Past the arrow head, on its side.
         const label = "motion";
-        const lw = ctx.measureText(label).width;
-        ctx.fillText(label, ax + ux * 6 - (ux < 0 ? lw : 0), ay - uy * 6 + 4);
+        ctx.fillText(label, g.w - 12 - L - ctx.measureText(label).width, g.h - 6);
       }
     }
 

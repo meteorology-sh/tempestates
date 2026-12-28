@@ -27,12 +27,16 @@ const cases = [
   ["v1-wk82-downdraft", "v1_wk82_downdraft.json"],
   ["v1-maf-20250804", "v1_maf_20250804.json"],
   ["v1-maf-20250804-hrrr", "v1_maf_20250804_hrrr.json"],
-  ["v1-wk82-growing", "v1_wk82_growing.json"],
-  ["v1-wk82-dying", "v1_wk82_dying.json"],
-  ["v1-wk82-elevated", "v1_wk82_elevated.json"],
-  ["v1-wk82-no-updraft", "v1_wk82_no_updraft.json"],
-  ["v1-wk82-weak", "v1_wk82_weak.json"],
-  ["v1-wk82-new-cell", "v1_wk82_new_cell.json"],
+  ["v1-texas", "v1_texas.json"],
+  ["v1-texas-strong", "v1_texas_strong.json"],
+  ["v1-texas-narrow", "v1_texas_narrow.json"],
+  ["v1-texas-downdraft", "v1_texas_downdraft.json"],
+  ["v1-texas-growing", "v1_texas_growing.json"],
+  ["v1-texas-dying", "v1_texas_dying.json"],
+  ["v1-texas-elevated", "v1_texas_elevated.json"],
+  ["v1-texas-no-updraft", "v1_texas_no_updraft.json"],
+  ["v1-texas-weak", "v1_texas_weak.json"],
+  ["v1-texas-new-cell", "v1_texas_new_cell.json"],
 ];
 const port = 9300 + Math.floor(Math.random() * 600);
 const flags = (process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean);
@@ -250,7 +254,7 @@ for (const [example, golden] of cases) {
 {
   thrown = "";
   consoleLines = [];
-  await send("Page.navigate", { url: `${base}research.html?example=v1-wk82&b=v1-wk82-dying&threads=${threads}&t=1e9` });
+  await send("Page.navigate", { url: `${base}research.html?example=v1-texas&b=v1-texas-dying&threads=${threads}&t=1e9` });
   // Each wait has its own time limit: a run played to the end takes most of one.
   const limitMs = Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
   // Null until the page has its configurations (the boxes are empty while it loads).
@@ -286,8 +290,8 @@ for (const [example, golden] of cases) {
     ok = (await until((p) => p.clock.includes("finished") && p.play === "Reset")) !== null;
   }
   if (ok) {
-    await evalJs(`(() => { const s = document.getElementById('example'); s.value = 'v1-wk82-weak'; s.dispatchEvent(new Event('change')); })()`);
-    playingFromStart = await until((p) => p.scenario === "v1-wk82-weak" && fromStart(p) && p.play === "Pause");
+    await evalJs(`(() => { const s = document.getElementById('example'); s.value = 'v1-texas-weak'; s.dispatchEvent(new Event('change')); })()`);
+    playingFromStart = await until((p) => p.scenario === "v1-texas-weak" && fromStart(p) && p.play === "Pause");
     ok = playingFromStart !== null && JSON.stringify(playingFromStart.a) === JSON.stringify(moved.a) && JSON.stringify(playingFromStart.b) === JSON.stringify(moved.a);
   }
   if (ok) {
@@ -350,12 +354,12 @@ for (const [example, golden] of cases) {
   }
 }
 
-// The release map: the page builds the committed spec for the steady updraft, computes it
+// The release map: the page builds the committed spec for the typical updraft, computes it
 // on the worker, and gets the native map exactly; the best point opens in Plume 3D.
 {
   thrown = "";
   consoleLines = [];
-  const file = JSON.parse(readFileSync(path.join(root, "examples/maps/release-map-v1-wk82.map.json"), "utf8"));
+  const file = JSON.parse(readFileSync(path.join(root, "examples/maps/release-map-v1-texas.map.json"), "utf8"));
   await send("Page.navigate", { url: `${base}research.html?view=map&threads=${threads}` });
   let got = null;
   for (let i = 0; i < 1200 && !got && !thrown; i++) {
@@ -363,14 +367,14 @@ for (const [example, golden] of cases) {
     got = await evalJs(`window.__map?.result ? JSON.stringify({ spec: window.__map.spec, map: window.__map.result }) : null`);
   }
   const page = got ? JSON.parse(got) : null;
-  const sameSpec = page && JSON.stringify(page.spec) === JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/release-map-v1-wk82.json"), "utf8")));
+  const sameSpec = page && JSON.stringify(page.spec) === JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/release-map-v1-texas.json"), "utf8")));
   const sameMap = page && Object.keys(file.metrics).every((k) => JSON.stringify(page.map.metrics[k]) === JSON.stringify(file.metrics[k]));
   // Clicking a square selects it: the Result card names it and gives its value.
   let picked = null;
   if (sameMap) {
     picked = await evalJs(`(() => {
       const c = document.getElementById('mapview'), r = c.getBoundingClientRect(), L = window.__map.layout;
-      c.dispatchEvent(new MouseEvent('click', { clientX: r.left + L.x0 + 2.5 * L.c, clientY: r.top + L.y0 + 3.5 * L.c, bubbles: true }));
+      c.dispatchEvent(new MouseEvent('click', { clientX: r.left + L.x0 + 10.5 * L.c, clientY: r.top + L.y0 + 5.5 * L.c, bubbles: true }));
       return JSON.stringify({ sel: window.__map.selection, where: document.getElementById('map-where').textContent, v: document.getElementById('map-v1').textContent });
     })()`);
     picked = picked && JSON.parse(picked);
@@ -379,7 +383,7 @@ for (const [example, golden] of cases) {
   }
   const n = file.x.length;
   const pk = picked?.sel ? picked.sel.ix + n * (picked.sel.iy + file.y.length * picked.sel.iz) : -1;
-  const pickedOk = !!picked && picked.sel?.ix === 2 && picked.sel?.iy === n - 4 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, (at the updraft floor|[0-9,]+ m (below|above) the updraft floor)/.test(picked.where);
+  const pickedOk = !!picked && picked.sel?.ix === 10 && picked.sel?.iy === n - 6 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, (at the updraft floor|[0-9,]+ m (below|above) the updraft floor)/.test(picked.where);
   let opened = null;
   if (sameMap) {
     await evalJs(`document.getElementById('map-open').click()`);

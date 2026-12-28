@@ -76,8 +76,8 @@ Threads never change a result: a run is bit-identical on any number of threads.
 The time slider seeks: going back re-runs from t = 0, so the state at a time is the same however you got there. "Frame" switches between storm-relative and ground (`&frame=ground`). The warm-white marker is the release start: drag it (or type the position under "Release start") to move the release, and the run plays again from t = 0. With a second run shown, each view's marker moves its own release.
 
 **URL parameters** open the operator page with `?case=maf-20250804&run=1&advanced=1`, and a research view (`research.html`) directly:
-- `research.html?example=v1-wk82&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-wk82-dying` to show a second run beside it (same camera, one colour scale), and `&flare=salt` for the salt flare.
-- `research.html?view=map&example=v1-wk82-weak`: the **Release map** of a storm: every release point around the updraft, for the chosen flare.
+- `research.html?example=v1-texas&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-texas-dying` to show a second run beside it (same camera, one colour scale), and `&flare=salt` for the salt flare.
+- `research.html?view=map&example=v1-texas-weak`: the **Release map** of a storm: every release point around the updraft, for the chosen flare.
 - `research.html?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/research/BUDGET.md`).
 
 ### Command line

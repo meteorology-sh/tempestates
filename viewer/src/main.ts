@@ -6,12 +6,16 @@ import v1Wk82 from "../../examples/v1-wk82.json?raw";
 import v1Wk82Hygro from "../../examples/v1-wk82-hygroscopic.json?raw";
 import v1Wk82Lifecycle from "../../examples/v1-wk82-lifecycle.json?raw";
 import v1Wk82Downdraft from "../../examples/v1-wk82-downdraft.json?raw";
-import v1Wk82Growing from "../../examples/v1-wk82-growing.json?raw";
-import v1Wk82Dying from "../../examples/v1-wk82-dying.json?raw";
-import v1Wk82Elevated from "../../examples/v1-wk82-elevated.json?raw";
-import v1Wk82NoUpdraft from "../../examples/v1-wk82-no-updraft.json?raw";
-import v1Wk82Weak from "../../examples/v1-wk82-weak.json?raw";
-import v1Wk82NewCell from "../../examples/v1-wk82-new-cell.json?raw";
+import v1Texas from "../../examples/v1-texas.json?raw";
+import v1TexasStrong from "../../examples/v1-texas-strong.json?raw";
+import v1TexasNarrow from "../../examples/v1-texas-narrow.json?raw";
+import v1TexasDowndraft from "../../examples/v1-texas-downdraft.json?raw";
+import v1TexasGrowing from "../../examples/v1-texas-growing.json?raw";
+import v1TexasDying from "../../examples/v1-texas-dying.json?raw";
+import v1TexasElevated from "../../examples/v1-texas-elevated.json?raw";
+import v1TexasNoUpdraft from "../../examples/v1-texas-no-updraft.json?raw";
+import v1TexasWeak from "../../examples/v1-texas-weak.json?raw";
+import v1TexasNewCell from "../../examples/v1-texas-new-cell.json?raw";
 import v1Maf20250804 from "../../examples/v1-maf-20250804.json?raw";
 import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
 import { Orbit, Renderer } from "./render";
@@ -29,12 +33,16 @@ const EXAMPLES: Record<string, string> = {
   "v1-wk82-hygroscopic": v1Wk82Hygro,
   "v1-wk82-lifecycle": v1Wk82Lifecycle,
   "v1-wk82-downdraft": v1Wk82Downdraft,
-  "v1-wk82-growing": v1Wk82Growing,
-  "v1-wk82-dying": v1Wk82Dying,
-  "v1-wk82-elevated": v1Wk82Elevated,
-  "v1-wk82-no-updraft": v1Wk82NoUpdraft,
-  "v1-wk82-weak": v1Wk82Weak,
-  "v1-wk82-new-cell": v1Wk82NewCell,
+  "v1-texas": v1Texas,
+  "v1-texas-strong": v1TexasStrong,
+  "v1-texas-narrow": v1TexasNarrow,
+  "v1-texas-downdraft": v1TexasDowndraft,
+  "v1-texas-growing": v1TexasGrowing,
+  "v1-texas-dying": v1TexasDying,
+  "v1-texas-elevated": v1TexasElevated,
+  "v1-texas-no-updraft": v1TexasNoUpdraft,
+  "v1-texas-weak": v1TexasWeak,
+  "v1-texas-new-cell": v1TexasNewCell,
   "v1-maf-20250804": v1Maf20250804,
   "v1-maf-20250804-hrrr": v1Maf20250804Hrrr,
   "v0-baseline": v0Baseline,
@@ -302,8 +310,8 @@ async function main() {
     }
   };
   for (const [key, m] of Object.entries(MODES)) colourSel.add(new Option(m.label, key));
-  // URL parameters open a view directly: ?example=v1-wk82&colour=temperature&t=900, with
-  // &b=v1-wk82-downdraft for a side-by-side run, or
+  // URL parameters open a view directly: ?example=v1-texas&colour=temperature&t=900, with
+  // &b=v1-texas-downdraft for a side-by-side run, or
   // ?view=map&metric=frac_ingested&z=0&y=4&point=42&compare=A:agi.activated_total.m25
   const params = new URLSearchParams(location.search);
   if (params.get("example") && EXAMPLES[params.get("example")!]) exampleSel.value = params.get("example")!;
@@ -1028,8 +1036,8 @@ async function main() {
         drawUpdraftChart(
           $("updraft-chart") as HTMLCanvasElement,
           [
-            { cfg: A.cfg, label: `A · ${SCENARIOS[exampleSel.value]?.label ?? "your run"}` },
-            ...(comparing ? [{ cfg: B.cfg, label: `B · ${SCENARIOS[compareSel.value]?.label ?? "your run"}` }] : []),
+            { cfg: A.cfg, cloudBaseM: A.cloudBase, label: `A · ${SCENARIOS[exampleSel.value]?.label ?? "your run"}` },
+            ...(comparing ? [{ cfg: B.cfg, cloudBaseM: B.cloudBase, label: `B · ${SCENARIOS[compareSel.value]?.label ?? "your run"}` }] : []),
           ],
           A.cur?.time ?? 0,
         );

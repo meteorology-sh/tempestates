@@ -3,6 +3,8 @@
 // separately; and a settings table read from each run's configuration (rows where B
 // differs from A are marked).
 
+import { cloudBaseShare } from "./updraftchart";
+
 export type Scenario = {
   label: string;
   /** One line. */
@@ -11,57 +13,71 @@ export type Scenario = {
   compare: { id: string; why: string }[];
 };
 
-/** Updraft scenarios, all in the Weisman–Klemp (1982) sounding, in menu order. */
+/** Updraft scenarios, in menu order. Speeds and radii come from flights through Texas storms
+ * (docs/research/PARAMETERS.md, "Texas updrafts"); the sounding and wind are still the
+ * Weisman–Klemp (1982) example's. */
 export const SCENARIOS: Record<string, Scenario> = {
-  "v1-wk82": {
-    label: "Steady updraft",
-    note: "An updraft that holds at 20 m/s for the whole run.",
+  "v1-texas": {
+    label: "Typical updraft",
+    note: "Speed and width from flights through Texas storms: 9.1 m/s in the middle of the storm, 2.4 m/s at cloud base.",
     compare: [
-      { id: "v1-wk82-growing", why: "growing cell" },
-      { id: "v1-wk82-dying", why: "dying cell" },
-      { id: "v1-wk82-downdraft", why: "with a downdraft" },
-      { id: "v1-wk82-weak", why: "weak updraft" },
-      { id: "v1-wk82-elevated", why: "elevated" },
+      { id: "v1-texas-weak", why: "weak" },
+      { id: "v1-texas-strong", why: "strong" },
+      { id: "v1-texas-narrow", why: "narrow" },
+      { id: "v1-texas-growing", why: "growing cell" },
+      { id: "v1-texas-dying", why: "dying cell" },
+      { id: "v1-texas-downdraft", why: "with a downdraft" },
+      { id: "v1-texas-elevated", why: "elevated" },
     ],
   },
-  "v1-wk82-weak": {
+  "v1-texas-weak": {
     label: "Weak updraft",
-    note: "2.5 m/s at cloud base, as measured under Texas seeding flights. Move the flare closer to feed it.",
-    compare: [{ id: "v1-wk82", why: "steady updraft" }],
+    note: "0.7 times the typical speed, the lower quartile of Texas seeding flights: 6.4 m/s in the middle of the storm, 1.7 m/s at cloud base.",
+    compare: [{ id: "v1-texas", why: "typical updraft" }, { id: "v1-texas-strong", why: "strong updraft" }],
   },
-  "v1-wk82-growing": {
+  "v1-texas-strong": {
+    label: "Strong updraft",
+    note: "1.9 times the typical speed, the upper quartile of Texas seeding flights: 17.3 m/s in the middle of the storm, 4.5 m/s at cloud base.",
+    compare: [{ id: "v1-texas", why: "typical updraft" }, { id: "v1-texas-weak", why: "weak updraft" }],
+  },
+  "v1-texas-narrow": {
+    label: "Narrow updraft",
+    note: "Typical speed, but a radius of 1 km instead of 1.5 km: close to the width measured inside West Texas clouds.",
+    compare: [{ id: "v1-texas", why: "typical updraft" }],
+  },
+  "v1-texas-growing": {
     label: "Growing cell",
-    note: "The cell is born when the flare is lit: its updraft builds over the first 17 min.",
-    compare: [{ id: "v1-wk82", why: "steady updraft" }, { id: "v1-wk82-dying", why: "dying cell" }],
+    note: "The cell is born when the flare is lit: its updraft builds to the typical speed over the first 17 min.",
+    compare: [{ id: "v1-texas", why: "steady updraft" }, { id: "v1-texas-dying", why: "dying cell" }],
   },
-  "v1-wk82-dying": {
+  "v1-texas-dying": {
     label: "Dying cell",
     note: "The cell is 26 min old when the flare is lit: its updraft fades from 9 min and is gone by 17 min.",
     compare: [
-      { id: "v1-wk82-new-cell", why: "new cell upshear" },
-      { id: "v1-wk82", why: "steady updraft" },
-      { id: "v1-wk82-growing", why: "growing cell" },
+      { id: "v1-texas-new-cell", why: "new cell upshear" },
+      { id: "v1-texas", why: "steady updraft" },
+      { id: "v1-texas-growing", why: "growing cell" },
     ],
   },
-  "v1-wk82-new-cell": {
+  "v1-texas-new-cell": {
     label: "New cell upshear",
     note: "The cell is dying, and a new one is born 5 km upshear when the flare is lit. Light it under the new cell.",
-    compare: [{ id: "v1-wk82-dying", why: "no new cell" }],
+    compare: [{ id: "v1-texas-dying", why: "no new cell" }],
   },
-  "v1-wk82-downdraft": {
+  "v1-texas-downdraft": {
     label: "With a downdraft",
     note: "Adds a downdraft and the outflow it spreads along the ground.",
-    compare: [{ id: "v1-wk82", why: "steady updraft" }],
+    compare: [{ id: "v1-texas", why: "no downdraft" }],
   },
-  "v1-wk82-elevated": {
+  "v1-texas-elevated": {
     label: "Elevated storm",
     note: "The updraft starts 1.5 km up, over a cool layer at the ground. Raise the flare to the updraft floor to feed it.",
-    compare: [{ id: "v1-wk82", why: "ground-fed" }],
+    compare: [{ id: "v1-texas", why: "ground-fed" }],
   },
-  "v1-wk82-no-updraft": {
+  "v1-texas-no-updraft": {
     label: "No updraft",
     note: "No updraft: the plume spreads in the wind alone.",
-    compare: [{ id: "v1-wk82", why: "steady updraft" }],
+    compare: [{ id: "v1-texas", why: "typical updraft" }],
   },
 };
 
@@ -125,7 +141,9 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
     : "";
   const extras = [life, s.downdraft ? "with downdraft and outflow" : "", newCell].filter(Boolean).join(", ");
   const span = s.base ? `from ${km(s.base)} to ${km(s.top)}` : `up to ${km(s.top)}`;
-  rows.push(["Updraft", s.w_max > 0 ? `${s.w_max} m/s peak, ${km(s.updraft_radius)} radius, ${span}; ${extras}` : "none"]);
+  const share = cloudBaseShare(cfg, cloudBaseM ?? s.cloud_base);
+  const atBase = share == null ? "" : ` (${(share * s.w_max).toFixed(1)} m/s at cloud base)`;
+  rows.push(["Updraft", s.w_max > 0 ? `${s.w_max} m/s peak${atBase}, ${km(s.updraft_radius)} radius, ${span}; ${extras}` : "none"]);
   const [u, v] = s.motion ?? [0, 0];
   const sp = Math.hypot(u, v);
   const toward = ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360;

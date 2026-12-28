@@ -1,5 +1,7 @@
-// Peak updraft speed over the run, for A (and B): w_max times the life-cycle factor, the
-// same trapezoid as sim_core::config::Lifecycle::strength. A line at the time on the clock.
+// Updraft speed on the axis over the run, for A (and B): the peak, in the middle of the
+// storm (w_max times the life-cycle factor, the same trapezoid as
+// sim_core::config::Lifecycle::strength), and the speed at cloud base, where the flare is
+// lit. A line at the time on the clock.
 
 import { palette, rgb } from "./palette";
 
@@ -18,13 +20,21 @@ export function wPeak(cfg: any, t: number): number {
   return s.lifecycle ? s.w_max * strength(s.lifecycle, s.lifecycle.age_at_start_s + t) : s.w_max;
 }
 
+/** The share of the peak speed that the updraft has at cloud base (sim_core::flow's sine
+ * profile), or null when the cloud base is not known or there is no updraft there. */
+export function cloudBaseShare(cfg: any, cloudBaseM?: number): number | null {
+  const s = cfg.storm, base = s.base ?? 0;
+  if (!(s.w_max > 0) || cloudBaseM == null || !(cloudBaseM > base && cloudBaseM < s.top)) return null;
+  return Math.sin((Math.PI * (cloudBaseM - base)) / (s.top - base));
+}
+
 /** Peak updraft speed of the new cell at model time `t` s, m/s (sim_core::KinematicStorm::w_peak_new_cell). */
 export function wPeakNewCell(cfg: any, t: number): number {
   const c = cfg.storm.new_cell;
   return c ? c.w_max * strength(c.lifecycle, c.lifecycle.age_at_start_s + t) : 0;
 }
 
-export type ChartRun = { cfg: any; label: string };
+export type ChartRun = { cfg: any; cloudBaseM?: number; label: string };
 
 export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tNow: number): void {
   const dpr = window.devicePixelRatio || 1;
@@ -47,7 +57,7 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
   const px = (t: number) => L + (t / tMax) * (w - L - R);
   const py = (v: number) => h - B - (v / wTop) * (h - T - B);
 
-  // Axes: m/s on the left, minutes along the bottom.
+  // Axes: m/s on the left (the unit is in the chart's title), minutes along the bottom.
   ctx.strokeStyle = rgb(p.hairline);
   ctx.fillStyle = rgb(p["ink-faint"]);
   ctx.lineWidth = 1;
@@ -63,10 +73,9 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     const label = m + 5 > tMax / 60 ? `${m} min` : `${m}`;
     ctx.fillText(label, Math.min(px(m * 60) - 3, w - R - ctx.measureText(label).width), h - 5);
   }
-  ctx.fillText("m/s", 4, T + 2);
 
-  // One line per run: A solid, B dashed; a new cell as a thinner line in the run's colour,
-  // labelled at its end.
+  // One line per run: A solid, B dashed; the speed at cloud base and a new cell as thinner
+  // lines in the run's colour, labelled.
   const curve = (cfg: any, f: (cfg: any, t: number) => number) => {
     ctx.beginPath();
     const n = 200;
@@ -83,6 +92,17 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     ctx.setLineDash(k === 0 ? [] : [5, 4]);
     ctx.lineWidth = 2;
     curve(r.cfg, wPeak);
+    const share = cloudBaseShare(r.cfg, r.cloudBaseM);
+    if (share != null) {
+      ctx.lineWidth = 1;
+      curve(r.cfg, (c, t) => share * wPeak(c, t));
+      if (k === 0) {
+        ctx.fillStyle = colour;
+        // Late in the run, where a growing or a dying cell's line is level.
+        const tl = 0.7 * r.cfg.duration;
+        ctx.fillText("at cloud base", px(tl), py(share * wPeak(r.cfg, tl)) - 5);
+      }
+    }
     if (r.cfg.storm.new_cell) {
       ctx.lineWidth = 1;
       curve(r.cfg, wPeakNewCell);
