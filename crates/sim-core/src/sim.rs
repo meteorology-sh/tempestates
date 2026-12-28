@@ -1103,7 +1103,7 @@ impl<F: Flow> Sim<F> {
                     flank: f(6),
                     not_ingested_below_base: f(7),
                     anvil_base_m: anvil_base,
-                    ever_in_downdraft: dd.then(|| ever_down as f64 / m),
+                    ever_in_downdraft: dd.then_some(ever_down as f64 / m),
                 }
             },
             lifecycle: self.lifecycle_summary(emitted),

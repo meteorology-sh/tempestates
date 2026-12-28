@@ -80,7 +80,7 @@ Validation tests whether the model does what it claims, layer by layer. None of 
 | Well-mixed condition in a stratified turbulent profile | V0 | Density stays uniform within sampling error | Pass (fails without the drift term, as it should) |
 | Shear dependence of `curic2006dispersion` (flank loss under strong low-level directional shear) | V2 | V2 reproduces the direction of the effect; if V0 cannot, that is recorded as a limit | Recorded as a V0/V1 structural limit; stays with V2 |
 | Plume concentrations against `miller2024uav` peaks (up to 1.5 orders above a 1000 cm⁻³ background) | V1 | Predicted range includes the measurement, or the gap is reported | Blocked: no AgI particle number yield |
-| Near-source spread against `hennenberger2023cloudlab` | V0 | Spread compared, gap reported | Engine 1.4 to 8 times wider at 50 s; not tuned |
+| Near-source spread against `henneberger2023seeding` | V0 | Spread compared, gap reported | Engine 1.4 to 8 times wider at 50 s; not tuned |
 | Activated fraction against `miller2025agi` | V1 | Reproduces 0.07 %–1.63 % in the measured range | O24 is 9 to 39 times the field fit; M25 matches by construction |
 | Footprint and arrival time against a B2 seed/no-seed run on the same sounding | V1/V2 | Disagreement reported with a metric; no tuning | Blocked on attribution-epic WP 9 |
 | Replay of recorded Texas burns against radar | V3 | Descriptive overlay; no accept/reject statistic | Not started |
@@ -90,7 +90,7 @@ Validation tests whether the model does what it claims, layer by layer. None of 
 | Check | Tests | Needs | State |
 |---|---|---|---|
 | Cloud-base updraft speed against Texas seeding flights | The strength that decides how fast the agent rises | `twdb1996texarc` | Done: the Midland placeholder is 2.3× too strong; `sweep-v1-maf-20250804-texarc` uses the observed range, and its best release moves 2 km upwind |
-| In-cloud updraft and transit time against Texas operations | Whether the agent can reach the window as fast as the model says | `twdc2000woodley` | Done: the placeholder is faster than the stated 6–7 min minimum; the observed-strength storm is not |
+| In-cloud updraft and transit time against Texas operations | Whether the agent can reach the window as fast as the model says | `woodley2001twdb` | Done: the placeholder is faster than the stated 6–7 min minimum; the observed-strength storm is not |
 | Cloud-base updraft width and how long it lasts | How far from the updraft a release still works, and how soon to release | `huston1991seeded` note (radius 1.5–2 km, not checked against the text); `twdb1996texarc` (one base gone 15 min after seeding began, another seeded for 57 min) | With the reported radius the upright column delivers from nowhere in four of six members: the structural limit below |
 | Ranking in a storm whose updraft responds to shear (a small cloud-resolving run on this machine, Lagrangian parcels released on the same grid) | Where to release when the updraft is as weak and narrow as observed, which the upright column cannot answer | `tools/cm1` (CM1 r21.1) | Done for a mature multicell storm on the Midland sounding (VALIDATION.md, Cloud-resolving check): the fastest release is 1 to 2.5 km from the strongest cloud-base updraft on the inflow side, on the leading edge at two of three times; tempestates matched to it gets the time within 10 % and ranks points with Spearman 0.71–0.85, but picks the axis, delivers from twice the area, and fails once the storm is multicellular. Weak cells (Texas-flight updrafts) did not reach the window at 500 m spacing; testing them needs a 250 m grid (about 3 h per run here) |
 | Time and dilution from a cloud-base release to the −5 to −15 °C levels, by release position, against tracer experiments | The ranking's quantity itself | Literature | Partial: `huston1991seeded` (ice near −10 °C about 15 min after base seeding) bounds arrival from above, and both storms pass; no tracer study reports delivery by release position |
@@ -164,16 +164,15 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 - Klemp and Wilhelmson (1978), idealized 3D storm simulation: no XML full text found, so not added under Oracle's XML-first rule.
 - Thomson (1987), criteria for stochastic particle-trajectory models (the well-mixed condition): closed publisher, no XML; cited only.
 - A parcel-model and microphysics reference for droplet activation and ice nucleation by mode (for example Pruppacher and Klett, a book): cited only.
-- The `xue2017les` full text: closed publisher; note only.
 - **A flare particle number yield**: ice-active nuclei per gram of mixture as a function of temperature, or a measured AgI flare size distribution with its AgI mass fraction. Without it the engine gives activated fractions and an ICE-yield transfer, but no AgI particle concentration, and the `miller2024uav` plume check stays blocked.
-- A burn-time emission profile for a flare, and the burn time and particle output of the two Texas flares. `laroche2017texas` gives only their masses and makers. `stwma2025operations` gives the agent per flare for the South Texas program (5.5 g AgI, 500 g NaCl), but not the total mass or burn time. Texas program reports and the ICE product test reports are listed in Oracle FUTURE_WORK as not obtainable.
+- A burn-time emission profile for a flare, and the burn time and particle output of the two Texas flares. `laroche2017texas` gives only their masses and makers. `stwma2025operations` gives the agent per flare for the South Texas program (5.5 g AgI, 500 g NaCl), but not the total mass or burn time. The Texas program reports and the ICE product test reports could not be obtained.
 - The position and altitude error of a recorded release, to size the dose ensemble's `release_offset_m`. WTWMA records give the UTC minute and position but no altitude (attribution epic §7); the dose examples leave the offset unset. The wind offset's size comes from one HRRR-versus-radiosonde comparison (Midland, 2025-08-04), not from an error study.
 
 ### 11.2 Used, and what each contributes
 
 - `omanovic2024wbf`: the laboratory AgI freezing sigmoid (b = 0.97, k = 0.88, T0 = 263.95 K), an emission of 10⁶ m⁻³ s⁻¹ for 6 min over 400 m legs in three grid boxes, a droplet-limited cap on ice number, and a plume-dilution threshold (ICNC ≥ 0.001 cm⁻³). Stable stratus, not convective.
 - `miller2025agi`: the field activated fraction (0.07 %–1.63 %, −5.1 to −8.3 °C).
-- `miller2024uav`, `hennenberger2023cloudlab`: the Zeus MK2 flare and the CLOUDLAB hover spread.
+- `miller2024uav`, `henneberger2023seeding`: the Zeus MK2 flare and the CLOUDLAB hover spread.
 - `gilbert2016alberta`: the ICE pyrotechnic ice-nucleus yield per gram (CSU cloud chamber).
 - `rosenfeld2010hygroscopic`: the hygroscopic flare's particle number and large-particle shares.
 - `roberts2026ccn`: Houston CCN spectra, the background for the CCN increment. The CCN spectrum, not number alone, controls the cloud-borne response.
@@ -183,24 +182,24 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 - `satrio2026uas`: radar time scales of UAS seeding signatures (median detection 18 min, peak reflectivity 33 min, peak precipitation 36 min, maximum area 42 min, lifetime 51 min), for V3. Winter orographic, expert-judgement attribution.
 - `zhang2021houston`: Morrison versus spectral-bin microphysics for a Houston storm; a caveat for V2 scheme choice.
 - `papaevangelou2026hail`: severe-cell screen inputs; neither CAPE nor shear alone separates the hail response, so there is no default threshold.
-- `curic2006dispersion`: the shear-dependent flank loss; a V2 check. Its Oracle full text has column-scramble artifacts.
+- `curic2006dispersion`: the shear-dependent flank loss; a V2 check.
 - `chen2010highplains`: model downdraft maxima, for scale only.
 - `slocounty2020cloudseeding`: the ICE 150 g flare's burn time (about 4 min) and AgI content (16.2 g), and the fuller CSU chamber table its three-point yield comes from.
 - `stwma2025operations`: Texas daily G/H flare counts, and the agent per flare in the South Texas program (5.5 g AgI; 500 g NaCl).
-- `twdc2000woodley`: Texas program-level flare classes and an order-of-magnitude yield (about 10¹⁴ per gram at −10 °C).
+- `woodley2001twdb`: Texas program-level flare classes and an order-of-magnitude yield (about 10¹⁴ per gram at −10 °C).
 - `bolton1980epth`: saturation vapour pressure (eq. 10) and LCL temperature (eq. 15), as the engine uses them.
 - IGRA v2.2 product description supplement (Oracle note `igra2-product-description-supplement`, no full text): NCEI's surface-parcel LCL (Bolton), LFC, equilibrium level and layer CAPE with temperature, not virtual temperature. It shows the engine's CAPE gap against NCEI is not a virtual-temperature effect.
 
 ### 11.3 Further reading added for later layers
 
-`chen2020parceldns` and `chen2018bridging` (parcel–DNS droplet growth; bulk schemes miss spectrum width), `fuchs2025growth` (in-situ ice growth rates, −5.1 to −8.3 °C), `chen2025snowy` (ensemble design; convective versus stratiform response), `zhang2026selflofting` (seeded plumes self-loft after nucleation, so V0/V1 delivery holds only up to nucleation), `zhang2026aggregation` and `karrer2021aggregation` (aggregation, for V2).
+`chen2020dns` and `chen2018bridging` (parcel–DNS droplet growth; bulk schemes miss spectrum width), `fuchs2025growth` (in-situ ice growth rates, −5.1 to −8.3 °C), `chen2025snowy` (ensemble design; convective versus stratiform response), `zhang2026selflofting` (seeded plumes self-loft after nucleation, so V0/V1 delivery holds only up to nucleation), `zhang2026aggregation` and `karrer2021aggregation` (aggregation, for V2).
 
 ### 11.4 What the literature changed
 
 - `omanovic2024wbf` and `miller2025agi` disagree by one to two orders of magnitude on the activated fraction, so any dose carries a scheme choice; the map carries both.
 - `zhang2026selflofting` supports stopping at nucleation.
 - `papaevangelou2026hail` turned the severe-cell rule into a CAPE and shear screen with user-set thresholds.
-- `hennenberger2023cloudlab` shows the constant-K default is too diffusive near the source, so near-source concentrations are likely underestimated.
+- `henneberger2023seeding` shows the constant-K default is too diffusive near the source, so near-source concentrations are likely underestimated.
 
 ## 12. Open decisions
 
@@ -238,7 +237,7 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #23 | Dose-field view: a tab that draws a dose file by field, time, and member, with the spread and the badge; the browser check reads a cell against the file. A dose example on the HRRR Midland case with three Texas G flares (the epic's B1 path). Peak ice-nucleus and particle concentrations over layers in each cell |
 | #24 | Release ranking: the half-delivery time, per-member values in maps, `near_best.*` shares, the map opening on the ranking; a 500 m Midland map around the best point; the plan refocused on validating where to release |
 | #25 | Updraft at the release point (`w_at_release_m_s`); a Midland map with the cloud-base updraft observed on Texas seeding flights, which moves the best release 2 km upwind; validation plan updated with the literature found |
-| #26 | Woodley (2000) transit check; a Midland map with the 1.5–2 km updraft radius, where the upright column fails; the cloud-resolving check made the next step |
+| #26 | Woodley (2001) transit check; a Midland map with the 1.5–2 km updraft radius, where the upright column fails; the cloud-resolving check made the next step |
 | #27 | Viewer language: concise technical English that says what each thing is (Hermes) |
 | #28 | Engine notes in map and dose files in the same style; `severe_screen` "unset" |
 | #29 | Viewer colours: the Petrichor brand palette, with ramps derived from it and checked for colour-vision deficiency and contrast (Hermes); spread dots that contrast with their cell |
