@@ -160,6 +160,10 @@ body {
   flex: 1;
 }
 
+.strip-profile {
+  flex: 0 0 250px;
+}
+
 .updraft-chart {
   display: block;
   flex: 1;
