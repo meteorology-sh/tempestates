@@ -4,6 +4,8 @@ Status of the checks in the plan's validation table (`docs/research/PLAN.md` §6
 
 The seeding band changed from −5 to −15 °C to −5 to −18 °C in #48 (research/PARAMETERS.md). Golden files, example maps, dose fields and operator answers were regenerated then; numbers quoted in the sections below that come from earlier PRs use the old band unless they say otherwise.
 
+The lifted parcel was corrected after a check against the literature on 2026-12-28 (The lifted parcel, below): CAPE falls by about 14 % in `v1-wk82` and `v1-maf-20250804`, and the seeding band on the updraft axis moves down by up to 115 m. Golden files, example maps, dose fields and operator answers were regenerated. The CM1 comparison and the run-by-run numbers from earlier PRs were not rerun.
+
 ## V0: transport
 
 | Check | Test | Result |
@@ -90,7 +92,7 @@ The particle count is converged to about 2 %. The cube size is not a numerical d
 | Check | Test | Result |
 |---|---|---|
 | Critical supersaturation is the top of the full Köhler curve | `droplet::critical_supersaturation_is_the_top_of_the_koehler_curve` | Within 6 % for κ 0.3 to 1.1 and 0.04 to 0.3 µm |
-| Background returns the measured CCN; mean critical diameters and κ match the paper's text | `droplet::texas_background_returns_the_measured_ccn_and_the_papers_diameters` | 178, 44.8 and 37.1 nm (paper: 181, 45, 37); κ 1.51 at 0.04 % (paper: 1.5 ± 0.4) |
+| Background returns the measured CCN; mean critical diameters and κ match the paper's text | `droplet::texas_background_returns_the_measured_ccn_and_the_papers_diameters` | 178, 44.8 and 37.1 nm (paper: 181, 45, 37); κ 1.51 at 0.04 % (paper, from the same fitted modes: 1.4 ± 0.3) |
 | Flare sizes match a share not used to build them | `droplet::flare_spectra_match_the_published_shares` | 1.14 × 10⁻⁵ larger than 5 µm (paper: about 10⁻⁵) |
 | An almost empty parcel cools at the dry adiabatic rate | `droplet::an_almost_empty_parcel_follows_the_dry_adiabat` | Within 0.05 K over 2 km |
 | Height step | `droplet::parcel_converges_with_the_step` | Peak supersaturation within 0.7 % of a step ten times finer |
@@ -100,22 +102,24 @@ The particle count is converged to about 2 %. The cube size is not a numerical d
 
 | Region | Peak supersaturation | Droplets | Peak with mass accommodation 0.06 |
 |---|---|---|---|
-| Marine | 0.65–0.70 | 0.80–1.50 | 0.84–0.92 |
-| Rural Inland | 0.75–0.82 | 0.81–1.36 | 1.00–1.03 |
-| Houston Ship Channel | 0.82–0.88 | 0.78–1.06 | 1.04–1.22 |
-| W. A. Parish plume, 4.5 h | 1.00–1.12 | 0.48–0.95 | 1.29–1.62 |
+| Marine | 0.65–0.70 | 0.80–1.49 | 0.83–0.92 |
+| Rural Inland | 0.78–0.82 | 0.81–1.35 | 1.00–1.07 |
+| Houston Ship Channel | 0.82–0.94 | 0.46–1.05 | 1.04–1.34 |
+| W. A. Parish plume, 4.5 h | 1.00–1.13 | 0.43–0.95 | 1.30–1.66 |
 
 The coefficient alone moves the peak by 20 to 45 %, and neither value fits all four regions. It stays at 1 and is not tuned.
+
+Outside the measured sizes κ follows the paper's limits (0.16 for particles below about 30 nm, 1.2 from about 200 nm). They matter only above about 0.8 % supersaturation, in updrafts of 10 m/s and more. Against holding κ constant there, Rural Inland comes closer to the paper's parcel and the two plumes move away from it, to 0.46 and 0.43 at 30 m/s. The paper's plume counts cannot all come from its own Table 4: it plots 13,000 droplets per cm³ for the W. A. Parish plume, whose modes hold 11,893 particles.
 
 **What it says about salt flares.** Droplets with the flare over droplets without it, at 1 m/s and κ 0.6, by flare particles per cm³ at cloud base:
 
 | Flare | Background | 1 | 10 | 100 | 1000 |
 |---|---|---|---|---|---|
-| `sa-hygroscopic-1kg` | Marine | 1.001 | 1.013 | 1.064 | 1.88 |
-| | Rural Inland | 1.000 | 1.001 | 1.021 | 1.74 |
+| `sa-hygroscopic-1kg` | Marine | 1.001 | 1.013 | 1.058 | 1.88 |
+| | Rural Inland | 1.000 | 1.001 | 1.021 | 1.75 |
 | | W. A. Parish plume | 1.000 | 0.996 | 0.964 | 0.81 |
-| `ice-hygroscopic-1kg` | Marine | 1.001 | 1.009 | 0.966 | 3.15 |
-| | Rural Inland | 0.999 | 0.986 | 0.921 | 2.84 |
+| `ice-hygroscopic-1kg` | Marine | 1.001 | 1.003 | 0.960 | 3.16 |
+| | Rural Inland | 0.999 | 0.986 | 0.921 | 2.86 |
 | | W. A. Parish plume | 0.998 | 0.983 | 0.836 | 0.88 |
 
 - In `v1-wk82-hygroscopic`, two flares reach cloud base at 3.8 (median) and 8.2 (p90) particles per cm³. The droplet number changes by less than 0.1 %. `rosenfeld2010hygroscopic` reached the same conclusion for its flight, from a tracer.
@@ -143,7 +147,7 @@ Particle-count convergence for a release at 4 km east, 600 m (`v1-wk82` otherwis
 
 At the 1 000 particles of the example sweep the peak is about 15 % high and the mean about 8 % high. Every particle at this point went colder than −10.5 °C, so its yield is the held value.
 
-In `v1-wk82` (20 000 particles, release at 4 km west and 1 km south, 700 m), the count is 1.13 × 10¹³ nuclei per gram emitted. 97 % of that comes from particles held at the −10.5 °C value. At 30 min the peak is 388 /L in a 500 m cell (158 particles) and the nucleus-weighted mean is 146 /L. For scale, the Texas conceptual model aims for about 100 /L; that is not a check.
+In `v1-wk82` (20 000 particles, release at 4 km west and 1 km south, 700 m), the count is 1.13 × 10¹³ nuclei per gram emitted. 97 % of that comes from particles held at the −10.5 °C value. At 30 min the peak is 388 /L in a 500 m cell (158 particles) and the nucleus-weighted mean is 147 /L. For scale, the Texas conceptual model aims for about 100 /L; that is not a check.
 
 ## Response map (WP 4)
 
@@ -154,7 +158,7 @@ In `v1-wk82` (20 000 particles, release at 4 km west and 1 km south, 700 m), the
 | A member's storm is shared by every point; members differ; factors stay in range | `sweep::members_share_perturbations_across_points_and_stay_in_range` | Pass |
 | Statistics with undefined values | `sweep::statistics_handle_missing_values` | Mean, sample sd, min, max, and `n` correct; all-undefined metrics omitted |
 | Near and far releases separate | `sweep::v0_sweep_has_no_v1_metrics_and_separates_near_from_far` | A release 2 km from the axis is mostly ingested; one 40 km away never is |
-| WK82 sounding against the paper's stated buoyancy | `v1::wk82_sounding_matches_the_papers_stated_buoyancy` | `weisman1982` p. 506 gives, for q_v0 = 11–16 g/kg, 0.5–3 °C negative buoyancy at cloud base, 4–10 °C at 500 mb, and a positive area of about 1000–3500 m²/s². With q_v0 = 14 g/kg the engine gives −1.86 K at cloud base (999 m), +7.19 K at 500 hPa (5687 m), and CAPE 2042 J/kg (temperature-based, no virtual-temperature correction). All three inside |
+| WK82 sounding against the paper's stated buoyancy | `v1::wk82_sounding_matches_the_papers_stated_buoyancy` | `weisman1982` p. 506 gives, for q_v0 = 11–16 g/kg, 0.5–3 °C negative buoyancy at cloud base, 4–10 °C at 500 mb, and a positive area of about 1000–3500 m²/s². With q_v0 = 14 g/kg the engine gives −1.86 K at cloud base (999 m), +6.75 K at 500 hPa (5687 m), and CAPE 1747 J/kg (temperature-based, no virtual-temperature correction). All three inside |
 
 | Committed example maps are current | `sweep::committed_example_maps_are_current` | For each of the four maps: spec, environment, and notes equal; five points recomputed (one on the last plane, so the last cloud age is covered, and one at the east edge) match the stored mean and sd |
 | Release points are storm-relative; exported configs read back equal | `sweep::release_points_are_relative_to_the_storm_centre` | Pass. Until #22 the sweep added the storm's starting centre to a position the engine also offsets by it; every example starts the storm at the origin, so no map changed |
@@ -207,9 +211,9 @@ Not yet checked: footprint and arrival against a B2 run (WP 8), and that B1 can 
 
 **In-cloud updraft and transit time against Texas operations.** Woodley (2001, §14.4, `woodley2001twdb`) gives updrafts in developing cumulus of 5 to 10 m/s and about 4 km from cloud base to the supercooled top, so that "even with the more vigorous clouds, at least six to seven minutes will be required to transport the seeding agent from below base to the supercooled regions". At Midland the placeholder updraft is 11.8 m/s at cloud base and 19 to 20 m/s through the window (3 to 4.7 km above base on the core), and half the flare reaches the window in 2.8 to 4.0 min from the best point: faster than that minimum, so the placeholder fails. The observed-strength storm (peak 4.2 to 8.6 m/s) takes 8.4 to 14.3 min and passes. Woodley's minimum is itself an estimate from the updraft range, not a measured transit, so this check and the TEXARC one rest on the same kind of evidence: what flight crews saw under Texas seeding targets.
 
-**An upright column in shear.** With the observed strength and the 1.5–2 km radius reported by Huston et al. (1991), the upright column blows nearly all the agent out before it reaches the window, from every release point in four of six members (PARAMETERS.md). Real seeded congestus do carry tracer aloft within about 10 min (the `huston1991seeded` note reports SF6 detected aloft 4 to 11 min after base release; not checked against the paper), so here the model fails a qualitative check, and the failure is structural: a weak updraft in shear tilts, and the model's column cannot. Where to release in this regime has to come from a storm whose updraft responds to shear (Cloud-resolving check, below).
+**An upright column in shear.** With the observed strength and the 1.5–2 km radius reported by Huston et al. (1991), the upright column blows nearly all the agent out before it reaches the window, from every release point in four of six members (PARAMETERS.md). Real seeded congestus do carry tracer aloft within about 10 min (`huston1991seeded` §4a: SF6 reached the −1 °C level 4 to 8 min after base release and the upper aircraft after 8 to 11 min), so here the model fails a qualitative check, and the failure is structural: a weak updraft in shear tilts, and the model's column cannot. Where to release in this regime has to come from a storm whose updraft responds to shear (Cloud-resolving check, below).
 
-**Time from cloud base to the window.** Huston et al. (1991, abstract; `huston1991seeded` note) saw ice near −10 °C about 15 min after base seeding began in a Great Plains cumulus congestus. Ice must form and grow before it is seen, so this bounds the agent's arrival from above; the placeholder (3 to 4 min) and observed-strength (8 to 14 min) storms both pass it, so it does not discriminate.
+**Time from cloud base to the window.** Huston et al. (1991, abstract; `huston1991seeded`) saw ice near −10 °C about 15 min after base seeding began in a Great Plains cumulus congestus. Ice must form and grow before it is seen, so this bounds the agent's arrival from above; the placeholder (3 to 4 min) and observed-strength (8 to 14 min) storms both pass it, so it does not discriminate.
 
 **What that robustness does not show.** All members share the prescribed Gaussian updraft, so they agree because the shape is the same, not because the shape is right. The ranking is not validated until the checks in PLAN.md §6 that use observations pass.
 
@@ -281,7 +285,7 @@ On the archived Midland, Texas sounding of 2025-08-04 00 UTC (`crates/data-prep/
 | Hypsometric height fill | `hypsometric_heights_match_the_reported_ones` | Filling every height from the surface up and comparing with the reported ones: worst 1.8 m over 135 levels to 16 km |
 | Engine pressure against reported pressure | `conversion_keeps_pressure_levels_and_is_hydrostatic`; `data-prep igra2-list` | 0.18 hPa at worst on the test sounding; 0.14 hPa median, 0.44 hPa worst over the 89 soundings |
 | Engine cloud base against NCEI's LCL | `engine_diagnostics_against_ncei`; `igra2-list` | 2773 m against 2761 m; over the 89 soundings a median of +3 m (−46 to +27 m) |
-| Engine CAPE against NCEI's CAPE | same | **Lower; cause not identified; not tuned.** 2194 against 2386 J/kg (0.92). Over the 89 soundings the ratio has a median of 0.91 (0.81 to 1.00 where NCEI's CAPE is at least 1000 J/kg; lower ratios only where CAPE is a few hundred J/kg or less). NCEI's method (IGRA v2.2 product description supplement; Oracle note `igra2-product-description-supplement`) is close to the engine's: a surface parcel, LCL temperature from Bolton (1980), and layer CAPE g·H·(T_parcel − T_env)/T_env with temperature, not virtual temperature, from the LFC to the equilibrium level. So virtual temperature does not explain the gap. The supplement does not say which pseudo-adiabat it uses, and that choice alone can move CAPE by several percent |
+| Engine CAPE against NCEI's CAPE | same | **Lower, and the cause is found.** 1887 against 2386 J/kg (0.79). Over the 66 soundings of the 89 with an NCEI CAPE of at least 1000 J/kg the ratio has a median of 0.78 (0.72 to 0.88). NCEI's method (IGRA v2.2 product description supplement; Oracle note `igra2-product-description-supplement`) is a surface parcel with Bolton's LCL, temperature rather than virtual temperature, and a pseudo-adiabatic lapse rate applied in height over each reported layer. Applying that method to the same soundings gives a median of 0.98 of NCEI's CAPE; Bolton's eq. 43 gives 0.80. The engine follows Bolton (The lifted parcel, below) |
 | The committed example is what the documented command makes | `committed_example_is_reproduced_from_the_sounding` | Byte-identical |
 | Texas release rule | `texas_release_is_at_cloud_base_on_the_leading_edge` | At cloud base, on the motion line, inside 1.524 m/s and within 20 m of its edge; platform moving with the storm |
 
@@ -300,7 +304,7 @@ At the HRRR grid point nearest the Midland radiosonde (1.1 km away), for the sam
 | Rotation direction against the radiosonde | `the_rotation_sign_fits_the_radiosonde_better_than_its_reverse` | Wind rms 1.92 m/s as rotated against 2.20 m/s turned the other way (500 m to 12 km) |
 | Levels below the model surface; hydrostatic consistency | `conversion_drops_levels_below_the_model_surface_and_is_hydrostatic` | 5 levels below the 913.7 hPa surface left out; engine pressure within 0.19 hPa of HRRR's levels |
 | Against the radiosonde, 500 m to 12 km above ground (86 radiosonde levels) | `hrrr_against_the_midland_radiosonde` | Analysis: temperature rms 0.38 K, vector wind rms 1.92 m/s. 6 h forecast: 0.52 K, 3.13 m/s |
-| Surface parcel | same | **Where they part.** Surface dew point 14.9 °C (radiosonde) against 11.4 °C (HRRR's 2 m); temperature within 0.2 K. The engine's cloud base is 3171 m on HRRR against 2773 m, and CAPE 584 against 2194 J/kg. Reported, not adjusted |
+| Surface parcel | same | **Where they part.** Surface dew point 14.9 °C (radiosonde) against 11.4 °C (HRRR's 2 m); temperature within 0.2 K. The engine's cloud base is 3171 m on HRRR against 2773 m, and CAPE 566 against 1887 J/kg. Reported, not adjusted |
 
 ### What `v1-maf-20250804-hrrr` says
 
@@ -320,11 +324,24 @@ The fourfold CAPE gap does not reach the plume here. In V1 the updraft is prescr
 |---|---|---|
 | Saturation vapour pressure | `thermo::tests::saturation_vapour_pressure_reference_values` | 6.112 hPa at 0 °C; 23.37 hPa at 20 °C |
 | Moist adiabatic lapse rate | `thermo::tests::moist_lapse_rate_textbook_value` | About 4.3 K/km at 1000 hPa and 20 °C |
+| Lifted parcel keeps Bolton's equivalent potential temperature | `thermo::tests::parcel_keeps_boltons_equivalent_potential_temperature` | Within 0.3 K of eq. 43 (its stated accuracy) from cloud base to 14 km for three soundings |
 | LCL | `thermo::tests::lcl_follows_the_dew_point_depression` | Within 10 % of 125 m per kelvin of dew-point depression |
 | Parcel lapse rates | `thermo::tests::parcel_is_dry_adiabatic_below_lcl_and_moist_above` | 9.76 ± 0.3 K/km below the LCL |
 | On-axis release inside the window | `v1::release_on_axis_inside_the_window_is_in_it_at_once` | All particles in the window at the first step |
 | No updraft, no cloud | `v1::no_updraft_means_no_cloud_and_no_activation` | No window time, no activation |
 | Activated fraction against `miller2025agi` (plan §6) | `thermo::tests::agi_schemes`, `v1::activation_is_bounded_and_the_schemes_disagree` | **Not reproduced by O24.** Inside the measured −8.3 to −5.1 °C range, O24 gives 2.6 %–30 % against measured medians of 0.07 %–1.63 %: 9 to 39 times the M25 field fit. M25 reproduces the field range by construction, so it is not an independent check. The gap is reported, not tuned away |
+
+### The lifted parcel
+
+The pseudo-adiabatic lapse rate in height assumes a parcel in hydrostatic balance with itself. A buoyant parcel sits in colder, denser air, so pressure falls faster with height than that, and stepping the lapse rate in height leaves the parcel too warm. Until 2026-12-28 the engine did so, with a constant latent heat, and drifted up to 4.7 K above Bolton's equivalent potential temperature (WK82 sounding, 16 g/kg). It now steps in ln p with the latent heat of Bolton's eq. 2, and holds eq. 43 within 0.3 K.
+
+| | CAPE before / now, J/kg | −5 °C on the axis, m | −18 °C on the axis, m |
+|---|---|---|---|
+| `v1-wk82` | 2042 / 1747 | 5524 / 5455 | 7562 / 7447 |
+| `v1-maf-20250804` | 2194 / 1887 | 5813 / 5768 | 7931 / 7853 |
+| `v1-maf-20250804-hrrr` | 584 / 566 | 5272 / 5264 | 7340 / 7329 |
+
+The release points in the two example answers do not change.
 
 ### What `v1-wk82` says, and how far to trust it
 

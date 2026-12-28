@@ -60,7 +60,7 @@ pub const FLARES: &[FlareType] = &[
         label: "ICE 150 g burn-in-place glaciogenic pyrotechnic (Ice Crystal Engineering)",
         agent: Agent::Agi,
         mass_g: 150.0,
-        burn_s: Some([240.0, 240.0]),
+        burn_s: Some([180.0, 270.0]),
         active_mass_fraction: None,
         agi_g: Some(16.2),
         particles_per_g: None,
@@ -69,9 +69,11 @@ pub const FLARES: &[FlareType] = &[
         ice_yield_formulation: true,
         source: "gilbert2016alberta: 150 gram glaciogenic pyrotechnics burned on the wings; \
                  ice-nucleus yield per gram in its Table 2 (DeMott 1999). \
-                 slocounty2020cloudseeding: the ICE 150 g flare burns for approximately four \
+                 slocounty2020cloudseeding: the ICE 150 g flare burns for approximately 3-4 \
                  minutes (at ground sites); the 150 g includes all components, of which 16.2 g \
-                 is silver iodide; the same CSU chamber yields in its Table 3-2",
+                 is silver iodide; the same CSU chamber yields in its Table 3-2. \
+                 tessendorf2019snowie: burn-in-place flares with the same 16.2 g burn for about \
+                 4.5 min on an aircraft",
     },
     FlareType {
         id: "sa-hygroscopic-1kg",

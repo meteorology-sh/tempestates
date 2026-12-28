@@ -1,6 +1,6 @@
 # CM1 release-ranking check
 
-A cloud-resolving check of where to release a flare. CM1 (release 21.1, MIT licence) simulates a storm on a tempestates example's sounding, and passive parcels released on a lattice around the storm measure how fast each release point delivers agent to the −5 to −15 °C window. `analyze.py` ranks the lattice the way `sim-core` ranks a response map, so the two answers can be compared point for point.
+A cloud-resolving check of where to release a flare. CM1 (release 21.1, MIT licence) simulates a storm on a tempestates example's sounding, and passive parcels released on a lattice around the storm measure how fast each release point delivers agent to the example's seeding band (`window_c`; −5 to −15 °C in the committed results, −5 to −18 °C in the examples since #48). `analyze.py` ranks the lattice the way `sim-core` ranks a response map, so the two answers can be compared point for point.
 
 The CM1 updraft is dynamically consistent with the sounding: its strength, width, and tilt in shear come from the model physics. The tempestates storm prescribes all three.
 
