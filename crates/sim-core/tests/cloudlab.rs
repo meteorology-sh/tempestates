@@ -1,5 +1,5 @@
 //! Near-source plume spread against the CLOUDLAB clear-sky dispersion experiment
-//! (`hennenberger2023cloudlab`, 25 March 2022): the seeding UAV hovered 500 m above the
+//! (`henneberger2023seeding`, 25 March 2022): the seeding UAV hovered 500 m above the
 //! main site while two flares burned one after the other for 6 min each, in a 7 m/s
 //! wind. At 350 m downwind (50 s after emission) "the mean horizontal dispersion of the
 //! plume was around 50 m ..., though in single transects, the plume widths were smaller

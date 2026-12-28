@@ -13,7 +13,7 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `duration` | 1200 s (V0), 1800 s (V1) | V1 runs longer so the plume reaches the window; median time to it is about 22 min in `v1-wk82` |
 | `particles` | 20000 | Sampling error of a fraction is about 0.003; interactive budget not yet measured |
 | `source.burn_duration` | 330 s | Inside the 5–6 min burn of one Zeus MK2 flare (`miller2024uav`); `omanovic2024wbf` models one flare as 6 min (full text) |
-| `source.mass_g` | 200 g | Mass of material in one Zeus MK2 flare, about 10 % of it ice-active (`miller2024uav`; `hennenberger2023cloudlab`: "a single flare burns 200 g of material ... over 5–6 min"). The activated fractions do not use it. The ice-nucleus count does, as grams of pyrotechnic, the basis of the ICE yield |
+| `source.mass_g` | 200 g | Mass of material in one Zeus MK2 flare, about 10 % of it ice-active (`miller2024uav`; `henneberger2023seeding`: "a single flare burns 200 g of material ... over 5–6 min"). The activated fractions do not use it. The ice-nucleus count does, as grams of pyrotechnic, the basis of the ICE yield |
 | `source.agent` | `agi` | Activation is computed only for `agi`; `hygroscopic` gets delivery, window timing, and (with a flare type) particle number concentrations |
 | `source.flare` | `zeus-mk2` (V1 examples) | Catalogue id; see Flare types. Absent in `v0-baseline` |
 | `source.position` | (−4000, −1000, 1200) m in V0; (−4000, −1000, 700) m in V1 | Unsourced input. Both are about 300 m below cloud base |
@@ -25,7 +25,7 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `storm.w_max` | 20 m/s | Unsourced input. `tuftedal2024houston` reports early-stage echo-top ascent of about 5 m/s in Houston cells (full text); that is an ascent rate of the echo top, not a peak updraft, so it is not used here |
 | `storm.ingest_w_threshold` | 1 m/s | Unsourced input. Defines "ingested", and in V1 "in cloud" above cloud base. Provisional |
 | `wind` | three levels | Unsourced placeholder; to be replaced by a sounding (HRRR, V3) |
-| `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`hennenberger2023cloudlab`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
+| `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`henneberger2023seeding`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
 
 ## Downdraft, outflow pool, and sinks (`storm.downdraft`, examples `v1-wk82-downdraft` and `sweep-v1-wk82-downdraft`)
 
@@ -108,7 +108,7 @@ Optional. Without it the updraft is steady. With it, the whole updraft field (`w
 | Parameter | Value | Source |
 |---|---|---|
 | Storm and sounding | `v1-wk82` | As above |
-| `releases` | Three Zeus MK2 flares (200 g, 330 s burn) at t = 0, 360 and 720 s, each 4 km west and 1 km south of the storm centre at 700 m | Flare mass and burn from the catalogue (`miller2024uav`, `hennenberger2023cloudlab`); the sequence and position are placeholders |
+| `releases` | Three Zeus MK2 flares (200 g, 330 s burn) at t = 0, 360 and 720 s, each 4 km west and 1 km south of the storm centre at 700 m | Flare mass and burn from the catalogue (`miller2024uav`, `henneberger2023seeding`); the sequence and position are placeholders |
 | `grid` | 1 km cells, ±20 km | Unsourced input |
 | `layer_m` | 500 m (default) | Numerical choice, the run summary's `concentration_cell_m`. With 1 km cells, the peak concentration is a mean over 0.5 km³ |
 | `output_every_s` | 120 | Unsourced input |
@@ -144,7 +144,7 @@ A config names its flare with `source.flare`. Validation then requires the agent
 
 | Id | Agent | Mass per flare | Burn | Other numbers | Source (full text in Oracle) |
 |---|---|---|---|---|---|
-| `zeus-mk2` | AgI | 200 g | 5–6 min | Around 20 g (10 %) ice-active | `miller2024uav`; `hennenberger2023cloudlab` |
+| `zeus-mk2` | AgI | 200 g | 5–6 min | Around 20 g (10 %) ice-active | `miller2024uav`; `henneberger2023seeding` |
 | `ice-bip-150` | AgI | 150 g, of which 16.2 g silver iodide | About 4 min | The ICE ice-nucleus yield was measured on this formulation, so no transfer is flagged. The burn time is from ground sites in a California program; the same flare is burned on wing racks | `gilbert2016alberta`; `slocounty2020cloudseeding` |
 | `twma-agi-27` | AgI | 27 g | Not given | Burn-in-place on wing racks. Texas practice: cloud-base seeding only, a flare lit when the pilot meets an updraft of at least 300 ft/min (1.5 m/s), along the updraft's leading edge | `laroche2017texas` (the 2016 Texas programs) |
 | `ice-hygroscopic-1kg` | Hygroscopic | 1000 g | Not given | Made by Ice Crystal Engineering (a burn-in-place 1000 g hygroscopic flare is one of its three products, `slocounty2020cloudseeding`); salt content not given. No particle number: the `sa-hygroscopic-1kg` numbers are for another flare, so a run with this flare reports no concentrations and cannot carry a `background_ccn` comparison | `laroche2017texas` (the 2016 Texas programs) |
@@ -155,8 +155,8 @@ A config names its flare with `source.flare`. Validation then requires the agent
 Not in the catalogue, and why:
 - **The ICE 20 g ejectable flare** (`gilbert2016alberta`): it falls while burning, and the engine has no falling source.
 - **A burn-time profile:** emission is uniform over the burn. No source gives a profile. `chen2024agi` vented the first 20 s of a roughly 90 s test-flare burn before sampling, "after the burning stabilized"; that is a sampling choice, not a profile.
-- **A size distribution for AgI flares:** `chen2024agi` gives a 52 nm mode at 70 m/s and a 90 nm size for full activity, but no number per gram. No Texas source gives one either (`twdc2000woodley`, `stwma2025operations`).
-- **Program-level flare classes** (`twdc2000woodley`, a 2000 Texas Water Development Board assessment): hygroscopic flares "about 1 kilogram mass, and comprised largely of calcium chloride (CaCl) or potassium chloride (KCl)"; burn-in-place AgI flares "from 40 grams up to 150 grams"; "The industry standard for ejectable pyrotechnics is 20 grams". These are classes, not particular flares.
+- **A size distribution for AgI flares:** `chen2024agi` gives a 52 nm mode at 70 m/s and a 90 nm size for full activity, but no number per gram. No Texas source gives one either (`woodley2001twdb`, `stwma2025operations`).
+- **Program-level flare classes** (`woodley2001twdb`, a 2001 Texas Water Development Board assessment): hygroscopic flares "about 1 kilogram mass, and comprised largely of calcium chloride (CaCl) or potassium chloride (KCl)"; burn-in-place AgI flares "from 40 grams up to 150 grams"; "The industry standard for ejectable pyrotechnics is 20 grams". These are classes, not particular flares.
 
 ### Example `v1-wk82-hygroscopic`
 
@@ -199,17 +199,17 @@ Different clouds and releases, so none of this is a check. The best release in `
 |---|---|---|
 | ICE pyrotechnic yield | 1.04 × 10¹¹ g⁻¹ at −4.0 °C; 6.00 × 10¹² g⁻¹ at −6.3 °C; 3.07 × 10¹³ g⁻¹ at −10.5 °C, per gram of pyrotechnic | `gilbert2016alberta` Table 2, citing DeMott (1999): CSU isothermal cloud chamber, LWC 1.5 g m⁻³, Ice Crystal Engineering glaciogenic pyrotechnic. DeMott (1999) itself is not obtainable (Oracle FUTURE_WORK). The same three values are rows of the fuller CSU table for the ICE flare in `slocounty2020cloudseeding` Table 3-2 (corrected yield per gram of pyrotechnic) |
 | The fuller table | Nine rows at LWC 1.5 g m⁻³ from −3.8 to −10.5 °C, including a repeat at −10.5 °C (2.91 × 10¹³) and rows at −4.2, −4.3, −6.1 and −6.4 °C | `slocounty2020cloudseeding` Table 3-2. Not used by the engine: the rows between −6.1 and −6.4 °C are not monotone (6.62, 6.00, 6.85 × 10¹²), and the three-point table is what the earlier source gives. Against the other rows, the three-point interpolation reads 0.64 to 1.06 of the measured yield, lowest at −6.1 °C (`flares::three_point_yield_against_the_full_chamber_table`) |
-| Order-of-magnitude check | "about 10¹⁴ ice nuclei per gram of formulation at −10 °C" for AgI flares in general | `twdc2000woodley`. The ICE value at −10.5 °C is 3.07 × 10¹³, a factor of about 3 lower |
+| Order-of-magnitude check | "about 10¹⁴ ice nuclei per gram of formulation at −10 °C" for AgI flares in general | `woodley2001twdb`. The ICE value at −10.5 °C is 3.07 × 10¹³, a factor of about 3 lower |
 | Activation time (T90) | 4.32, 1.12, 0.73 min at the same temperatures | Same table. Not applied: the engine counts the full yield at once |
 | Between the measured temperatures | Log-linear in yield | Numerical choice |
 | Colder than −10.5 °C | Held at 3.07 × 10¹³ g⁻¹ | Not extrapolated upward; the share of nuclei held there is reported |
-| Warmer than −4.0 °C | Zero | AgI is ice-active below about −5 °C (`hennenberger2023cloudlab`). The fuller CSU table has one warmer row, 4.18 × 10¹⁰ g⁻¹ at −3.8 °C (`slocounty2020cloudseeding`), so this undercounts a little there. The share of mass in cloud below 0 °C that never got colder than −4.0 °C is reported |
+| Warmer than −4.0 °C | Zero | AgI is ice-active below about −5 °C (`henneberger2023seeding`). The fuller CSU table has one warmer row, 4.18 × 10¹⁰ g⁻¹ at −3.8 °C (`slocounty2020cloudseeding`), so this undercounts a little there. The share of mass in cloud below 0 °C that never got colder than −4.0 °C is reported |
 | `concentration_cell_m` | 500 m | Numerical choice: small against a 3 km updraft radius, large enough to hold many particles. The peak depends on it, so every output reports it with the particle count in the peak cell |
 
 What these numbers are and are not:
 - **A formulation transfer** unless `source.flare` is `ice-bip-150`. The yield was measured for the ICE pyrotechnic. The examples use `zeus-mk2`, a different formulation, and the summary says so (`formulation_transfer`). No per-gram yield for the MK2 is in Oracle.
 - **An upper bound on seeded ice number.** Each particle carries mass × yield at its coldest in-cloud temperature. The nuclei then stay with the particle, with no activation time, growth, fallout, or scavenging. The median in-window time in `v1-wk82` is about 106 s, against a T90 of 0.7–4.3 min in the chamber.
-- **Not a particle number concentration.** This is ice nuclei, not total aerosol, so the `miller2024uav` and `hennenberger2023cloudlab` plume peaks (10⁴ cm⁻³ in POPS at 350 m downwind) cannot be compared with it. Neither source gives a number emission rate.
+- **Not a particle number concentration.** This is ice nuclei, not total aerosol, so the `miller2024uav` and `henneberger2023seeding` plume peaks (10⁴ cm⁻³ in POPS at 350 m downwind) cannot be compared with it. Neither source gives a number emission rate.
 - **Scale for reading it.** The Texas conceptual model aims for about 100 ice nuclei per litre (the "dynamic mode"), and the dual-seeding sample averaged about 55 per litre (`ruizcolumbie2012dual`). That is context, not a check.
 
 ## Observed sounding (`v1-maf-20250804`, `sweep-v1-maf-20250804`)
@@ -321,6 +321,6 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 - **No AgI particle number yield.** Oracle has no sourced number of particles per gram, or per second, of a glaciogenic flare mixture (the hygroscopic flare has one). Ice-nucleus numbers come from the ICE chamber yield above, a transfer from another formulation. Total particle number concentrations, and the `miller2024uav` plume-peak check, still wait on a number yield or a size distribution plus composition. `omanovic2024wbf` sidesteps this with a volumetric emission rate of 10⁶ particles m⁻³ s⁻¹ in three 130 m grid boxes for 6 min, tuned to observed ice concentrations (full text); that is a model calibration, not a flare yield. `ruizcolumbie2012dual` gives the Texas dosage target (about 100 ice nuclei per litre) once concentrations exist.
 - **Passive tracer.** The plume does not affect the flow. `zhang2026selflofting` shows seeded plumes self-loft from latent heat of ice growth, so updraft-seeded plumes reach a 600 m stratus top in 6–10 min and downdraft-seeded plumes eventually rise too (full text). After nucleation a real plume is not passive; V0/V1 stop at nucleation and do not represent this.
 - **No ice growth.** `fuchs2025growth` gives in-situ diffusional growth rates of 0.17–0.81 µm/s between −5.1 and −8.3 °C (full text). Growth is downstream of this tool's scope (the project's non-goals; docs/research/PLAN.md §9).
-- **No droplet activation of hygroscopic particles.** The CCN increment counts dry flare particles where they enter the cloud and compares them with `roberts2026ccn` CCN. Which ones become droplets depends on the cloud-base supersaturation and the flare's size distribution. Neither is computed: only the shares above 1 and 2 µm are sourced. The competition effect (fewer, larger cloud-base droplets) that Cooper et al. (1997) proposed, and the giant-CCN tail effect that `rosenfeld2010hygroscopic` favours, both need that step. `chen2020parceldns` warns that a bulk parcel misses the droplet-spectrum width that controls drizzle onset.
+- **No droplet activation of hygroscopic particles.** The CCN increment counts dry flare particles where they enter the cloud and compares them with `roberts2026ccn` CCN. Which ones become droplets depends on the cloud-base supersaturation and the flare's size distribution. Neither is computed: only the shares above 1 and 2 µm are sourced. The competition effect (fewer, larger cloud-base droplets) that Cooper et al. (1997) proposed, and the giant-CCN tail effect that `rosenfeld2010hygroscopic` favours, both need that step. `chen2020dns` warns that a bulk parcel misses the droplet-spectrum width that controls drizzle onset.
 - **105 m ignition limit** of `miller2024uav` is a UAV safety rule from that platform and is not enforced.
 - **Severe and hail-capable cells.** `papaevangelou2026hail` released AgI at 20 cm⁻³ into the cumulus-stage updraft near cloud base and found a median increase of 7.6 % in mean hail diameter, about 31 % in kinetic energy, with larger hail in 80 % of cases (full text). The response map carries the sounding CAPE and 0–6 km shear and takes an optional screen, and the viewer withholds a map that exceeds it (docs/ARCHITECTURE.md); there are no default thresholds, because that paper found neither measure alone separates the hail response.

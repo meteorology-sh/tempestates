@@ -53,7 +53,7 @@ pub const FLARES: &[FlareType] = &[
         frac_larger_than_2um: None,
         ice_yield_formulation: false,
         source: "miller2024uav: 200 g of material, around 20 g ice-active, burns for 5-6 min; \
-                 hennenberger2023cloudlab: 200 g, approximately 10% ice-active, 5-6 min",
+                 henneberger2023seeding: 200 g, approximately 10% ice-active, 5-6 min",
     },
     FlareType {
         id: "ice-bip-150",
