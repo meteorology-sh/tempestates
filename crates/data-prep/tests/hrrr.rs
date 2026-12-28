@@ -180,6 +180,8 @@ fn source_note_and_committed_example() {
     let opts = BuildOptions {
         set: vec![
             ("seed".into(), "20250804".into()),
+            ("storm.w_max".into(), "8.6".into()),
+            ("storm.updraft_radius".into(), "1500.0".into()),
             ("source.flare".into(), "\"twma-agi-27\"".into()),
             ("source.mass_g".into(), "27".into()),
             ("source.burn_duration".into(), "60".into()),

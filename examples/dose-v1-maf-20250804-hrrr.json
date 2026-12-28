@@ -9,8 +9,8 @@
       "ingest_w_threshold": 1.0,
       "motion": [5.31, -4.24],
       "top": 13800.0,
-      "updraft_radius": 3000.0,
-      "w_max": 20.0
+      "updraft_radius": 1500.0,
+      "w_max": 8.6
     },
     "wind": [
       { "z": 10.0, "u": -0.71, "v": 4.68 },
@@ -58,7 +58,7 @@
       "flare": "twma-agi-27",
       "mass_g": 27,
       "platform_velocity": [5.31, -4.24, 0.0],
-      "position": [3438.0, -2745.0, 3170.0]
+      "position": [1344.0, -1073.0, 3170.0]
     },
     "thermo": {
       "sounding": [
@@ -103,16 +103,16 @@
     }
   },
   "releases": [
-    { "t_s": 0.0, "position": [3438.0, -2745.0, 3170.0], "mass_g": 27.0, "burn_duration": 60.0 },
-    { "t_s": 120.0, "position": [3438.0, -2745.0, 3170.0], "mass_g": 27.0, "burn_duration": 60.0 },
-    { "t_s": 240.0, "position": [3438.0, -2745.0, 3170.0], "mass_g": 27.0, "burn_duration": 60.0 }
+    { "t_s": 0.0, "position": [1344.0, -1073.0, 3170.0], "mass_g": 27.0, "burn_duration": 60.0 },
+    { "t_s": 120.0, "position": [1344.0, -1073.0, 3170.0], "mass_g": 27.0, "burn_duration": 60.0 },
+    { "t_s": 240.0, "position": [1344.0, -1073.0, 3170.0], "mass_g": 27.0, "burn_duration": 60.0 }
   ],
   "grid": { "cell_m": 1000.0, "half_width_m": 20000.0 },
   "output_every_s": 120.0,
   "members": 6,
   "perturb": {
-    "w_max": [0.75, 1.25],
-    "updraft_radius": [0.8, 1.2],
+    "w_max": [0.7, 1.9],
+    "updraft_radius": [0.667, 1.333],
     "wind": [0.8, 1.2],
     "wind_offset_m_s": 2.72
   }
