@@ -83,6 +83,45 @@ Convergence and cube size for the `v1-wk82-hygroscopic` release (median, p10, p9
 
 The particle count is converged to about 2 %. The cube size is not a numerical detail: halving the cube from 500 to 250 m raises the median by 14 % and the p90 by 45 %, and a 1000 m cube averages the plume with clean air. The number is the concentration at the scale of the cube, and every output reports that scale.
 
+## Salt droplets at cloud base (V1)
+
+`cargo test --release -p sim-core --test droplet -- --nocapture` prints every number here.
+
+| Check | Test | Result |
+|---|---|---|
+| Critical supersaturation is the top of the full Köhler curve | `droplet::critical_supersaturation_is_the_top_of_the_koehler_curve` | Within 6 % for κ 0.3 to 1.1 and 0.04 to 0.3 µm |
+| Background returns the measured CCN; mean critical diameters and κ match the paper's text | `droplet::texas_background_returns_the_measured_ccn_and_the_papers_diameters` | 178, 44.8 and 37.1 nm (paper: 181, 45, 37); κ 1.51 at 0.04 % (paper: 1.5 ± 0.4) |
+| Flare sizes match a share not used to build them | `droplet::flare_spectra_match_the_published_shares` | 1.14 × 10⁻⁵ larger than 5 µm (paper: about 10⁻⁵) |
+| An almost empty parcel cools at the dry adiabatic rate | `droplet::an_almost_empty_parcel_follows_the_dry_adiabat` | Within 0.05 K over 2 km |
+| Height step | `droplet::parcel_converges_with_the_step` | Peak supersaturation within 0.7 % of a step ten times finer |
+| More flare particles always lower the peak and the natural droplets | `droplet::flare_particles_compete_with_the_background` | Pass for two flares, three regions, two κ |
+
+**Against another parcel model.** `roberts2026ccn` ran its own parcel on the same four aerosols (Figs. 11 and 12a, values read from the plots). It does not give its temperature, pressure, or accommodation coefficients, so this compares two models and is not a check against a measurement. Range of this engine over the paper, 0.3 to 30 m/s:
+
+| Region | Peak supersaturation | Droplets | Peak with mass accommodation 0.06 |
+|---|---|---|---|
+| Marine | 0.65–0.70 | 0.80–1.50 | 0.84–0.92 |
+| Rural Inland | 0.75–0.82 | 0.81–1.36 | 1.00–1.03 |
+| Houston Ship Channel | 0.82–0.88 | 0.78–1.06 | 1.04–1.22 |
+| W. A. Parish plume, 4.5 h | 1.00–1.12 | 0.48–0.95 | 1.29–1.62 |
+
+The coefficient alone moves the peak by 20 to 45 %, and neither value fits all four regions. It stays at 1 and is not tuned.
+
+**What it says about salt flares.** Droplets with the flare over droplets without it, at 1 m/s and κ 0.6, by flare particles per cm³ at cloud base:
+
+| Flare | Background | 1 | 10 | 100 | 1000 |
+|---|---|---|---|---|---|
+| `sa-hygroscopic-1kg` | Marine | 1.001 | 1.013 | 1.064 | 1.88 |
+| | Rural Inland | 1.000 | 1.001 | 1.021 | 1.74 |
+| | W. A. Parish plume | 1.000 | 0.996 | 0.964 | 0.81 |
+| `ice-hygroscopic-1kg` | Marine | 1.001 | 1.009 | 0.966 | 3.15 |
+| | Rural Inland | 0.999 | 0.986 | 0.921 | 2.84 |
+| | W. A. Parish plume | 0.998 | 0.983 | 0.836 | 0.88 |
+
+- In `v1-wk82-hygroscopic`, two flares reach cloud base at 3.8 (median) and 8.2 (p90) particles per cm³. The droplet number changes by less than 0.1 %. `rosenfeld2010hygroscopic` reached the same conclusion for its flight, from a tracer.
+- Fewer, larger droplets need roughly 100 particles per cm³. In clean air, 1000 per cm³ does the opposite and multiplies the droplets, as `kuo2024hygroscopic` found close behind an aircraft.
+- So at the concentrations this engine delivers, a salt flare can matter only through its few large particles, and that needs collisions, which are not built.
+
 ## Ice nuclei (V1, AgI)
 
 | Check | Test | Result |

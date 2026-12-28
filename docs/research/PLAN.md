@@ -40,7 +40,7 @@ V2 is optional and gated on V0/V1 results (WP 8). Cell counts set the limit: a 1
 
 **Nucleation and activation (V1).**
 - Silver iodide: activation along each trajectory under two schemes, the laboratory sigmoid of `omanovic2024wbf` and the field fit of `miller2025agi` (activated fraction 0.07 %–1.63 %, measured only between −5.1 and −8.3 °C). Outside the measured range the result is marked as extrapolation. The `xue2013agi` parameterization (deposition, condensation-freezing, contact and immersion freezing, scavenging) is the reference for the modes a fuller scheme needs.
-- Hygroscopic: delivery to cloud base and ingestion, with the CCN increment as the output. Droplet growth and collision-coalescence are out of scope until a cited reduced model is adopted (`drofa2010salt`, `geresdi2021hygroscopic`, `rosenfeld2010hygroscopic` are the starting points).
+- Hygroscopic: delivery to cloud base and ingestion, with the CCN increment as the output, and then the droplets that form at cloud base with and without the flare (`sim_core::droplet`). The goal is to model both flares through to what their particles do inside the cloud (decided 2026-12-26). Next: AgI ice formation and growth (`xue2013agi`, `fukuta1999growth`), then collisions (`shima2020superdroplet`).
 
 **Outputs per particle and per release:** time in the window, ingestion fraction, residence time, concentration on a grid, and the sink partition. Uncertainty enters through an ensemble over storm and wind parameters; the tool reports the spread, not a single run.
 
@@ -259,3 +259,5 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #46 | Research view: removed the model banner under the header on every tab; the model line now sits in the Storm card's Settings table as a Model row and in exported images |
 | #47 | Release map: the Result card follows the selected square (its value, the time to half, the worst case 1 km off), and the side view is centred under it. The Several flares tab is removed; `tempestates dose` and its files for the attribution epic are unchanged |
 | #48 | Seeding band −5 to −18 °C (`satrio2026uas`) in every example, named "seeding band" in the research view; release heights measured from the updraft floor (cloud base, or the elevated updraft base); the model line removed from the page and exports; goldens, maps, dose fields and answers regenerated |
+| #49 | Oracle paper names brought up to date |
+| #50 | Salt droplets at cloud base (`tempestates droplets`): κ-Köhler activation and an adiabatic parcel, compared with the parcel model of `roberts2026ccn` |

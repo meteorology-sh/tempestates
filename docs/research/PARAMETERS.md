@@ -193,6 +193,22 @@ For scale only, from `rosenfeld2010hygroscopic`:
 
 Different clouds and releases, so none of this is a check. The best release in `sweep-v1-wk82-hygroscopic` is 4 km east and 2 km north of the storm centre at 800 m, about 200 m below cloud base. There the median entry concentration is 55 ± 6 /cm³ (ensemble mean ± sd), at most 14 % of the Rural Inland CCN at 0.4 %.
 
+### Salt droplets at cloud base (`sim_core::droplet`)
+
+| Input | Value | Source |
+|---|---|---|
+| Critical supersaturation and equilibrium size | κ-Köhler, σ = 0.072 J m⁻² | `petters2007kappa` Eqs. 6 and 10 |
+| Droplet growth | `r dr/dt` with vapour diffusion, heat conduction, and kinetic corrections | `chen2020dns` Eq. 1 |
+| Vapour diffusivity, air conductivity | 2.11 × 10⁻⁵ (T/273.15)^1.94 (1013.25/p) m² s⁻¹; 4.1868 × 10⁻³ (5.69 + 0.017 T) W m⁻¹ K⁻¹, T in °C | Pruppacher and Klett (1997), cited only. Within 3 % of the values at 20 °C in `shima2020superdroplet` |
+| Mass and thermal accommodation coefficients | 1 | Unsourced; 1 is the upper limit. VALIDATION.md gives the effect of 0.06 |
+| Background sizes | Three lognormal modes per region | `roberts2026ccn` Table 4 |
+| Background κ | By size, so that the modes return the CCN measured at 0.04, 0.4 and 0.8 % | Derived from `roberts2026ccn` Tables 3 and 4 with `petters2007kappa` Eq. 10, the method the paper describes |
+| `sa-hygroscopic-1kg` sizes | One lognormal: median 0.082 µm, geometric standard deviation 2.64 | Derived from two shares in `rosenfeld2010hygroscopic` (0.5 % larger than 1 µm, 0.05 % larger than 2 µm). It gives 1.1 × 10⁻⁵ larger than 5 µm; the paper says about 10⁻⁵ |
+| `ice-hygroscopic-1kg` sizes | Two lognormals: 0.30 µm (ln σ 0.27) and 0.80 µm (ln σ 1.0), the second 1.2 % of particles | `bruintjes2012flares` Fig. 15, ICE 70 % flare. The 1.2 % is read from the plot. That the Texas flare is this formulation is an assumption |
+| Flare κ | 0.6; 1.1 as the upper case | `kuo2024hygroscopic`: 0.6 measured for the ICE flare's particles up to 0.1 µm, 1.1 for pure KCl |
+
+`kuo2024hygroscopic` also measured many ICE flare particles near 0.1 µm, which the `bruintjes2012flares` fit does not have. With them the flare adds more droplets than the table in VALIDATION.md shows. The ICE flare still has no particle number per gram, so `tempestates droplets` needs `sa-hygroscopic-1kg`.
+
 ### Ice-nucleus yield (V1, AgI)
 
 | Parameter | Value | Source |
@@ -321,6 +337,6 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 - **No AgI particle number yield.** Oracle has no sourced number of particles per gram, or per second, of a glaciogenic flare mixture (the hygroscopic flare has one). Ice-nucleus numbers come from the ICE chamber yield above, a transfer from another formulation. Total particle number concentrations, and the `miller2024uav` plume-peak check, still wait on a number yield or a size distribution plus composition. `omanovic2024wbf` sidesteps this with a volumetric emission rate of 10⁶ particles m⁻³ s⁻¹ in three 130 m grid boxes for 6 min, tuned to observed ice concentrations (full text); that is a model calibration, not a flare yield. `ruizcolumbie2012dual` gives the Texas dosage target (about 100 ice nuclei per litre) once concentrations exist.
 - **Passive tracer.** The plume does not affect the flow. `zhang2026selflofting` shows seeded plumes self-loft from latent heat of ice growth, so updraft-seeded plumes reach a 600 m stratus top in 6–10 min and downdraft-seeded plumes eventually rise too (full text). After nucleation a real plume is not passive; V0/V1 stop at nucleation and do not represent this.
 - **No ice growth.** `fuchs2025growth` gives in-situ diffusional growth rates of 0.17–0.81 µm/s between −5.1 and −8.3 °C (full text). Growth is downstream of this tool's scope (the project's non-goals; docs/research/PLAN.md §9).
-- **No droplet activation of hygroscopic particles.** The CCN increment counts dry flare particles where they enter the cloud and compares them with `roberts2026ccn` CCN. Which ones become droplets depends on the cloud-base supersaturation and the flare's size distribution. Neither is computed: only the shares above 1 and 2 µm are sourced. The competition effect (fewer, larger cloud-base droplets) that Cooper et al. (1997) proposed, and the giant-CCN tail effect that `rosenfeld2010hygroscopic` favours, both need that step. `chen2020dns` warns that a bulk parcel misses the droplet-spectrum width that controls drizzle onset.
+- **No collisions between droplets.** `tempestates droplets` says how many droplets the flare particles form, not what they do next. The giant-particle effect that `rosenfeld2010hygroscopic` favours needs collisions. `chen2020dns` warns that a parcel misses the droplet-spectrum width that controls drizzle onset.
 - **105 m ignition limit** of `miller2024uav` is a UAV safety rule from that platform and is not enforced.
 - **Severe and hail-capable cells.** `papaevangelou2026hail` released AgI at 20 cm⁻³ into the cumulus-stage updraft near cloud base and found a median increase of 7.6 % in mean hail diameter, about 31 % in kinetic energy, with larger hail in 80 % of cases (full text). The response map carries the sounding CAPE and 0–6 km shear and takes an optional screen, and the viewer withholds a map that exceeds it (docs/ARCHITECTURE.md); there are no default thresholds, because that paper found neither measure alone separates the hail response.
