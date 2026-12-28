@@ -70,6 +70,11 @@ ws.addEventListener("message", (e) => {
 });
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const evalJs = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true })).result?.result?.value;
+const clockTime = (p) => Number(/t = (\d+)/.exec(p.clock)?.[1] ?? NaN);
+// A run that is playing from the start, not sought to a later time.
+const fromStart = (p) => !p.clock.includes("finished") && clockTime(p) < 600;
+// The time slider, moved to the end.
+const seekEnd = () => evalJs(`(() => { const s = document.getElementById('scrub'); s.value = s.max; s.dispatchEvent(new Event('change')); })()`);
 
 await send("Runtime.enable");
 await send("Log.enable");
@@ -135,8 +140,8 @@ for (const [example, golden] of cases) {
   }
 }
 
-// Drag the release marker: the run restarts from the new release and re-runs to the end;
-// going back to the example's release must then give the golden summary again.
+// Drag the release marker: the run plays from t = 0 with the new release, and is sought to
+// the end; going back to the example's release must then give the golden summary again.
 {
   const [example, golden] = cases[1];
   const want = JSON.stringify(JSON.parse(readFileSync(path.join(root, "crates/sim-core/tests/golden", golden), "utf8")));
@@ -145,12 +150,18 @@ for (const [example, golden] of cases) {
   await send("Page.navigate", { url: `${base}research.html?example=${example}&threads=${threads}&t=1e9` });
   const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
   const page = () => evalJs(`JSON.stringify({ clock: document.getElementById('clock').textContent, rel: ['rel-x', 'rel-y', 'rel-z'].map((i) => document.getElementById(i).value).join(','), summary: document.getElementById('summary').textContent })`).then(JSON.parse);
-  // Wait until the page shows a finished run whose release differs from `prev`'s.
+  // The finished run. With `prev`, the release has moved since: the run must first play from
+  // the start, and is then sought to the end.
   async function settle(prev) {
+    let restarted = !prev;
     while (Date.now() < deadline && !thrown) {
       await sleep(250);
       const p = await page();
-      if (p.clock.includes("finished") && p.summary && (!prev || (p.rel !== prev.rel && p.summary !== prev.summary))) return p;
+      if (!restarted) {
+        if (p.rel === prev.rel || !fromStart(p)) continue;
+        restarted = true;
+        await seekEnd();
+      } else if (p.clock.includes("finished") && p.summary && p.summary !== prev?.summary) return p;
     }
     return null;
   }
@@ -180,8 +191,8 @@ for (const [example, golden] of cases) {
   }
 }
 
-// The top view: drag the flare into the updraft. The release moves there, the run re-runs,
-// and the updraft takes in nearly all of it; back gives the golden again.
+// The top view: drag the flare into the updraft. The release moves there, the run plays from
+// t = 0, and by the end the updraft takes in nearly all of it; back gives the golden again.
 {
   const [example, golden] = cases[5];
   const want = JSON.stringify(JSON.parse(readFileSync(path.join(root, "crates/sim-core/tests/golden", golden), "utf8")));
@@ -190,11 +201,18 @@ for (const [example, golden] of cases) {
   await send("Page.navigate", { url: `${base}research.html?example=${example}&threads=${threads}&t=1e9` });
   const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
   const page = () => evalJs(`JSON.stringify({ clock: document.getElementById('clock').textContent, rel: ['rel-x', 'rel-y', 'rel-z'].map((i) => document.getElementById(i).value).join(','), readout: document.getElementById('plan-readout').textContent, summary: document.getElementById('summary').textContent })`).then(JSON.parse);
+  // The finished run. With `prev`, the release has moved since: the run must first play from
+  // the start, and is then sought to the end.
   async function settle(prev) {
+    let restarted = !prev;
     while (Date.now() < deadline && !thrown) {
       await sleep(250);
       const p = await page();
-      if (p.clock.includes("finished") && p.summary && (!prev || (p.rel !== prev.rel && p.summary !== prev.summary))) return p;
+      if (!restarted) {
+        if (p.rel === prev.rel || !fromStart(p)) continue;
+        restarted = true;
+        await seekEnd();
+      } else if (p.clock.includes("finished") && p.summary && p.summary !== prev?.summary) return p;
     }
     return null;
   }
@@ -226,8 +244,9 @@ for (const [example, golden] of cases) {
   }
 }
 
-// One flare for A and B: dragging it in A's top view moves B's too. A new scenario keeps
-// the flare where it is and plays from the start; at the end the transport says Reset.
+// One flare for A and B: dragging it in A's top view moves B's too and plays both from the
+// start. A new scenario keeps the flare where it is and plays from the start; at the end the
+// transport says Reset.
 {
   thrown = "";
   consoleLines = [];
@@ -246,7 +265,6 @@ for (const [example, golden] of cases) {
     }
     return null;
   }
-  const time = (p) => Number(/t = (\d+)/.exec(p.clock)?.[1] ?? NaN);
   // Both runs finished: the transport says Reset.
   const first = await until((p) => p.clock.includes("finished") && p.play === "Reset");
   let ok = first !== null;
@@ -259,12 +277,17 @@ for (const [example, golden] of cases) {
     await mouse("mousePressed", from[0], from[1]);
     for (let k = 1; k <= 6; k++) await mouse("mouseMoved", from[0] + ((to[0] - from[0]) * k) / 6, from[1] + ((to[1] - from[1]) * k) / 6);
     await mouse("mouseReleased", to[0], to[1]);
-    moved = await until((p) => p.clock.includes("finished") && JSON.stringify(p.a) !== JSON.stringify(first.a));
+    moved = await until((p) => fromStart(p) && p.play === "Pause" && JSON.stringify(p.a) !== JSON.stringify(first.a));
     ok = moved !== null && JSON.stringify(moved.a) === JSON.stringify(moved.b) && Math.abs(moved.a[0] + 2000) <= 100 && Math.abs(moved.a[1]) <= 100;
   }
   if (ok) {
+    // To the end again, so that the next restart shows.
+    await seekEnd();
+    ok = (await until((p) => p.clock.includes("finished") && p.play === "Reset")) !== null;
+  }
+  if (ok) {
     await evalJs(`(() => { const s = document.getElementById('example'); s.value = 'v1-wk82-weak'; s.dispatchEvent(new Event('change')); })()`);
-    playingFromStart = await until((p) => p.scenario === "v1-wk82-weak" && !p.clock.includes("finished") && time(p) < 600 && p.play === "Pause");
+    playingFromStart = await until((p) => p.scenario === "v1-wk82-weak" && fromStart(p) && p.play === "Pause");
     ok = playingFromStart !== null && JSON.stringify(playingFromStart.a) === JSON.stringify(moved.a) && JSON.stringify(playingFromStart.b) === JSON.stringify(moved.a);
   }
   if (ok) {
@@ -276,10 +299,10 @@ for (const [example, golden] of cases) {
   }
   if (ok) {
     await evalJs(`document.getElementById('play').click()`);
-    reset = await until((p) => !p.clock.includes("finished") && time(p) < 600);
+    reset = await until(fromStart);
     ok = reset !== null && reset.play === "Pause";
   }
-  const what = !first ? (thrown ? `page error: ${thrown}` : "the transport never said Reset") : !moved ? "drag did not move the flare" : `A ${moved.a} B ${moved.b}; after the switch ${playingFromStart ? `t = ${time(playingFromStart)} s, flare ${playingFromStart.a}` : "?"}; end ${ended?.play ?? "?"}; reset ${reset ? `t = ${time(reset)} s` : "?"}`;
+  const what = !first ? (thrown ? `page error: ${thrown}` : "the transport never said Reset") : !moved ? "drag did not move the flare" : `A ${moved.a} B ${moved.b}; after the switch ${playingFromStart ? `t = ${clockTime(playingFromStart)} s, flare ${playingFromStart.a}` : "?"}; end ${ended?.play ?? "?"}; reset ${reset ? `t = ${clockTime(reset)} s` : "?"}`;
   console.log(`${ok ? "ok  " : "FAIL"} one flare for A and B, a new scenario keeps it and plays from the start, Reset at the end (${what})`);
   if (!ok) {
     failures++;

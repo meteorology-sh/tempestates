@@ -628,8 +628,7 @@ async function main() {
   }
 
   // The release start: the inputs show A's; dragging a marker in either view moves that
-  // run's release at its height. A move restarts the shown runs and re-runs them to the
-  // time on the clock, so the picture is the run from the new release at the same time.
+  // run's release at its height. A move restarts the shown runs and plays them from t = 0.
   const relInputs = ["rel-x", "rel-y", "rel-z"].map((id) => $<HTMLInputElement>(id));
   // The height input is from A's updraft floor; the configuration holds height above ground.
   const floorOfA = () => (A.cfg ? updraftFloor(A.cfg, A.cloudBase) : 0);
@@ -661,7 +660,7 @@ async function main() {
     const p = exact ? m : [Math.round(m[0] / 10) * 10, Math.round(m[1] / 10) * 10, Math.max(0, Math.round(m[2]))];
     configBox.value = withPosition(configBox.value, p);
     if (comparing) configBoxB.value = withPosition(configBoxB.value, p);
-    rerunAtSameTime();
+    restart();
   }
   const finishedAll = () => active().length > 0 && active().every((r) => r.cur?.finished);
   function transportLabel() {
