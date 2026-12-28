@@ -24,7 +24,7 @@ import { compose, downloadPng } from "./snapshot";
 import { ReleaseMap } from "./releasemap";
 import { PlanBox } from "./planbox";
 import { SCENARIOS, describe, flareOf, renderTable, updraftFloor, withFlare, type FlareKind } from "./scenarios";
-import { drawUpdraftChart } from "./updraftchart";
+import { drawUpdraftChart, drawUpdraftProfile, type ChartRun } from "./updraftchart";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -255,6 +255,8 @@ type Run = {
   pending: boolean; // a step request is out
   /** Cloud base of the loaded run, m above ground (V1). */
   cloudBase?: number;
+  /** The seeding band in the updraft, m above ground (V1, ice flare). */
+  windowM?: [number | null, number | null];
 };
 
 async function main() {
@@ -592,6 +594,7 @@ async function main() {
     const salty = cfg.source.agent === "hygroscopic";
     const nc = cfg.storm.new_cell;
     const newCell = nc ? { offsetKm: [nc.offset[0] / 1000, nc.offset[1] / 1000] as [number, number], radiusKm: nc.updraft_radius / 1000 } : undefined;
+    r.windowM = v1 && !salty ? v1.window_core_m : undefined;
     r.renderer.setStorm({
       radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
       cloudBaseKm: (r.cloudBase = m.cloudBase) / 1000,
@@ -1033,14 +1036,15 @@ async function main() {
       const key = `${A.gen}|${B.gen}|${comparing}|${A.cur?.time}|${$("updraft-chart").clientWidth}`;
       if (key !== chartKey) {
         chartKey = key;
-        drawUpdraftChart(
-          $("updraft-chart") as HTMLCanvasElement,
-          [
-            { cfg: A.cfg, cloudBaseM: A.cloudBase, label: `A · ${SCENARIOS[exampleSel.value]?.label ?? "your run"}` },
-            ...(comparing ? [{ cfg: B.cfg, cloudBaseM: B.cloudBase, label: `B · ${SCENARIOS[compareSel.value]?.label ?? "your run"}` }] : []),
-          ],
-          A.cur?.time ?? 0,
-        );
+        const chartRun = (r: Run, sel: HTMLSelectElement): ChartRun => ({
+          cfg: r.cfg,
+          cloudBaseM: r.cloudBase,
+          windowM: r.windowM,
+          label: `${r.slot.toUpperCase()} · ${SCENARIOS[sel.value]?.label ?? "your run"}`,
+        });
+        const shownRuns = [chartRun(A, exampleSel), ...(comparing ? [chartRun(B, compareSel)] : [])];
+        drawUpdraftChart($("updraft-chart") as HTMLCanvasElement, shownRuns, A.cur?.time ?? 0);
+        drawUpdraftProfile($("updraft-profile") as HTMLCanvasElement, shownRuns, A.cur?.time ?? 0);
       }
     }
     if (bench) {

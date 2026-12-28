@@ -1,7 +1,8 @@
-// Updraft speed on the axis over the run, for A (and B): the peak, in the middle of the
-// storm (w_max times the life-cycle factor, the same trapezoid as
-// sim_core::config::Lifecycle::strength), and the speed at cloud base, where the flare is
-// lit. A line at the time on the clock.
+// Two charts of the updraft speed on the axis, for A (and B). Over the run: the peak speed
+// (w_max times the life-cycle factor, the same trapezoid as
+// sim_core::config::Lifecycle::strength), with its value at the time on the clock. By height,
+// at the time on the clock: sim_core::flow's sine profile, with its value at the peak and at
+// cloud base, where the flare is lit.
 
 import { palette, rgb } from "./palette";
 
@@ -34,25 +35,37 @@ export function wPeakNewCell(cfg: any, t: number): number {
   return c ? c.w_max * strength(c.lifecycle, c.lifecycle.age_at_start_s + t) : 0;
 }
 
-export type ChartRun = { cfg: any; cloudBaseM?: number; label: string };
+/** `windowM`: the seeding band in the updraft, m (warm and cold edge), for an ice flare. */
+export type ChartRun = { cfg: any; cloudBaseM?: number; windowM?: [number | null, number | null]; label: string };
 
-export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tNow: number): void {
+const ms = (v: number) => v.toFixed(1);
+const NAMES = ["A", "B"];
+
+/** Sizes and clears the canvas; null while it is hidden. */
+function begin(canvas: HTMLCanvasElement) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return;
+  if (!w || !h) return null;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
   }
   const ctx = canvas.getContext("2d")!;
-  const p = palette();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.font = `10px ${getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim() || "monospace"}`;
+  return { ctx, w, h, p: palette() };
+}
+
+/** Peak speed over the run, one line per run, with the value at the time on the clock. */
+export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tNow: number): void {
+  const c = begin(canvas);
+  if (!c) return;
+  const { ctx, w, h, p } = c;
   const live = runs.filter((r) => r.cfg);
   if (!live.length) return;
   const tMax = Math.max(...live.map((r) => r.cfg.duration));
-  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * 1.1;
+  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * (live.length > 1 ? 1.5 : 1.3); // room for the key
   const L = 34, R = 10, T = 8, B = 18;
   const px = (t: number) => L + (t / tMax) * (w - L - R);
   const py = (v: number) => h - B - (v / wTop) * (h - T - B);
@@ -70,12 +83,16 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     ctx.fillText(`${v}`, 4, py(v) + 3);
   }
   for (let m = 0; m <= tMax / 60; m += 5) {
-    const label = m + 5 > tMax / 60 ? `${m} min` : `${m}`;
-    ctx.fillText(label, Math.min(px(m * 60) - 3, w - R - ctx.measureText(label).width), h - 5);
+    const end = m + 5 > tMax / 60;
+    const label = end ? `${m} min` : `${m}`;
+    const x = Math.min(px(m * 60) - 3, w - R - ctx.measureText(label).width);
+    // In a narrow chart the last label needs the room of the one before it.
+    if (!end && m + 10 > tMax / 60 && px((m + 5) * 60) - px(m * 60) < 45) continue;
+    ctx.fillText(label, x, h - 5);
   }
 
-  // One line per run: A solid, B dashed; the speed at cloud base and a new cell as thinner
-  // lines in the run's colour, labelled.
+  // One line per run: A solid, B dashed; a new cell as a thinner line in the run's colour,
+  // labelled part-way along.
   const curve = (cfg: any, f: (cfg: any, t: number) => number) => {
     ctx.beginPath();
     const n = 200;
@@ -92,17 +109,6 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     ctx.setLineDash(k === 0 ? [] : [5, 4]);
     ctx.lineWidth = 2;
     curve(r.cfg, wPeak);
-    const share = cloudBaseShare(r.cfg, r.cloudBaseM);
-    if (share != null) {
-      ctx.lineWidth = 1;
-      curve(r.cfg, (c, t) => share * wPeak(c, t));
-      if (k === 0) {
-        ctx.fillStyle = colour;
-        // Late in the run, where a growing or a dying cell's line is level.
-        const tl = 0.7 * r.cfg.duration;
-        ctx.fillText("at cloud base", px(tl), py(share * wPeak(r.cfg, tl)) - 5);
-      }
-    }
     if (r.cfg.storm.new_cell) {
       ctx.lineWidth = 1;
       curve(r.cfg, wPeakNewCell);
@@ -135,10 +141,131 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     ctx.fillText(text, x, y);
   });
 
-  // The time on the clock.
+  // The time on the clock, and each run's peak speed then.
   ctx.strokeStyle = rgb(p.ink, 0.6);
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(px(tNow), T);
   ctx.lineTo(px(tNow), h - B);
   ctx.stroke();
+  let last = Infinity;
+  live
+    .map((r, k) => ({ k, v: wPeak(r.cfg, tNow) }))
+    .sort((a, b) => a.v - b.v)
+    .forEach(({ k, v }) => {
+      ctx.fillStyle = rgb(k === 0 ? p.accent : p.secondary);
+      ctx.beginPath();
+      ctx.arc(px(tNow), py(v), 3.5, 0, 2 * Math.PI);
+      ctx.fill();
+      const text = `${live.length > 1 ? `${NAMES[k]} ` : ""}${ms(v)} m/s`;
+      const tw = ctx.measureText(text).width;
+      // Above the line, and above the other run's value when they are close.
+      const y = Math.min(py(v) - 7, last - 12);
+      last = y;
+      const x = px(tNow) + 6 + tw > w - R ? px(tNow) - 6 - tw : px(tNow) + 6;
+      ctx.fillStyle = rgb(p.surface, 0.85);
+      ctx.fillRect(x - 2, y - 9, tw + 4, 12);
+      ctx.fillStyle = rgb(p.ink);
+      ctx.fillText(text, x, y);
+    });
+}
+
+/** Speed by height on the axis at the time on the clock, one curve per run (a new cell, which
+ * has the same base and top, as a thinner one). The speed axis
+ * is fixed over the run, so a growing or dying cell's curve swells or shrinks. */
+export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], tNow: number): void {
+  const c = begin(canvas);
+  if (!c) return;
+  const { ctx, w, h, p } = c;
+  const live = runs.filter((r) => r.cfg);
+  if (!live.length) return;
+  const zTop = Math.max(...live.map((r) => r.cfg.storm.top));
+  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * 1.1;
+  const L = 34, R = 14, T = 8, B = 18;
+  const px = (v: number) => L + (v / wTop) * (w - L - R);
+  const py = (z: number) => h - B - (z / zTop) * (h - T - B);
+
+  // The seeding band (A's), behind everything.
+  const band = live[0].windowM;
+  if (band && band[0] != null && band[1] != null) {
+    const [z0, z1] = [Math.min(band[0], band[1]), Math.max(band[0], band[1])];
+    ctx.fillStyle = rgb(p.primary, 0.18);
+    ctx.fillRect(L, py(z1), w - L - R, py(z0) - py(z1));
+    // Named in the top right corner, where no curve comes.
+    const tw = ctx.measureText("seeding band").width;
+    ctx.fillStyle = rgb(p.primary, 0.45);
+    ctx.fillRect(w - R - tw - 14, T + 5, 10, 8);
+    ctx.fillStyle = rgb(p["ink-muted"]);
+    ctx.fillText("seeding band", w - R - tw, T + 13);
+  }
+
+  // Axes: km up the side, m/s along the bottom (the units are in the chart's title).
+  ctx.strokeStyle = rgb(p.hairline);
+  ctx.fillStyle = rgb(p["ink-faint"]);
+  ctx.lineWidth = 1;
+  for (let z = 0; z <= zTop; z += 3000) {
+    ctx.beginPath();
+    ctx.moveTo(L, py(z));
+    ctx.lineTo(w - R, py(z));
+    ctx.stroke();
+    ctx.fillText(`${z / 1000}`, 12, py(z) + 3);
+  }
+  for (let v = 0; v <= wTop; v += 5) ctx.fillText(`${v}`, px(v) - 3, h - 5);
+
+  const dot = (x: number, y: number, colour: string) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, 2 * Math.PI);
+    ctx.fill();
+  };
+  /** Text right of (x, y), else left of it, else against the right edge; on a dark ground,
+   * so that a curve behind it does not cross the figures. */
+  const label = (text: string, x: number, y: number) => {
+    const tw = ctx.measureText(text).width;
+    let at = x + 7;
+    if (at + tw > w - 2) at = x - 7 - tw >= L ? x - 7 - tw : w - 2 - tw;
+    ctx.fillStyle = rgb(p.surface, 0.85);
+    ctx.fillRect(at - 2, y - 9, tw + 4, 12);
+    ctx.fillStyle = rgb(p.ink);
+    ctx.fillText(text, at, y);
+  };
+  const two = live.length > 1;
+  const atBase: { x: number; y: number; text: string }[] = [];
+  live.forEach((r, k) => {
+    const s = r.cfg.storm, base = s.base ?? 0, peak = wPeak(r.cfg, tNow);
+    if (!(s.w_max > 0)) return;
+    const colour = rgb(k === 0 ? p.accent : p.secondary);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 2;
+    ctx.setLineDash(k === 0 ? [] : [5, 4]);
+    const curve = (top: number) => {
+      ctx.beginPath();
+      for (let i = 0; i <= 60; i++) ctx.lineTo(px(top * Math.sin((Math.PI * i) / 60)), py(base + ((s.top - base) * i) / 60));
+      ctx.stroke();
+    };
+    curve(peak);
+    if (s.new_cell) {
+      const fresh = wPeakNewCell(r.cfg, tNow);
+      ctx.lineWidth = 1;
+      curve(fresh);
+      ctx.setLineDash([]);
+      dot(px(fresh), py((base + s.top) / 2), colour);
+      label(`new cell ${ms(fresh)}`, px(fresh), py((base + s.top) / 2) + 22);
+    }
+    ctx.setLineDash([]);
+    const name = two ? `${NAMES[k]} ` : "";
+    const zPeak = (base + s.top) / 2;
+    dot(px(peak), py(zPeak), colour);
+    // A above its peak, B below: they can be close.
+    label(`${name}${ms(peak)}`, px(peak), py(zPeak) + (k === 0 ? -8 : 14));
+    const share = cloudBaseShare(r.cfg, r.cloudBaseM);
+    if (share != null) {
+      dot(px(share * peak), py(r.cloudBaseM!), colour);
+      atBase.push({ x: px(share * peak), y: py(r.cloudBaseM!), text: `${name}${ms(share * peak)}` });
+    }
+  });
+  // One label for both when they share a cloud base.
+  if (atBase.length === 2 && Math.abs(atBase[0].y - atBase[1].y) < 12)
+    label(`cloud base ${atBase[0].text}, ${atBase[1].text}`, Math.max(atBase[0].x, atBase[1].x), atBase[0].y + 3);
+  else for (const b of atBase) label(`cloud base ${b.text}`, b.x, b.y + 3);
 }

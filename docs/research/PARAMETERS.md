@@ -27,6 +27,19 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `wind` | three levels | Unsourced placeholder; to be replaced by a sounding (HRRR, V3) |
 | `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`henneberger2023seeding`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
 
+## Updraft by height
+
+The model's updraft follows half a sine wave from `storm.base` (the ground unless set) to `storm.top`: zero at both ends, `w_max` half-way up. **No source gives this shape.** It is a modelling choice: smooth, zero at the ground and at storm top, and simple to keep non-divergent. Measurements support its general form, stronger with height up to mid-storm, but not the exact curve:
+
+| Source | Where | What was measured |
+|---|---|---|
+| `patil2026supersaturation` Fig. 7d | Coastal Texas and Louisiana, 219 cores | Mean speed rises from 3.25 m/s near cloud base to as much as 6 m/s, nearly doubling in the first 3 km above it |
+| `yang2016vertical` Fig. 10a | High Plains, isolated clouds | The strongest updrafts increase up to 8 km, then decrease; the median changes little from 2 to 8 km |
+| `zipser1980cvpartii` Fig. 1 | Thunderstorm Project and tropical ocean | Increases up to about 3 km, then roughly constant |
+| `giangrande2016goaz` | Amazon | Increases up to mid-levels (6 to 10 km, depending on cloud top) |
+
+The coastal Texas cores have about 0.54 of their speed 3 km higher (3.25 / 6) near cloud base. The model has 0.30 in the `wk82` and `v1-texas` examples, where cloud base is at 1 km, and 0.61 in the Midland examples, where it is at 2.8 km. So with a low cloud base the sine is too weak at cloud base for its speed aloft, because it starts from zero at the ground. This is the mismatch with the 1977 cloud-base flights noted under Texas updrafts.
+
 ## Downdraft, outflow pool, and sinks (`storm.downdraft`, examples `v1-wk82-downdraft`, `v1-texas-downdraft` and `sweep-v1-wk82-downdraft`)
 
 Optional. A second column of the updraft's form with the opposite sign, `w = -w_max · exp(-(r/R)²) · sin(πz/top)`, centred at `offset` from the storm centre and moving with it. Mass continuity gives it convergence aloft and, below `top/2`, divergence near the ground: that divergence is the outflow pool. The field superposes on the updraft and stays non-divergent. It is steady (it does not follow `lifecycle`).
@@ -71,7 +84,7 @@ The research view's scenarios. Updraft speed and radius come from flights throug
 | Growing, dying, new cell, downdraft, elevated | 9.1 m/s | 1.5 km | 2.4 m/s (elevated: 0.3 m/s at 1611 m) | As typical, with the life cycle, new cell, downdraft or base of their own sections |
 
 - **Radius.** 1.5 km is the middle of the 1 to 2 km that spans the measurements, as at Midland. It is a compromise: the Texas fit is narrower, and the only radius measured at cloud base (1.5 to 2 km) is from the Great Plains. With 9.1 m/s it makes the updraft 4.5 km wide above 1 m/s at mid-height; the widest core measured on the coast was 4.2 km and the average about 1 km (`patil2026supersaturation`).
-- **What does not fit.** The strongest updraft of a 1977 flight at cloud base had quartiles of 3.6, 5.1 and 9.7 m/s, about twice the speeds here. With cloud base at 1 km the model's sine profile is still weak there, so it cannot match those maxima and the speeds aloft at once. The scenarios follow the speeds aloft.
+- **What does not fit.** The strongest updraft of a 1977 flight at cloud base had quartiles of 3.6, 5.1 and 9.7 m/s, about twice the speeds here. With cloud base at 1 km the model's sine profile is still weak there, so it cannot match those maxima and the speeds aloft at once (Updraft by height, above). The scenarios follow the speeds aloft.
 - **Release.** The Texas rule, as in the Midland examples: just below cloud base (990 m), at the leading edge where the updraft is 300 ft/min (988 m ahead of the axis), flown with the storm. The `wk82` release (4.1 km behind the storm, hovering while the storm moves away) is out of reach of a 1.5 km updraft.
 
 **What the examples say** (20 000 particles, ice flare, share of the flare that reaches the seeding band by 30 min, and the median time):

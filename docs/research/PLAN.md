@@ -265,3 +265,4 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #52 | Midland's updraft from Texas flights (8.6 m/s, 1.5 km); CM1 comparison rerun with the −5 to −18 °C band |
 | #53 | Research view: moving the flare plays the run again from t = 0 |
 | #54 | Research view: the scenarios take updraft speed and radius from Texas flights (`v1-texas*`; typical, weak, strong and narrow updrafts), the default flare is lit by the Texas rule and flown with the storm, and the updraft chart shows the speed at cloud base |
+| #55 | Research view: the updraft chart is split into speed by height now and peak speed over time, each with its values; `PARAMETERS.md` records that the sine profile by height has no source and how it compares with measured ones |
