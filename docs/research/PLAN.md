@@ -91,7 +91,7 @@ Validation tests whether the model does what it claims, layer by layer. None of 
 |---|---|---|---|
 | Cloud-base updraft speed against Texas seeding flights | The strength that decides how fast the agent rises | `twdb1996texarc` | Done: the Midland placeholder is 2.3× too strong; `sweep-v1-maf-20250804-texarc` uses the observed range, and its best release moves 2 km upwind |
 | In-cloud updraft and transit time against Texas operations | Whether the agent can reach the window as fast as the model says | `woodley2001twdb` | Done: the placeholder is faster than the stated 6–7 min minimum; the observed-strength storm is not |
-| Cloud-base updraft width and how long it lasts | How far from the updraft a release still works, and how soon to release | `huston1991seeded` note (radius 1.5–2 km, not checked against the text); `twdb1996texarc` (one base gone 15 min after seeding began, another seeded for 57 min) | With the reported radius the upright column delivers from nowhere in four of six members: the structural limit below |
+| Cloud-base updraft width and how long it lasts | How far from the updraft a release still works, and how soon to release | `huston1991seeded` (radius 1.5–2 km); `twdb1996texarc` (one base gone 15 min after seeding began, another seeded for 57 min) | With the reported radius the upright column delivers from nowhere in four of six members: the structural limit below |
 | Ranking in a storm whose updraft responds to shear (a small cloud-resolving run on this machine, Lagrangian parcels released on the same grid) | Where to release when the updraft is as weak and narrow as observed, which the upright column cannot answer | `tools/cm1` (CM1 r21.1) | Done for a mature multicell storm on the Midland sounding (VALIDATION.md, Cloud-resolving check): the fastest release is 1 to 2.5 km from the strongest cloud-base updraft on the inflow side, on the leading edge at two of three times; tempestates matched to it gets the time within 10 % and ranks points with Spearman 0.71–0.85, but picks the axis, delivers from twice the area, and fails once the storm is multicellular. Weak cells (Texas-flight updrafts) did not reach the window at 500 m spacing; testing them needs a 250 m grid (about 3 h per run here) |
 | Time and dilution from a cloud-base release to the −5 to −15 °C levels, by release position, against tracer experiments | The ranking's quantity itself | Literature | Partial: `huston1991seeded` (ice near −10 °C about 15 min after base seeding) bounds arrival from above, and both storms pass; no tracer study reports delivery by release position |
 | Ranking of release points in a cloud-resolving seed run (B2) | Whether a simulated storm agrees where the prescribed one is sure | Attribution-epic WP 9 | Blocked |
@@ -184,11 +184,11 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 - `papaevangelou2026hail`: severe-cell screen inputs; neither CAPE nor shear alone separates the hail response, so there is no default threshold.
 - `curic2006dispersion`: the shear-dependent flank loss; a V2 check.
 - `chen2010highplains`: model downdraft maxima, for scale only.
-- `slocounty2020cloudseeding`: the ICE 150 g flare's burn time (about 4 min) and AgI content (16.2 g), and the fuller CSU chamber table its three-point yield comes from.
+- `slocounty2020cloudseeding`: the ICE 150 g flare's burn time (3 to 4 min) and AgI content (16.2 g), and the fuller CSU chamber table its three-point yield comes from.
 - `stwma2025operations`: Texas daily G/H flare counts, and the agent per flare in the South Texas program (5.5 g AgI; 500 g NaCl).
 - `woodley2001twdb`: Texas program-level flare classes and an order-of-magnitude yield (about 10¹⁴ per gram at −10 °C).
-- `bolton1980epth`: saturation vapour pressure (eq. 10) and LCL temperature (eq. 15), as the engine uses them.
-- IGRA v2.2 product description supplement (Oracle note `igra2-product-description-supplement`, no full text): NCEI's surface-parcel LCL (Bolton), LFC, equilibrium level and layer CAPE with temperature, not virtual temperature. It shows the engine's CAPE gap against NCEI is not a virtual-temperature effect.
+- `bolton1980epth`: latent heat (eq. 2), saturation vapour pressure (eq. 10) and LCL temperature (eq. 15), as the engine uses them; eq. 43 tests the lifted parcel.
+- IGRA v2.2 product description supplement (Oracle note `igra2-product-description-supplement`, no full text): NCEI's surface-parcel LCL (Bolton), LFC, equilibrium level and layer CAPE with temperature, not virtual temperature. Its lapse rate applied in height explains why NCEI's CAPE is above the engine's (VALIDATION.md).
 
 ### 11.3 Further reading added for later layers
 
@@ -261,3 +261,4 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #48 | Seeding band −5 to −18 °C (`satrio2026uas`) in every example, named "seeding band" in the research view; release heights measured from the updraft floor (cloud base, or the elevated updraft base); the model line removed from the page and exports; goldens, maps, dose fields and answers regenerated |
 | #49 | Oracle paper names brought up to date |
 | #50 | Salt droplets at cloud base (`tempestates droplets`): κ-Köhler activation and an adiabatic parcel, compared with the parcel model of `roberts2026ccn` |
+| #51 | Engine checked against the repaired literature: the lifted parcel is stepped in pressure with Bolton's latent heat (CAPE about 14 % lower, seeding band up to 115 m lower); background κ takes the limits of `roberts2026ccn` outside the measured sizes; ICE 150 g flare burn 3 to 4.5 min; goldens, maps, dose fields and answers regenerated |

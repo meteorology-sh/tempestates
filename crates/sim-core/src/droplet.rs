@@ -12,7 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::thermo::{e_sat_hpa, mixing_ratio, CPD, EPS, G, LV, RD, RV, T0C};
+use crate::thermo::{e_sat_hpa, latent_heat, mixing_ratio, CPD, EPS, G, RD, RV, T0C};
 
 /// Surface tension of water against air, J/m². κ values are defined with this number
 /// (`petters2007kappa`, Table 1), so it does not vary with temperature here.
@@ -169,7 +169,8 @@ fn growth_factor(r: f64, t_k: f64, p_hpa: f64, acc: Accommodation) -> f64 {
     let dv = dv / (1.0 + dv / (r * acc.mass) * libm::sqrt(2.0 * pi / (RV * t_k)));
     let ka = ka / (1.0 + ka / (r * acc.thermal * rho_a * CPD) * libm::sqrt(2.0 * pi / (RD * t_k)));
     let es = e_sat_hpa(t_k - T0C) * 100.0;
-    1.0 / (RHO_W * RV * t_k / (es * dv) + RHO_W * LV / (ka * t_k) * (LV / (RV * t_k) - 1.0))
+    let lv = latent_heat(t_k);
+    1.0 / (RHO_W * RV * t_k / (es * dv) + RHO_W * lv / (ka * t_k) * (lv / (RV * t_k) - 1.0))
 }
 
 /// The rising parcel's inputs.
@@ -354,7 +355,7 @@ pub fn ascend_with_step(ascent: &Ascent, pops: &[Population], step_m: f64) -> Ac
         // Dry ascent of the parcel, then the latent heat of what condensed.
         let tv = t * (1.0 + qv / EPS) / (1.0 + qv);
         p *= libm::exp(-G * w * dt / (RD * tv));
-        t += -G * w * dt / CPD + LV / CPD * condensed;
+        t += -G * w * dt / CPD + latent_heat(t) / CPD * condensed;
         qv -= condensed;
         s = saturation(qv, t, p);
         if s > best {

@@ -112,9 +112,11 @@ fn conversion_keeps_pressure_levels_and_is_hydrostatic() {
 
 /// The engine's surface-parcel cloud base against NCEI's lifting condensation level for the
 /// same sounding, and its CAPE against NCEI's. Both use a surface parcel, Bolton's LCL, and
-/// temperature rather than virtual temperature (IGRA v2.2 product description supplement);
-/// the engine's CAPE is lower for a reason not identified (the supplement does not name its
-/// pseudo-adiabat). The gap is reported, not tuned.
+/// temperature rather than virtual temperature (IGRA v2.2 product description supplement).
+/// NCEI steps the pseudo-adiabatic lapse rate in height, layer by layer, which leaves a
+/// buoyant parcel too warm; the engine steps it in the environment's pressure and keeps
+/// Bolton's equivalent potential temperature. So the engine's CAPE is lower by about a
+/// fifth (docs/research/VALIDATION.md).
 #[test]
 fn engine_diagnostics_against_ncei() {
     let env = environment(&parse(DATA).unwrap()[0], 16000.0).unwrap();
@@ -125,7 +127,7 @@ fn engine_diagnostics_against_ncei() {
         "cloud base {cb} vs NCEI LCL 2761"
     );
     let ratio = cape / d.cape_j_kg.unwrap();
-    assert!((0.85..1.0).contains(&ratio), "CAPE {cape} vs NCEI 2386");
+    assert!((0.72..0.89).contains(&ratio), "CAPE {cape} vs NCEI 2386");
 }
 
 #[test]

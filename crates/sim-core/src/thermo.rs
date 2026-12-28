@@ -7,9 +7,10 @@
 //! own horizontal shape (`Flow::core_weight`); outside it is the environment. That blend
 //! is a V1 modelling assumption, not a cited result.
 //!
-//! Formulas: saturation vapour pressure over water and LCL temperature from Bolton (1980),
-//! the pseudo-adiabatic lapse rate in its standard height form. Bolton (1980) is in Oracle
-//! as `bolton1980epth`; eq. 10 and 15 there match the constants below.
+//! Formulas from Bolton (1980), `bolton1980epth` in Oracle: latent heat (eq. 2), saturation
+//! vapour pressure over water (eq. 10), and LCL temperature (eq. 15). The pseudo-adiabat is
+//! stepped in the environment's pressure, so the parcel keeps the equivalent potential
+//! temperature of that paper's eq. 43 (tested).
 
 use crate::config::ThermoParams;
 
@@ -21,8 +22,6 @@ pub const RV: f64 = 461.5;
 pub const EPS: f64 = RD / RV;
 /// Specific heat of dry air at constant pressure, J/(kg K).
 pub const CPD: f64 = 1005.7;
-/// Latent heat of vaporisation at 0 °C, J/kg.
-pub const LV: f64 = 2.501e6;
 /// Standard gravity, m/s².
 pub const G: f64 = 9.80665;
 /// 0 °C in kelvin.
@@ -31,6 +30,11 @@ pub const T0C: f64 = 273.15;
 /// Saturation vapour pressure over liquid water, hPa (Bolton 1980, eq. 10). `t_c` in °C.
 pub fn e_sat_hpa(t_c: f64) -> f64 {
     6.112 * libm::exp(17.67 * t_c / (t_c + 243.5))
+}
+
+/// Latent heat of vaporisation, J/kg, at `t_k` in K (Bolton 1980, eq. 2).
+pub fn latent_heat(t_k: f64) -> f64 {
+    (2.501 - 0.00237 * (t_k - T0C)) * 1e6
 }
 
 /// Mixing ratio, kg/kg, for vapour pressure `e` and pressure `p` (same units).
@@ -43,10 +47,14 @@ pub fn lcl_temperature_k(t_k: f64, td_k: f64) -> f64 {
     1.0 / (1.0 / (td_k - 56.0) + libm::log(t_k / td_k) / 800.0) + 56.0
 }
 
-/// Pseudo-adiabatic lapse rate, K/m, at temperature `t_k` and pressure `p_hpa`.
-pub fn moist_lapse_rate(t_k: f64, p_hpa: f64) -> f64 {
+/// Slope of the pseudo-adiabat, dT/d(ln p) in K, at temperature `t_k` and pressure `p_hpa`.
+/// Times g / (R_d T) it is the lapse rate in height of a parcel as warm as its
+/// surroundings; a buoyant parcel cools faster than that, because pressure falls faster in
+/// the colder air around it.
+pub fn moist_dt_dlnp(t_k: f64, p_hpa: f64) -> f64 {
     let rs = mixing_ratio(e_sat_hpa(t_k - T0C), p_hpa);
-    G * (1.0 + LV * rs / (RD * t_k)) / (CPD + LV * LV * rs * EPS / (RD * t_k * t_k))
+    let lv = latent_heat(t_k);
+    (RD * t_k + lv * rs) / (CPD + lv * lv * rs * EPS / (RD * t_k * t_k))
 }
 
 /// Grid spacing of the precomputed profiles, m.
@@ -249,25 +257,19 @@ fn lift(zs: &[f64], t_env: &[f64], td_env: &[f64], p: &[f64], i0: usize) -> (Vec
     let p_lcl = p0 * libm::pow(t_lcl / t0, CPD / RD);
     let lcl_m = height_of_pressure(p, p_lcl).max(zs[i0]);
     let mut t_parcel = t_env.to_vec();
-    let mut prev: Option<(f64, f64, f64)> = None; // (z, T, p) of the last saturated point
+    let mut prev = (t_lcl, p_lcl); // (T, p) of the last saturated point
     for i in i0..n {
         let z = zs[i];
         if z < lcl_m {
             t_parcel[i] = t0 * libm::pow(p[i] / p0, RD / CPD);
             continue;
         }
-        let (z_a, t_a, p_a) = prev.unwrap_or((lcl_m, t_lcl, p_lcl));
-        let h = z - z_a;
-        let t_new = if h > 0.0 {
-            // Midpoint (RK2) step in height; pressure from the environment column.
-            let p_mid = libm::sqrt(p_a * p[i]);
-            let t_mid = t_a - 0.5 * h * moist_lapse_rate(t_a, p_a);
-            t_a - h * moist_lapse_rate(t_mid, p_mid)
-        } else {
-            t_a
-        };
-        t_parcel[i] = t_new;
-        prev = Some((z, t_new, p[i]));
+        // Midpoint (RK2) step in ln p.
+        let (t_a, p_a) = prev;
+        let dlnp = libm::log(p[i] / p_a).min(0.0);
+        let t_mid = t_a + 0.5 * dlnp * moist_dt_dlnp(t_a, p_a);
+        t_parcel[i] = t_a + dlnp * moist_dt_dlnp(t_mid, libm::sqrt(p_a * p[i]));
+        prev = (t_parcel[i], p[i]);
     }
     (t_parcel, lcl_m)
 }
@@ -463,11 +465,38 @@ mod tests {
 
     #[test]
     fn moist_lapse_rate_textbook_value() {
-        // About 4.3 K/km at 1000 hPa and 20 °C; it approaches dry adiabatic when cold.
-        let g20 = moist_lapse_rate(293.15, 1000.0) * 1000.0;
+        // About 4.3 K/km at 1000 hPa and 20 °C; it approaches the dry rate (9.75) when cold.
+        let per_km = |t: f64, p: f64| moist_dt_dlnp(t, p) * G / (RD * t) * 1000.0;
+        let g20 = per_km(293.15, 1000.0);
         assert!((g20 - 4.3).abs() < 0.15, "{g20}");
-        let gcold = moist_lapse_rate(233.15, 300.0) * 1000.0;
-        assert!(gcold > 9.0 && gcold < G / CPD * 1000.0, "{gcold}");
+        let gcold = per_km(233.15, 300.0);
+        assert!(gcold > 8.9 && gcold < G / CPD * 1000.0, "{gcold}");
+    }
+
+    /// Equivalent potential temperature of saturated air, K (Bolton 1980, eq. 43).
+    fn theta_e(t_k: f64, p_hpa: f64) -> f64 {
+        let r = mixing_ratio(e_sat_hpa(t_k - T0C), p_hpa) * 1000.0;
+        t_k * (1000.0 / p_hpa).powf(0.2854 * (1.0 - 0.28e-3 * r))
+            * ((3.376 / t_k - 0.00254) * r * (1.0 + 0.81e-3 * r)).exp()
+    }
+
+    #[test]
+    fn parcel_keeps_boltons_equivalent_potential_temperature() {
+        for (t0, td0) in [(32.0, 24.0), (30.0, 20.0), (25.0, 15.0)] {
+            let th = Thermo::new(&sounding(t0, td0));
+            let at = |z: f64| theta_e(th.parcel_t_c(z) + T0C, th.pressure_hpa(z));
+            let start = at(th.lcl_m() + 10.0);
+            let mut z = th.lcl_m() + 10.0;
+            while z < 14_000.0 {
+                // Eq. 43 is itself within 0.3 K.
+                assert!(
+                    (at(z) - start).abs() < 0.3,
+                    "{t0}/{td0} at {z} m: {}",
+                    at(z) - start
+                );
+                z += 100.0;
+            }
+        }
     }
 
     #[test]

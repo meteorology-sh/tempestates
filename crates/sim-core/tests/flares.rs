@@ -23,11 +23,13 @@ fn catalogue_reproduces_the_cited_numbers() {
     // slocounty2020cloudseeding: "emit fast-acting silver iodide complexes during a burn time
     // of approximately four minutes. These flares are referred to as 150-gram flares but this
     // weight includes all the components of the flare ... The amount of silver iodide in the
-    // flare has been determined to be 16.2 grams."
+    // flare has been determined to be 16.2 grams"; for its sites, "approximately 3-4 minutes".
+    // tessendorf2019snowie, in flight: "typically burning for about 4.5 min and releasing
+    // 16.2 g of AgI per flare".
     let bip = flares::find("ice-bip-150").unwrap();
     assert_eq!(
         (bip.agent, bip.mass_g, bip.burn_s),
-        (Agent::Agi, 150.0, Some([240.0, 240.0]))
+        (Agent::Agi, 150.0, Some([3.0 * 60.0, 4.5 * 60.0]))
     );
     assert_eq!(bip.agi_g, Some(16.2));
     // AgI content is not the "ice-active" share some sources give; they stay separate.
@@ -89,7 +91,7 @@ fn releases_are_checked_against_the_flare() {
     // No burn time in the source: any burn duration passes.
     let tx = flares::find("twma-agi-27").unwrap();
     assert_eq!(flares::check_release(tx, Agent::Agi, 54.0, 10.0), Ok(2));
-    // A single sourced burn time ("approximately four minutes") is checked as given.
+    // Two 150 g flares in sequence.
     let bip = flares::find("ice-bip-150").unwrap();
     assert_eq!(flares::check_release(bip, Agent::Agi, 300.0, 480.0), Ok(2));
     assert!(flares::check_release(bip, Agent::Agi, 300.0, 10.0).is_err());

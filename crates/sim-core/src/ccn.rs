@@ -11,6 +11,11 @@ use crate::droplet::{kappa_from_critical, Kappa, Mode, Population};
 /// Temperature at which `petters2007kappa` defines κ from a critical supersaturation, K.
 const KAPPA_T_K: f64 = 298.15;
 
+/// Limits of κ outside the measured sizes, `roberts2026ccn` Section 4.2: organic below about
+/// 30 nm, sea salt from about 200 nm. Dry diameter, µm, and κ.
+const KAPPA_ORGANIC: (f64, f64) = (0.030, 0.16);
+const KAPPA_SEA_SALT: (f64, f64) = (0.200, 1.2);
+
 /// Supersaturations of the CCN columns, %.
 pub const SUPERSATURATION_PCT: [f64; 3] = [0.04, 0.4, 0.8];
 
@@ -38,7 +43,8 @@ impl BackgroundCcn {
     /// The fitted size distribution with κ by size, from Tables 3 and 4 together, as the
     /// paper does it: the dry diameter that just activates at a supersaturation is the one
     /// with as many larger particles as the CCN measured there, and κ follows from
-    /// `petters2007kappa` Eq. 10. The population therefore returns the measured CCN.
+    /// `petters2007kappa` Eq. 10. The population therefore returns the measured CCN. Outside
+    /// the measured sizes κ goes to the paper's limits.
     pub fn population(&self) -> Population {
         let modes: Vec<Mode> = self
             .modes
@@ -57,6 +63,8 @@ impl BackgroundCcn {
                 (d, kappa_from_critical(d, s, KAPPA_T_K))
             })
             .collect();
+        points.push(KAPPA_ORGANIC);
+        points.insert(0, KAPPA_SEA_SALT);
         points.reverse();
         Population {
             modes,
