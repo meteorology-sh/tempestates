@@ -40,7 +40,7 @@ V2 is optional and gated on V0/V1 results (WP 8). Cell counts set the limit: a 1
 
 **Nucleation and activation (V1).**
 - Silver iodide: activation along each trajectory under two schemes, the laboratory sigmoid of `omanovic2024wbf` and the field fit of `miller2025agi` (activated fraction 0.07 %–1.63 %, measured only between −5.1 and −8.3 °C). Outside the measured range the result is marked as extrapolation. The `xue2013agi` parameterization (deposition, condensation-freezing, contact and immersion freezing, scavenging) is the reference for the modes a fuller scheme needs.
-- Hygroscopic: delivery to cloud base and ingestion, with the CCN increment as the output, and then the droplets that form at cloud base with and without the flare (`sim_core::droplet`). The goal is to model both flares through to what their particles do inside the cloud (decided 2026-12-26). Next: AgI ice formation and growth (`xue2013agi`, `fukuta1999growth`), then collisions (`shima2020superdroplet`).
+- Hygroscopic: delivery to cloud base and ingestion, with the CCN increment as the output, and then the droplets that form at cloud base with and without the flare (`sim_core::droplet`). The goal is to model both flares through to what their particles do inside the cloud (decided 2026-12-27). Next: AgI ice formation and growth (`xue2013agi`, `fukuta1999growth`), then collisions (`shima2020superdroplet`).
 
 **Outputs per particle and per release:** time in the window, ingestion fraction, residence time, concentration on a grid, and the sink partition. Uncertainty enters through an ensemble over storm and wind parameters; the tool reports the spread, not a single run.
 
