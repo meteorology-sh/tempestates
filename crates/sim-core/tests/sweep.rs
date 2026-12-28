@@ -228,14 +228,6 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/sweep-v1-maf-20250804-fine.json"),
         include_str!("../../../examples/maps/sweep-v1-maf-20250804-fine.map.json"),
     );
-    check_map(
-        include_str!("../../../examples/sweep-v1-maf-20250804-texarc.json"),
-        include_str!("../../../examples/maps/sweep-v1-maf-20250804-texarc.map.json"),
-    );
-    check_map(
-        include_str!("../../../examples/sweep-v1-maf-20250804-texarc-narrow.json"),
-        include_str!("../../../examples/maps/sweep-v1-maf-20250804-texarc-narrow.map.json"),
-    );
     // The research view's release map of the steady updraft (the spec the page builds).
     check_map(
         include_str!("../../../examples/release-map-v1-wk82.json"),

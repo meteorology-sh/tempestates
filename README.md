@@ -114,8 +114,6 @@ cargo run --release -p sim-cli -- sweep examples/sweep-v1-wk82-downdraft.json -o
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804.json -o examples/maps/sweep-v1-maf-20250804.map.json           # observed Midland sounding, ~3 min
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804-hrrr.json -o examples/maps/sweep-v1-maf-20250804-hrrr.map.json # same grid on HRRR, ~3 min
 cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804-fine.json -o examples/maps/sweep-v1-maf-20250804-fine.map.json # 500 m grid around the best release, ~5.5 min
-cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804-texarc.json -o examples/maps/sweep-v1-maf-20250804-texarc.map.json # updraft from Texas seeding flights, ~2 min
-cargo run --release -p sim-cli -- sweep examples/sweep-v1-maf-20250804-texarc-narrow.json -o examples/maps/sweep-v1-maf-20250804-texarc-narrow.map.json # same, updraft radius 1.5-2 km, ~2 min
 ```
 
 Dose field for the attribution epic: the column dose of a burn sequence on a storm-relative grid, for every member of a storm and wind ensemble (format in `docs/ARCHITECTURE.md`):
