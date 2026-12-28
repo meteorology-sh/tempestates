@@ -14,6 +14,7 @@
 pub mod ccn;
 pub mod config;
 pub mod dose;
+pub mod droplet;
 pub mod flares;
 pub mod flow;
 pub mod recommend;
@@ -28,6 +29,7 @@ pub use config::{
     SoundingLevel, SourceParams, StormParams, ThermoParams, WindLevel,
 };
 pub use dose::{DoseField, DoseSpec};
+pub use droplet::{DropletCase, DropletFormation};
 pub use flares::{FlareType, FLARES};
 pub use flow::{Flow, KinematicStorm};
 pub use recommend::{Case, Recommendation};

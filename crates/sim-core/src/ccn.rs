@@ -6,6 +6,11 @@
 //! at three supersaturations for each aerosol source region. They are one flight on one
 //! day, so a config names the region it means and every output repeats the source.
 
+use crate::droplet::{kappa_from_critical, Kappa, Mode, Population};
+
+/// Temperature at which `petters2007kappa` defines κ from a critical supersaturation, K.
+const KAPPA_T_K: f64 = 298.15;
+
 /// Supersaturations of the CCN columns, %.
 pub const SUPERSATURATION_PCT: [f64; 3] = [0.04, 0.4, 0.8];
 
@@ -24,6 +29,55 @@ pub struct BackgroundCcn {
     pub ccn: [f64; 3],
     /// CCN at [`SUPERSATURATION_PCT`], cm⁻³: 1 σ.
     pub ccn_sd: [f64; 3],
+    /// Fitted lognormal modes, `roberts2026ccn` Table 4: number, cm⁻³; median dry
+    /// diameter, µm; geometric standard deviation.
+    pub modes: [[f64; 3]; 3],
+}
+
+impl BackgroundCcn {
+    /// The fitted size distribution with κ by size, from Tables 3 and 4 together, as the
+    /// paper does it: the dry diameter that just activates at a supersaturation is the one
+    /// with as many larger particles as the CCN measured there, and κ follows from
+    /// `petters2007kappa` Eq. 10. The population therefore returns the measured CCN.
+    pub fn population(&self) -> Population {
+        let modes: Vec<Mode> = self
+            .modes
+            .iter()
+            .map(|&[n, d, sg]| Mode {
+                n_per_cm3: n,
+                d_um: d,
+                ln_sigma: libm::log(sg),
+            })
+            .collect();
+        let mut points: Vec<(f64, f64)> = SUPERSATURATION_PCT
+            .iter()
+            .zip(self.ccn)
+            .map(|(&s, n)| {
+                let d = diameter_with_n_larger(&modes, n);
+                (d, kappa_from_critical(d, s, KAPPA_T_K))
+            })
+            .collect();
+        points.reverse();
+        Population {
+            modes,
+            kappa: Kappa(points),
+        }
+    }
+}
+
+/// Dry diameter, µm, with `n` particles per cm³ larger than it.
+fn diameter_with_n_larger(modes: &[Mode], n: f64) -> f64 {
+    let (mut lo, mut hi) = (libm::log(1e-3), libm::log(1e2));
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        let larger: f64 = modes.iter().map(|m| m.n_larger_than(libm::exp(mid))).sum();
+        if larger > n {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    libm::exp(0.5 * (lo + hi))
 }
 
 /// `roberts2026ccn` Table 3, in its row order. The table lists CCN0.8, CCN0.4, CCN0.04;
@@ -35,6 +89,11 @@ pub const ROBERTS2026: &[BackgroundCcn] = &[
         n4: [621.0, 16.0],
         ccn: [29.9, 339.0, 485.0],
         ccn_sd: [4.0, 26.0, 16.0],
+        modes: [
+            [497.0, 0.044, 1.225],
+            [99.0, 0.145, 1.475],
+            [3.9, 0.51, 1.45],
+        ],
     },
     BackgroundCcn {
         id: "rural-inland",
@@ -42,6 +101,11 @@ pub const ROBERTS2026: &[BackgroundCcn] = &[
         n4: [1466.0, 201.0],
         ccn: [32.0, 389.0, 580.0],
         ccn_sd: [7.3, 16.0, 29.0],
+        modes: [
+            [1390.0, 0.035, 1.325],
+            [113.0, 0.133, 1.55],
+            [2.5, 0.5, 1.45],
+        ],
     },
     BackgroundCcn {
         id: "houston-urban-core",
@@ -49,6 +113,7 @@ pub const ROBERTS2026: &[BackgroundCcn] = &[
         n4: [4340.0, 1140.0],
         ccn: [51.0, 451.0, 735.0],
         ccn_sd: [11.0, 17.0, 53.0],
+        modes: [[3810.0, 0.026, 1.5], [119.0, 0.157, 1.5], [2.3, 0.5, 1.425]],
     },
     BackgroundCcn {
         id: "wpgs-1.5h",
@@ -56,6 +121,11 @@ pub const ROBERTS2026: &[BackgroundCcn] = &[
         n4: [17850.0, 16630.0],
         ccn: [30.2, 1462.0, 7432.0],
         ccn_sd: [3.8, 1550.0, 7860.0],
+        modes: [
+            [16060.0, 0.032, 1.275],
+            [131.0, 0.124, 1.575],
+            [3.9, 0.5, 1.475],
+        ],
     },
     BackgroundCcn {
         id: "wpgs-4.5h",
@@ -63,6 +133,11 @@ pub const ROBERTS2026: &[BackgroundCcn] = &[
         n4: [12790.0, 4540.0],
         ccn: [60.0, 2466.0, 4145.0],
         ccn_sd: [11.0, 2180.0, 3270.0],
+        modes: [
+            [11770.0, 0.032, 1.475],
+            [122.0, 0.169, 1.45],
+            [1.4, 0.57, 1.325],
+        ],
     },
     BackgroundCcn {
         id: "houston-ship-channel",
@@ -70,6 +145,11 @@ pub const ROBERTS2026: &[BackgroundCcn] = &[
         n4: [24130.0, 5830.0],
         ccn: [42.3, 788.0, 1922.0],
         ccn_sd: [8.9, 246.0, 562.0],
+        modes: [
+            [21720.0, 0.02, 1.525],
+            [198.0, 0.121, 1.6],
+            [3.3, 0.53, 1.375],
+        ],
     },
 ];
 

@@ -1,6 +1,8 @@
 //! Native runner.
 //!
 //! `tempestates run <config.json>` prints the run summary as JSON.
+//! `tempestates droplets <config.json> [flare κ]` runs a salt flare and prints the droplets
+//! at cloud base with and without it (docs/ARCHITECTURE.md, "Salt droplets").
 //! `tempestates sweep <spec.json> [-o map.json] [-j threads]` computes a release-position
 //! response map on all cores and writes it as JSON (to stdout without `-o`).
 //! `tempestates dose <spec.json> [-o dose.json] [-j threads]` computes the dose field of a
@@ -12,10 +14,11 @@
 use std::process::ExitCode;
 
 use sim_cli::{run_dose, run_recommendation, run_sweep};
-use sim_core::{Case, Config, DoseSpec, Sim, SweepSpec};
+use sim_core::{droplet::FLARE_KAPPA, Case, Config, DoseSpec, Sim, SweepSpec};
 
 const USAGE: &str = "usage:
   tempestates run <config.json>
+  tempestates droplets <config.json> [flare κ, 0.6 by default]
   tempestates sweep <spec.json> [-o map.json] [-j threads]
   tempestates dose <spec.json> [-o dose.json] [-j threads]
   tempestates recommend <case.json> [-o recommendation.json] [-j threads]";
@@ -24,6 +27,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("run") if args.len() == 2 => run(&args[1]),
+        Some("droplets") if matches!(args.len(), 2 | 3) => droplets(&args[1], args.get(2)),
         Some("sweep") if args.len() >= 2 => sweep(&args[1..]),
         Some("dose") if args.len() >= 2 => dose(&args[1..]),
         Some("recommend") if args.len() >= 2 => recommend(&args[1..]),
@@ -46,6 +50,21 @@ fn run(path: &str) -> Result<(), Box<dyn std::error::Error>> {
     let mut sim = Sim::new(Config::from_json(&text)?)?;
     sim.run();
     println!("{}", serde_json::to_string_pretty(&sim.summary())?);
+    Ok(())
+}
+
+fn droplets(path: &str, kappa: Option<&String>) -> Result<(), Box<dyn std::error::Error>> {
+    let kappa = kappa.map_or(Ok(FLARE_KAPPA), |k| k.parse())?;
+    if !(0.2..=2.0).contains(&kappa) {
+        return Err("the flare κ must be 0.2 to 2".into());
+    }
+    let mut sim = Sim::new(Config::from_json(&std::fs::read_to_string(path)?)?)?;
+    sim.run();
+    let d = sim.droplet_formation(kappa).ok_or(
+        "needs a sounding, a background_ccn, a salt flare with a known particle number and \
+         size distribution, and particles that entered the cloud",
+    )?;
+    println!("{}", serde_json::to_string_pretty(&d)?);
     Ok(())
 }
 

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     ccn,
     config::{Agent, Config, ConfigError, DEFAULT_CONCENTRATION_CELL_M},
+    droplet::{self, Ascent, DropletFormation},
     flares::{self, FlareType},
     flow::{Flow, KinematicStorm},
     rng::{Rng, Stream},
@@ -39,6 +40,8 @@ struct EntryState {
     conc_g_m3: Vec<f64>,
     /// Time from emission to entry, s.
     t_entry: Vec<f64>,
+    /// Updraft at the entry step, m/s.
+    updraft: Vec<f64>,
 }
 
 /// Particles per work unit in [`Sim::step`]. Fixed, so the result does not depend on
@@ -485,9 +488,8 @@ pub struct LifecycleSummary {
 /// `cell_m` centred on it: the concentration of flare particles in the air entering the
 /// cloud there. The
 /// distribution is over entering particles, so it is the concentration a typical flare
-/// particle enters the cloud in. Dry particles, no activation or growth: whether each
-/// one becomes a droplet depends on its size and the cloud-base supersaturation, which
-/// the engine does not compute.
+/// particle enters the cloud in. These are dry particles. [`Sim::droplet_formation`] says
+/// which become droplets.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CcnIncrement {
     pub flare: String,
@@ -719,6 +721,7 @@ impl<F: Flow> Sim<F> {
         let entry = numbered.then(|| EntryState {
             conc_g_m3: vec![f64::NAN; n],
             t_entry: vec![f64::NAN; n],
+            updraft: vec![f64::NAN; n],
         });
         Ok(Self {
             kv: VerticalDiffusivity::from_params(&cfg.diffusion),
@@ -847,6 +850,7 @@ impl<F: Flow> Sim<F> {
         for (k, &i) in entering.iter().enumerate() {
             e.conc_g_m3[i] = counts[k] as f64 * w / volume;
             e.t_entry[i] = t1 - self.t_emit[i];
+            e.updraft[i] = self.flow.updraft([self.x[i], self.y[i], self.z[i]], t1);
         }
     }
 
@@ -1188,6 +1192,48 @@ impl<F: Flow> Sim<F> {
             at_entry_larger_than_1um_per_cm3: scaled(flare.frac_larger_than_1um),
             at_entry_larger_than_2um_per_cm3: scaled(flare.frac_larger_than_2um),
             background,
+        })
+    }
+
+    /// Droplets at cloud base with and without the flare, from an adiabatic parcel at the
+    /// median updraft of the entering particles ([`crate::droplet`]). `None` unless the run
+    /// has a sounding, a `background_ccn`, a flare with a known size distribution, and
+    /// particles that entered the cloud. Not part of [`Sim::summary`]: it costs three
+    /// parcel runs.
+    pub fn droplet_formation(&self, flare_kappa: f64) -> Option<DropletFormation> {
+        let e = self.entry.as_ref()?;
+        let flare = self.flare()?;
+        let background = ccn::find(self.cfg.background_ccn.as_deref()?)?;
+        let thermo = self.thermo.as_ref()?;
+        let k = flare.particles_per_g? * 1e-6;
+        let entered: Vec<usize> = (0..self.x.len())
+            .filter(|&i| self.emitted(i) && !e.t_entry[i].is_nan())
+            .collect();
+        let conc = quantiles(entered.iter().map(|&i| e.conc_g_m3[i] * k).collect())?;
+        let updraft_ms = quantiles(entered.iter().map(|&i| e.updraft[i]).collect())?.p50;
+        let base = thermo.lcl_m();
+        let (cloud_base_t_c, cloud_base_p_hpa) =
+            (thermo.parcel_t_c(base), thermo.pressure_hpa(base));
+        let ascent = Ascent::to_cloud_base(cloud_base_t_c, cloud_base_p_hpa, updraft_ms);
+        let (unseeded, mut cases) = droplet::seeding_cases(
+            &ascent,
+            &background.population(),
+            flare.id,
+            flare_kappa,
+            &[conc.p50, conc.p90],
+        )?;
+        let at_entry_p90 = cases.pop()?;
+        let at_entry_p50 = cases.pop()?;
+        Some(DropletFormation {
+            flare: flare.id.to_string(),
+            background: background.id.to_string(),
+            flare_kappa,
+            updraft_ms,
+            cloud_base_t_c,
+            cloud_base_p_hpa,
+            unseeded,
+            at_entry_p50,
+            at_entry_p90,
         })
     }
 
