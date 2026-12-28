@@ -289,7 +289,7 @@ The observed Midland case on a 500 m grid around the best points of `sweep-v1-ma
 **What the ranking says.**
 - **Half of the members deliver.** The three with a radius of 1.6 km or more get half the flare into the window. The three under 1.2 km do so from no release point.
 - **The best place is on the axis or up to 1 km north of it**, at cloud base: 4.4, 5.7 and 7.1 min to half delivery. North is upwind in the cell's own wind, so the agent drifts across the column while it rises.
-- **The area that works lies north.** All three members deliver from 0.5 to 3 km north, within 1 km of the axis east or west. The mean share is flat there (51 to 54 %).
+- **The area that works lies north.** All three members deliver only from 0.5 to 3 km north (the map's edge), between 0.5 km west and 1 km east. Straight north of the axis the mean share is flat from 1 to 3 km (51 to 54 %).
 - **South fails.** At the grid points nearest the Texas-rule release (1.3 km east, 1.0 km south, the leading edge) no member delivers.
 - **The updraft felt at the release predicts little.** 2.5 km north it is 0.5 m/s, below the 300 ft/min ignition rule of `laroche2017texas`, and the mean share is 54 %; on the axis it is 5.9 m/s and the share is 32 %.
 
