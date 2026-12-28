@@ -262,3 +262,6 @@ Status as of 2026-12-21 (PRs #1–#30). **Paused:** all work below waits for the
 | #49 | Oracle paper names brought up to date |
 | #50 | Salt droplets at cloud base (`tempestates droplets`): κ-Köhler activation and an adiabatic parcel, compared with the parcel model of `roberts2026ccn` |
 | #51 | Engine checked against the repaired literature: the lifted parcel is stepped in pressure with Bolton's latent heat (CAPE about 14 % lower, seeding band up to 115 m lower); background κ takes the limits of `roberts2026ccn` outside the measured sizes; ICE 150 g flare burn 3 to 4.5 min; goldens, maps, dose fields and answers regenerated |
+| #52 | Midland's updraft from Texas flights (8.6 m/s, 1.5 km); CM1 comparison rerun with the −5 to −18 °C band |
+| #53 | Research view: moving the flare plays the run again from t = 0 |
+| #54 | Research view: the scenarios take updraft speed and radius from Texas flights (`v1-texas*`; typical, weak, strong and narrow updrafts), the default flare is lit by the Texas rule and flown with the storm, and the updraft chart shows the speed at cloud base |

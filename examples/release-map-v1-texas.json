@@ -14,8 +14,8 @@
         3
       ],
       "top": 12000,
-      "updraft_radius": 3000,
-      "w_max": 20,
+      "updraft_radius": 1500,
+      "w_max": 9.1,
       "ingest_w_threshold": 1
     },
     "wind": [
@@ -42,13 +42,13 @@
     "source": {
       "agent": "agi",
       "position": [
-        -4000,
-        -1000,
-        700
+        925,
+        347,
+        990
       ],
       "platform_velocity": [
-        0,
-        0,
+        8,
+        3,
         0
       ],
       "burn_duration": 330,

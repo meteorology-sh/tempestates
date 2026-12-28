@@ -7,8 +7,8 @@
     "center": [0.0, 0.0],
     "motion": [8.0, 3.0],
     "top": 12000.0,
-    "updraft_radius": 3000.0,
-    "w_max": 9.7,
+    "updraft_radius": 1500.0,
+    "w_max": 6.4,
     "ingest_w_threshold": 1.0
   },
   "wind": [
@@ -22,8 +22,8 @@
   },
   "source": {
     "agent": "agi",
-    "position": [-4000.0, -1000.0, 700.0],
-    "platform_velocity": [0.0, 0.0, 0.0],
+    "position": [925.0, 347.0, 990.0],
+    "platform_velocity": [8.0, 3.0, 0.0],
     "burn_duration": 330.0,
     "mass_g": 200.0,
     "flare": "zeus-mk2"

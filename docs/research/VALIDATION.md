@@ -172,7 +172,7 @@ The example sweep (405 points × 6 members × 1000 particles) takes 95 s on 8 th
 | Check | Where | Result |
 |---|---|---|
 | A map in steps equals the whole sweep | `sweep::a_map_computed_in_steps_equals_the_whole_sweep` | Steps of 1, 4 and 100 runs give the map of `run_all` exactly; progress rises and ends at 1 |
-| Committed release map is current | `sweep::committed_example_maps_are_current` | `release-map-v1-wk82` (the spec the page builds for the steady updraft) recomputed at five points |
+| Committed release map is current | `sweep::committed_example_maps_are_current` | `release-map-v1-texas` (the spec the page builds for the typical updraft) recomputed at five points |
 | Release map in a browser | `scripts/check-browser.mjs` (CI) | On 4 threads the page builds the committed spec and its map equals the native file exactly; a click on a square selects it and the Result card gives that square's value from the file; "Light the flare here" moves Plume 3D's flare to the best point |
 
 ## Dose field (WP 11)
