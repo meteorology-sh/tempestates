@@ -123,13 +123,15 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     ctx.stroke();
     ctx.fillText(`${v}`, 4, py(v) + 3);
   }
-  for (let m = 0; m <= tMax / 60; m += 5) {
-    const end = m + 5 > tMax / 60;
-    const label = end ? `${m} min` : `${m}`;
-    const x = Math.min(px(m * 60) - 3, w - R - ctx.measureText(label).width);
-    // In a narrow chart the last label needs the room of the one before it.
-    if (!end && m + 10 > tMax / 60 && px((m + 5) * 60) - px(m * 60) < 45) continue;
+  // From the last label (which carries the unit) to the first; one without room is left out.
+  let room = Infinity;
+  for (let m = Math.floor(tMax / 300) * 5; m >= 0; m -= 5) {
+    const label = room === Infinity ? `${m} min` : `${m}`;
+    const width = ctx.measureText(label).width;
+    const x = Math.min(px(m * 60) - 3, w - R - width);
+    if (x + width + 5 > room) continue;
     ctx.fillText(label, x, h - 5);
+    room = x;
   }
 
   // One line per run: A solid, B dashed; a new cell as a thinner line in the run's colour,

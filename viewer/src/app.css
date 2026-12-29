@@ -149,7 +149,9 @@ body {
 
 .strip-title {
   margin: 0 0 4px;
+  overflow: hidden;
   color: var(--color-ink-faint);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
