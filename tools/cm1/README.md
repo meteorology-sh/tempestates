@@ -68,6 +68,6 @@ Namelist `&param8` sets the trigger without rebuilding: `var1`..`var4` the warm 
 | Half delivery | The second-fastest of a point's three parcels | As `time_to_half_in_window_s`. |
 | Reference point | The strongest updraft at the release level at the release time | Where a pilot flying cloud base finds the best updraft. |
 
-Results are in `docs/research/VALIDATION.md` (Cloud-resolving check), `results/maf-20250804/` (Midland; `compare-narrow.json` is the single cell of the 3 km trigger) and `results/v1-texas/` (the sounding and wind of the Texas scenarios). In the last two, `before_60` is the engine whose wind blew through the updraft. Those two runs used `--set var5=3000`, a 250 m lattice, one parcel per point, and releases at 10 and 15 min.
+Results are in `docs/research/VALIDATION.md` (Cloud-resolving check), `results/maf-20250804/` (Midland; `compare-narrow.json` is the single cell of the 3 km trigger) and `results/v1-texas/` (the sounding and wind of the Texas scenarios until #61, turning with height). In the last two, `before_60` is the engine whose wind blew through the updraft. Those two runs used `--set var5=3000`, a 250 m lattice, one parcel per point, and releases at 10 and 15 min.
 
 Each parcel follows the resolved wind only; CM1 parcels have no subgrid dispersion. A point's three parcels sample the storm's evolution over the burn, not plume spread.

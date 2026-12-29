@@ -4,7 +4,7 @@
 
 import { palette, rampAt, rampCss, rgb } from "./palette";
 import type { JobKind } from "./simprotocol";
-import { relWords, updraftFloor } from "./scenarios";
+import { inflowSide, relWords, updraftFloor } from "./scenarios";
 
 /** Grid: 13 × 13 points around the updraft, at three heights: 1 km apart, or 500 m around an
  * updraft of up to 1 km radius that is the storm's only draft. */
@@ -479,17 +479,12 @@ export class ReleaseMap {
     if (st.w_max > 0) ring(0, 0, st.updraft_radius, rgb(p.ink), "updraft");
     if (st.new_cell) ring(st.new_cell.offset[0], st.new_cell.offset[1], st.new_cell.updraft_radius, rgb(p.ink), "new cell");
     if (st.downdraft) ring(st.downdraft.offset[0], st.downdraft.offset[1], st.downdraft.radius, rgb(p.secondary), "downdraft");
-    const [u, v] = st.motion ?? [0, 0];
-    const sp = Math.hypot(u, v);
-    if (sp > 0.05) {
-      const L = 2 * c;
-      const ax = kmX(0), ay = kmY(0), bx = ax + (u / sp) * L, by = ay - (v / sp) * L;
-      ctx.strokeStyle = rgb(p.ink);
-      ctx.lineWidth = 1.5;
+    // An arrow with a dark outline, from one screen point to another.
+    const arrow = (ax: number, ay: number, bx: number, by: number) => {
+      const a = Math.atan2(by - ay, bx - ax);
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
-      const a = Math.atan2(by - ay, bx - ax);
       ctx.lineTo(bx - 7 * Math.cos(a - 0.4), by - 7 * Math.sin(a - 0.4));
       ctx.moveTo(bx, by);
       ctx.lineTo(bx - 7 * Math.cos(a + 0.4), by - 7 * Math.sin(a + 0.4));
@@ -499,7 +494,27 @@ export class ReleaseMap {
       ctx.strokeStyle = rgb(p.ink);
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      label(`storm moves ${Math.round(sp * 1.943844)} kt`, bx + 4, by - 4);
+    };
+    // Which way the storm moves, in the corner, clear of the flare; and the side the low-level
+    // air comes from, at the edge.
+    const [u, v] = st.motion ?? [0, 0];
+    const sp = Math.hypot(u, v);
+    if (sp > 0.05) {
+      const L = 1.4 * c, cx = x0 + n * c - 10 - L / 2, cy = y0 + n * c - 10 - L / 2;
+      const [dx, dy] = [(u / sp) * (L / 2), -(v / sp) * (L / 2)];
+      arrow(cx - dx, cy - dy, cx + dx, cy + dy);
+      const text = `storm moves ${Math.round(sp * 1.943844)} kt`;
+      ctx.font = font(10);
+      label(text, cx - L / 2 - 8 - ctx.measureText(text).width, y0 + n * c - 8);
+    }
+    const inflow = inflowSide(this.cfg, this.floor);
+    if (inflow) {
+      const [ix, iy] = inflow.from;
+      const R = ((n * c) / 2 - 6) / Math.max(Math.abs(ix), Math.abs(iy));
+      const at = (d: number): [number, number] => [x0 + (n * c) / 2 + ix * d, y0 + (n * c) / 2 - iy * d];
+      const [tx, ty] = at(R), [hx, hy] = at(R - 1.4 * c);
+      arrow(tx, ty, hx, hy);
+      label("inflow", tx + (ix > 0 ? -58 : 14), ty + (iy > 0 ? 8 : -2));
     }
     // Best point, your flare, the selected and hovered squares.
     const b = this.best();

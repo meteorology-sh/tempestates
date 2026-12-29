@@ -23,7 +23,7 @@ import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
 import { ReleaseMap } from "./releasemap";
 import { PlanBox } from "./planbox";
-import { SCENARIOS, describe, droneOf, droneVelocity, droneWords, flareOf, renderTable, updraftFloor, withDrone, withFlare, type DroneMotion, type FlareKind } from "./scenarios";
+import { SCENARIOS, describe, droneOf, droneVelocity, droneWords, flareOf, inflowSide, renderTable, updraftFloor, withDrone, withFlare, type DroneMotion, type FlareKind } from "./scenarios";
 import { drawUpdraftChart, drawUpdraftProfile, type ChartRun } from "./updraftchart";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -646,6 +646,7 @@ async function main() {
         {
           radiusKm: cfg.storm.w_max > 0 ? cfg.storm.updraft_radius / 1000 : 0,
           motion: cfg.storm.motion ?? [0, 0],
+          inflow: inflowSide(cfg, updraftFloor(cfg, m.cloudBase))?.from,
           downdraft: cfg.storm.downdraft
             ? { offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000], radiusKm: cfg.storm.downdraft.radius / 1000 }
             : undefined,

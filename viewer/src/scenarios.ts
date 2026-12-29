@@ -13,13 +13,14 @@ export type Scenario = {
   compare: { id: string; why: string }[];
 };
 
-/** Updraft scenarios, in menu order. Speeds, radii, wind and storm motion come from
- * measurements of Texas storms (docs/research/PARAMETERS.md, "Texas updrafts"); the sounding
- * is still the Weisman–Klemp (1982) example's. */
+/** Updraft scenarios, in menu order. Speeds, radii, wind speeds and storm motion come from
+ * measurements of Texas storms (docs/research/PARAMETERS.md, "Texas updrafts"). The wind does
+ * not turn with height: which way it turns differs from day to day, and a real sounding brings
+ * its own. The sounding is still the Weisman–Klemp (1982) example's. */
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-texas": {
     label: "Typical updraft",
-    note: "Updraft and wind measured in Texas storms: 9.1 m/s at its strongest, 5 to 10 km up, 4.5 m/s at cloud base, and a radius of 0.8 km.",
+    note: "Speeds and width measured in Texas storms: 9.1 m/s at its strongest, 5 to 10 km up, 4.5 m/s at cloud base, and a radius of 0.8 km. The wind has one direction at every height, so neither side of the storm is favoured.",
     compare: [
       { id: "v1-texas-weak", why: "weak" },
       { id: "v1-texas-strong", why: "strong" },
@@ -190,12 +191,35 @@ function windAt(levels: { z: number; u: number; v: number }[], z: number): [numb
   return [a.u + f * (b.u - a.u), a.v + f * (b.v - a.v)];
 }
 
+/** Where the air at the updraft floor comes from, seen from the moving storm: a unit vector
+ * east and north, from the updraft toward the side it arrives on, and its speed, m/s. This is
+ * the side to light the flare on; it follows from the run's wind and storm motion, so it
+ * differs from day to day. Null without an updraft, or when that air moves with the storm. */
+export function inflowSide(cfg: any, floorM: number): { from: [number, number]; speed: number } | null {
+  if (!(cfg.storm.w_max > 0)) return null;
+  const [u, v] = windAt(cfg.wind, floorM), [mu, mv] = stormMotion(cfg);
+  const speed = Math.hypot(u - mu, v - mv);
+  return speed < 0.3 ? null : { from: [(mu - u) / speed, (mv - v) / speed], speed };
+}
+
 /** The updraft floor, m above ground, to the nearest 10 m: cloud base, or the updraft's own
  * base when the storm feeds from above it (an elevated storm). Release heights in the
  * research view are measured from it, so a flare lit below it has a negative height. */
 export function updraftFloor(cfg: any, cloudBaseM?: number): number {
   const cb = cfg.thermo && cloudBaseM != null && Number.isFinite(cloudBaseM) ? cloudBaseM : (cfg.storm.cloud_base ?? 0);
   return Math.round(Math.max(cb, cfg.storm.base ?? 0) / 10) * 10;
+}
+
+/** The inflow side in words along the storm's motion: ahead of, behind, left or right of it. */
+function inflowWords(from: [number, number], motion: [number, number]): string {
+  const sp = Math.hypot(motion[0], motion[1]);
+  if (sp < 0.05) return "beside the storm";
+  const ahead = (from[0] * motion[0] + from[1] * motion[1]) / sp, left = (-from[0] * motion[1] + from[1] * motion[0]) / sp;
+  const deg = (Math.atan2(left, ahead) * 180) / Math.PI;
+  if (Math.abs(deg) <= 22.5) return "ahead of the storm";
+  if (Math.abs(deg) >= 157.5) return "behind the storm";
+  const side = deg > 0 ? "left" : "right";
+  return Math.abs(deg) < 67.5 ? `ahead and ${side} of the storm` : Math.abs(deg) > 112.5 ? `behind and ${side} of the storm` : `${side} of the storm`;
 }
 
 /** The settings that make one run differ from another, read from its configuration. */
@@ -238,6 +262,8 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
   const sp = Math.hypot(u, v);
   const toward = ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360;
   rows.push(["Storm moves", sp < 0.05 ? "not moving" : `toward ${COMPASS[Math.round(toward / 22.5) % 16]} at ${kt(sp)} kt`]);
+  const inflow = inflowSide(cfg, floor);
+  rows.push(["Inflow side", inflow ? `${inflowWords(inflow.from, [u, v])} (${compass(...inflow.from)}), ${kt(inflow.speed)} kt` : "none"]);
   rows.push([
     "Flare",
     `${src.agent === "agi" ? "silver iodide" : "salt (hygroscopic)"}, ${src.mass_g} g${src.flare ? ` (${src.flare})` : ""}, burns ${Math.round(src.burn_duration)} s`,

@@ -166,7 +166,7 @@ tools/cm1/setup.sh ~/cm1-build                                         # fetch, 
 | `crates/data-prep` | Offline: observed IGRA v2 radiosonde soundings and HRRR model columns into configurations and operator cases, with checks. Fixtures: one Midland sounding and two HRRR columns |
 | `viewer/` | Vite + TypeScript front end: the operator page (`index.html`) and the research view (`research.html`: 3D plume (WebGL2), response-map views (plan, slice, spread, side by side), and the dose-field view). The engine runs in a Web Worker |
 | `examples/` | Operator cases (`cases/`), run, sweep, and dose configurations (JSON), the example maps, and the example dose field |
-| `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor |
+| `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor, the inflow side over many soundings |
 | `tools/cm1/` | Cloud-resolving check: CM1 r21.1 with parcels released on the response-map lattice, ranked as tempestates ranks, and compared with tempestates matched to the CM1 storm (needs `gfortran`; see its README). Summaries of the Midland runs in `results/` |
 | `docs/` | See below |
 
