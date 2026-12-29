@@ -99,6 +99,81 @@ export function withFlare(json: string, kind: FlareKind, ice: string, salt: stri
   return JSON.stringify(cfg, null, 2);
 }
 
+/** What the drone does while the flare burns: fly with the storm, so the flare keeps its place
+ * under the updraft, or hold its position over the ground, so the storm moves past it. */
+export type DroneMotion = "storm" | "hold";
+
+const stormMotion = (cfg: any): [number, number] => cfg.storm.motion ?? [0, 0];
+/** Platform velocity over the ground, m/s. */
+export const droneVelocity = (cfg: any): [number, number] => {
+  const v = cfg.source.platform_velocity ?? [0, 0, 0];
+  return [v[0], v[1]];
+};
+const same = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.05;
+
+/** The drone's motion in a configuration; null when it is neither (a custom velocity). With a
+ * storm that does not move the two are the same, and it holds its position. */
+export function droneOf(cfg: any): DroneMotion | null {
+  const v = droneVelocity(cfg);
+  if (same(v, [0, 0])) return "hold";
+  return same(v, stormMotion(cfg)) ? "storm" : null;
+}
+
+/** The configuration with the drone moving as `how`. Unchanged text when it does already, so
+ * an example runs exactly as written. */
+export function withDrone(json: string, how: DroneMotion | null): string {
+  const cfg = JSON.parse(json);
+  if (!how || droneOf(cfg) === how) return json;
+  const [u, v] = how === "storm" ? stormMotion(cfg) : [0, 0];
+  cfg.source.platform_velocity = [u, v, 0];
+  return JSON.stringify(cfg, null, 2);
+}
+
+const km1 = (m: number) => `${(Math.abs(m) / 1000).toFixed(1).replace(/\.0$/, "")} km`;
+
+/** A point relative to the updraft, in words along the storm's motion ("1 km ahead, 2 km
+ * left of the updraft"). */
+export function relWords(x: number, y: number, motion: [number, number]): string {
+  const [u, v] = motion;
+  const sp = Math.hypot(u, v);
+  if (Math.hypot(x, y) < 50) return "at the updraft";
+  const part = (d: number, pos: string, neg: string) => (Math.abs(d) < 50 ? "" : `${km1(d)} ${d > 0 ? pos : neg}`);
+  const words = (sp < 0.05
+    ? [part(x, "east", "west"), part(y, "north", "south")]
+    : [part((x * u + y * v) / sp, "ahead", "behind"), part((-x * v + y * u) / sp, "left", "right")]
+  ).filter(Boolean).join(", ");
+  // Each part is below 50 m, but not the distance: say the distance.
+  if (!words) return `${km1(Math.hypot(x, y))} from the updraft`;
+  return `${words}${words.endsWith("behind") ? "" : " of"} the updraft`;
+}
+
+/** The drone's motion in words: `short` for the labels on the views, `long` for the Flare
+ * panel, with where the burn ends relative to the updraft. */
+export function droneWords(cfg: any): { short: string; long: string } {
+  const how = droneOf(cfg), m = stormMotion(cfg), sp = Math.hypot(m[0], m[1]);
+  const burn = cfg.source.burn_duration as number;
+  const mins = `${(burn / 60).toFixed(1).replace(/\.0$/, "")} min`;
+  const [x, y] = cfg.source.position;
+  if (sp < 0.05 && how === "hold") return { short: "holds its position; the storm is not moving", long: `The storm is not moving, and the drone holds its position for the ${mins} burn.` };
+  const track = `${kt(sp)} kt toward ${compass(m[0], m[1])}`;
+  if (how === "storm")
+    return {
+      short: "flies with the storm",
+      long: `The drone flies ${track}, as the storm does, so the flare burns ${relWords(x, y, m)} for the whole ${mins}. That is ${km1(sp * burn)} over the ground.`,
+    };
+  const v = droneVelocity(cfg);
+  const end = relWords(x + (v[0] - m[0]) * burn, y + (v[1] - m[1]) * burn, m);
+  if (how === "hold")
+    return {
+      short: "holds its position; the storm moves past",
+      long: `The drone stays over one spot on the ground while the storm moves ${track}. The flare starts ${relWords(x, y, m)} and ends the ${mins} burn ${end}.`,
+    };
+  return {
+    short: `flies ${kt(Math.hypot(v[0], v[1]))} kt toward ${compass(v[0], v[1])}`,
+    long: `The drone flies ${kt(Math.hypot(v[0], v[1]))} kt toward ${compass(v[0], v[1])}; the storm moves ${track}. The flare starts ${relWords(x, y, m)} and ends the ${mins} burn ${end}.`,
+  };
+}
+
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
 const kt = (ms: number) => Math.round(ms * 1.943844);
@@ -153,14 +228,11 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
     `${src.agent === "agi" ? "silver iodide" : "salt (hygroscopic)"}, ${src.mass_g} g${src.flare ? ` (${src.flare})` : ""}, burns ${Math.round(src.burn_duration)} s`,
   ]);
   const [x, y, z] = src.position;
-  const pv = src.platform_velocity ?? [0, 0, 0];
-  const moving = Math.hypot(pv[0], pv[1]) > 0.05;
-  const withCell = moving && Math.hypot(pv[0] - u, pv[1] - v) < 0.05;
   const metres = (m: number) => `${Math.round(m).toLocaleString("en-US")} m`.replace("-", "−");
   rows.push(["ΔX (east)", metres(x)]);
   rows.push(["ΔY (north)", metres(y)]);
   rows.push(["ΔZ (from the updraft floor)", metres(z - floor)]);
-  rows.push(["Release motion", withCell ? "flown with the cell" : moving ? "moving" : "hovering"]);
+  rows.push(["Drone", droneWords(cfg).short]);
   rows.push(["Run", `${cfg.particles.toLocaleString("en-US")} particles, ${Math.round(cfg.duration / 60)} min`]);
   return rows;
 }

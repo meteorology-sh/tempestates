@@ -36,6 +36,7 @@
           <canvas id="view" class="view-canvas" aria-label="3D plume view"></canvas>
           <canvas id="view-b" class="view-canvas" hidden aria-label="Comparison plume view"></canvas>
           <canvas id="mapview" class="view-canvas" hidden aria-label="Release map"></canvas>
+          <p id="motion-note" class="motion-note t-body-sm" aria-live="polite"></p>
 
           <div id="strip" class="strip">
             <div id="planbox" class="strip-panel">
@@ -59,7 +60,7 @@
           </div>
 
           <div id="transport" class="transport">
-            <button id="play" class="btn btn-primary btn-sm">Play</button>
+            <button id="play" class="btn btn-primary btn-sm w-18">Play</button>
             <div class="flex min-w-0 flex-1 items-center gap-3">
               <span id="clock" class="t-data whitespace-nowrap">t = 0 s</span>
               <input
@@ -133,6 +134,12 @@
                 </label>
               </div>
               <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the storm's flare</button>
+              <p class="mt-3 text-xs text-ink-faint">While the flare burns, the drone</p>
+              <div role="tablist" class="tabs tabs-box tabs-sm mt-1" aria-label="Drone motion">
+                <button id="drone-storm" role="tab" class="tab" aria-selected="false">Flies with the storm</button>
+                <button id="drone-hold" role="tab" class="tab" aria-selected="false">Holds its position</button>
+              </div>
+              <p id="drone-note" class="mt-2 text-xs text-ink-muted"></p>
               <div class="mt-2 flex flex-wrap gap-2">
                 <button id="export" class="btn btn-ghost btn-sm flex-1">Export run</button>
               </div>

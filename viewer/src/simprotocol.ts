@@ -25,6 +25,9 @@ export type FromWorker =
       gen: number;
       positions: Float32Array;
       values: Float32Array;
+      /** The middle of the plume since the last frame, as flat triples: model time, s; updraft
+       * speed where it is, m/s; height above ground, m. */
+      plume: Float32Array;
       time: number;
       finished: boolean;
       summary?: string;

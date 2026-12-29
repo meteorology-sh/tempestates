@@ -70,7 +70,7 @@ impl Simulation {
     }
 
     /// One value per emitted particle, same order as `positions`. `kind` is one of
-    /// `age`, `height`, `temperature`, `ingested`, `window_time`, `activated_o24`.
+    /// `age`, `height`, `temperature`, `ingested`, `window_time`, `activated_o24`, `updraft`.
     pub fn attribute(&mut self, kind: &str) -> Result<Vec<f32>, JsError> {
         let a = Attribute::parse(kind)
             .ok_or_else(|| JsError::new(&format!("unknown attribute {kind}")))?;

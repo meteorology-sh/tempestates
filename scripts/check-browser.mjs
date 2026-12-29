@@ -314,6 +314,42 @@ for (const [example, golden] of cases) {
   }
 }
 
+// The drone tabs: Holds its position stops the drone over the ground and plays the run from
+// the start; Flies with the storm brings back the example's configuration. The toolbar keeps
+// its width from the start of a run to its end, and the views say what the drone does.
+{
+  const example = "v1-texas-growing";
+  const motion = JSON.parse(readFileSync(path.join(root, `examples/${example}.json`), "utf8")).storm.motion;
+  thrown = "";
+  consoleLines = [];
+  await send("Page.navigate", { url: `${base}research.html?example=${example}&threads=${threads}&particles=1000` });
+  const page = () => evalJs(`(() => { const v = document.getElementById('config')?.value; return v ? JSON.stringify({ clock: document.getElementById('clock').textContent, bar: document.getElementById('transport').offsetWidth, slider: document.getElementById('scrub').offsetWidth, velocity: JSON.parse(v).source.platform_velocity, says: ['motion-note', 'drone-note', 'plan-readout'].map((i) => document.getElementById(i).textContent) }) : null; })()`).then((t) => t && JSON.parse(t));
+  async function until(test) {
+    const deadline = Date.now() + Number(process.env.CASE_TIMEOUT_S ?? 240) * 1000;
+    while (Date.now() < deadline && !thrown) {
+      const p = await page();
+      if (p && test(p)) return p;
+      await sleep(100);
+    }
+    return null;
+  }
+  const first = await until((p) => clockTime(p) > 0 && clockTime(p) < 100);
+  await seekEnd();
+  const end = first && (await until((p) => p.clock.includes("finished")));
+  await evalJs(`document.getElementById('drone-hold').click()`);
+  const hold = end && (await until((p) => fromStart(p) && clockTime(p) > 0 && p.velocity.every((v) => v === 0)));
+  await evalJs(`document.getElementById('drone-storm').click()`);
+  const back = hold && (await until((p) => fromStart(p) && clockTime(p) > 0 && p.velocity[0] === motion[0] && p.velocity[1] === motion[1]));
+  const width = !!end && first.bar === end.bar && first.slider === end.slider;
+  const says = !!back && first.says.every((t) => /flies/.test(t)) && hold.says.every((t) => /holds its position|stays over one spot/.test(t)) && back.says.join() === first.says.join();
+  const ok = !!back && width && says;
+  console.log(`${ok ? "ok  " : "FAIL"} ${example}: the drone holds its position or flies with the storm, and the toolbar keeps its width (${first ? `${first.bar} px at "${first.clock}"` : "?"}, ${end ? `${end.bar} px at "${end.clock}"` : thrown || "timed out"}; hold: ${hold ? `"${hold.says[1]}"` : "?"}; back: ${back ? "yes" : "no"})`);
+  if (!ok) {
+    failures++;
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
 // The flare tabs: Salt swaps the source for the salt flare at the same release; Ice brings
 // back the example exactly.
 {

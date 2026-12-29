@@ -23,7 +23,7 @@ import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
 import { ReleaseMap } from "./releasemap";
 import { PlanBox } from "./planbox";
-import { SCENARIOS, describe, flareOf, renderTable, updraftFloor, withFlare, type FlareKind } from "./scenarios";
+import { SCENARIOS, describe, droneOf, droneVelocity, droneWords, flareOf, renderTable, updraftFloor, withDrone, withFlare, type DroneMotion, type FlareKind } from "./scenarios";
 import { drawUpdraftChart, drawUpdraftProfile, type ChartRun } from "./updraftchart";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -257,6 +257,8 @@ type Run = {
   cloudBase?: number;
   /** The seeding band in the updraft, m above ground (V1, ice flare). */
   windowM?: [number | null, number | null];
+  /** The middle of the plume since t = 0: model time, s; updraft speed there, m/s; height, m. */
+  plume: [number, number, number][];
 };
 
 async function main() {
@@ -272,8 +274,8 @@ async function main() {
     planB.invalidate();
   });
   const runs: Record<Slot, Run> = {
-    a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), pending: false },
-    b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), pending: false },
+    a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), pending: false, plume: [] },
+    b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), pending: false, plume: [] },
   };
   const A = runs.a, B = runs.b;
   let chartKey = "";
@@ -323,7 +325,10 @@ async function main() {
   if (params.get("frame") === "ground") frameSel.value = "ground";
   // The flare: ?flare=ice|salt, else the example's own.
   let flare: FlareKind = params.get("flare") === "salt" || params.get("flare") === "ice" ? (params.get("flare") as FlareKind) : flareOf(JSON.parse(EXAMPLES[exampleSel.value]));
-  const flared = (json: string) => withFlare(json, flare, v1Wk82, v1Wk82Hygro);
+  // What the drone does during the burn: ?drone=storm|hold, else the example's own; null for
+  // another velocity in an edited configuration.
+  let drone: DroneMotion | null = params.get("drone") === "storm" || params.get("drone") === "hold" ? (params.get("drone") as DroneMotion) : droneOf(JSON.parse(EXAMPLES[exampleSel.value]));
+  const flared = (json: string) => withDrone(withFlare(json, flare, v1Wk82, v1Wk82Hygro), drone);
   const showFlare = () => {
     for (const k of ["ice", "salt"] as FlareKind[]) {
       $(`flare-${k}`).classList.toggle("tab-active", flare === k);
@@ -331,6 +336,13 @@ async function main() {
     }
   };
   showFlare();
+  const showDrone = (cfg: any) => {
+    for (const k of ["storm", "hold"] as DroneMotion[]) {
+      $(`drone-${k}`).classList.toggle("tab-active", drone === k);
+      $(`drone-${k}`).setAttribute("aria-selected", String(drone === k));
+    }
+    $("drone-note").textContent = droneWords(cfg).long;
+  };
   configBox.value = flared(EXAMPLES[exampleSel.value]);
   const releaseOf = (json: string): number[] => JSON.parse(json).source.position;
   let comparing = false;
@@ -435,6 +447,10 @@ async function main() {
     plume: ["Where does the flare go?", "Drag the flare in the top view. The big number is how much of it the updraft takes in."],
     map: ["Where should I light it?", "Each square is one flare, lit there relative to the updraft. Click a square to read it; double-click to watch it in Plume 3D."],
   };
+  const showHelp = () => {
+    const say = mode === "map" && A.cfg ? ` The drone ${droneWords(A.cfg).short}.` : "";
+    $("view-help").textContent = HEADINGS[mode][1] + say;
+  };
 
   function setMode(m: Mode) {
     mode = m;
@@ -446,10 +462,11 @@ async function main() {
     }
     $("transport").hidden = m !== "plume";
     $("strip").hidden = m !== "plume";
+    $("motion-note").hidden = m !== "plume";
     plan.invalidate();
     $("view").hidden = m !== "plume";
     $("view-title").textContent = HEADINGS[m][0];
-    $("view-help").textContent = HEADINGS[m][1];
+    showHelp();
     for (const el of document.querySelectorAll<HTMLElement>("[data-plume-only]")) el.hidden = m !== "plume";
     releaseMap.setVisible(m === "map");
     layout();
@@ -488,8 +505,14 @@ async function main() {
   function placeFrame(r: Run) {
     const t = r.cur?.time ?? 0;
     const m = r.cfg?.storm.motion ?? [0, 0];
-    if (frameSel.value === "ground") r.renderer.setOffset((m[0] * t) / 1000, (m[1] * t) / 1000);
+    const ground = frameSel.value === "ground";
+    if (ground) r.renderer.setOffset((m[0] * t) / 1000, (m[1] * t) / 1000);
     else r.renderer.setOffset(0, 0);
+    if (!r.cfg) return;
+    const v = droneVelocity(r.cfg);
+    r.renderer.setDrone([(v[0] - (ground ? 0 : m[0])) / 1000, (v[1] - (ground ? 0 : m[1])) / 1000], r.cfg.source.burn_duration, t);
+    (r.slot === "a" ? plan : planB).setTime(t);
+    if (r.slot === "a") $("motion-note").textContent = `Drone ${droneWords(r.cfg).short}. ${ground ? "This view is fixed to the ground." : "This view moves with the storm."}`;
   }
   frameSel.addEventListener("change", () => {
     placeFrame(A);
@@ -502,6 +525,8 @@ async function main() {
     (r.slot === "a" ? plan : planB).setParticles(f.positions, f.values, colourRange());
     const upload = performance.now() - t0;
     r.cur = { fidelity: r.cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? r.cur?.summary ?? "" };
+    for (let i = 0; i < f.plume.length; i += 3)
+      if (f.plume[i] > (r.plume.at(-1)?.[0] ?? 0)) r.plume.push([f.plume[i], f.plume[i + 1], f.plume[i + 2]]);
     placeFrame(r);
     const lc = r.cfg.storm.lifecycle;
     const age = lc ? ` · cloud ${min(lc.age_at_start_s + f.time)} old` : "";
@@ -590,6 +615,7 @@ async function main() {
     }
     const cfg = r.cfg;
     r.cur = { fidelity: m.fidelity, time: 0, finished: false, summary: m.summary };
+    r.plume = [];
     const v1 = JSON.parse(m.summary).v1;
     const salty = cfg.source.agent === "hygroscopic";
     const nc = cfg.storm.new_cell;
@@ -620,10 +646,21 @@ async function main() {
             ? { offsetKm: [cfg.storm.downdraft.offset[0] / 1000, cfg.storm.downdraft.offset[1] / 1000], radiusKm: cfg.storm.downdraft.radius / 1000 }
             : undefined,
           newCell,
+          drone: {
+            velocity: droneVelocity(cfg).map((v, k) => (v - (cfg.storm.motion?.[k] ?? 0)) / 1000) as [number, number],
+            burnS: cfg.source.burn_duration,
+            words: droneWords(cfg).short,
+          },
         },
         [cfg.source.position[0] / 1000, cfg.source.position[1] / 1000],
       );
+    placeFrame(r);
     if (r.slot === "a") {
+      // An edited configuration can move the drone in its own way: the tabs follow it.
+      if (droneOf(cfg) !== drone && Math.hypot(...((cfg.storm.motion ?? [0, 0]) as [number, number])) > 0.05) drone = droneOf(cfg);
+      showDrone(cfg);
+      showHelp();
+      clockWidth(cfg);
       showRelease(cfg.source.position);
       $("flare-note").textContent = flareNote(cfg);
       void releaseMap.update();
@@ -672,6 +709,12 @@ async function main() {
     configBox.value = withPosition(configBox.value, p);
     if (comparing) configBoxB.value = withPosition(configBoxB.value, p);
     restart();
+  }
+  /** Room for the longest text the clock shows in this run, so the toolbar keeps its width. */
+  function clockWidth(cfg: any) {
+    const lc = cfg.storm.lifecycle;
+    const end = `${comparing ? "A: " : ""}t = ${cfg.duration.toFixed(0)} s${lc ? ` · cloud ${min(lc.age_at_start_s + cfg.duration)} old` : ""} (finished)`;
+    $("clock").style.minWidth = `${Math.max(end.length, `A: running to t = ${cfg.duration.toFixed(0)} s …`.length)}ch`;
   }
   const finishedAll = () => active().length > 0 && active().every((r) => r.cur?.finished);
   function transportLabel() {
@@ -746,6 +789,7 @@ async function main() {
     compareSel.value = "";
     $<HTMLDetailsElement>("compare-details").open = false;
     $("clock").textContent = $("clock").textContent!.replace(/^A: /, "");
+    if (A.cfg) clockWidth(A.cfg);
     legend();
     layout();
   }
@@ -840,6 +884,15 @@ async function main() {
       }
       rerunAtSameTime();
     });
+  // What the drone does during the burn, for A and B: both play again from the start.
+  for (const k of ["storm", "hold"] as DroneMotion[])
+    $(`drone-${k}`).addEventListener("click", () => {
+      if (drone === k) return;
+      drone = k;
+      configBox.value = withDrone(configBox.value, k);
+      if (comparing) configBoxB.value = withDrone(configBoxB.value, k);
+      restart();
+    });
   compareSel.addEventListener("change", () => {
     if (!compareSel.value) return stopB();
     $<HTMLDetailsElement>("compare-details").open = true;
@@ -917,7 +970,7 @@ async function main() {
       }
     }
     const lines = [
-      `${two ? "A: " : ""}${chosen("example")} · ${releaseText(A.cfg)} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")} · ${chosen("frame")} frame`,
+      `${two ? "A: " : ""}${chosen("example")} · ${releaseText(A.cfg)} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")} · ${chosen("frame")} frame · drone ${droneWords(A.cfg).short}`,
       two ? `B: ${chosen("compare-b")} · ${releaseText(B.cfg)} · seed ${B.cfg.seed} · ${text("clock-b").replace(/^B: /, "")}` : "",
       two
         ? "Two single runs, same camera, one colour scale (from A's configuration). A response map carries the spread over storm realisations."
@@ -1040,6 +1093,7 @@ async function main() {
           cfg: r.cfg,
           cloudBaseM: r.cloudBase,
           windowM: r.windowM,
+          plume: r.plume,
           label: `${r.slot.toUpperCase()} · ${SCENARIOS[sel.value]?.label ?? "your run"}`,
         });
         const shownRuns = [chartRun(A, exampleSel), ...(comparing ? [chartRun(B, compareSel)] : [])];

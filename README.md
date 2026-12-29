@@ -33,7 +33,7 @@ That case takes the storm settings, the drone default, and the search from the e
 | Plan | One sentence: get ahead of the cell, release under the updraft, or release on a flank, how far out, at what height |
 | Where | Distance and direction from the updraft centre, ahead or behind and left or right of it, and latitude and longitude when the updraft position is entered |
 | Altitude | Feet above ground and above sea level |
-| When | Hover at the point and light the flare when the updraft centre is a given distance and direction from you; wait (Hold); or stand down (No-go) |
+| When | Hover at the point and light the flare when the updraft centre is a given distance and direction from you, and hold that spot over the ground while it burns; wait (Hold); or stand down (No-go) |
 | Effect | The share of the flare expected at the seeding level (the seeding band, −5 to −18 °C) with the release anywhere within your position error, its range over the storm variations, and the share and time exactly on the point |
 | Margin | How far off the point the release can be in each direction with at least half the point's share still arriving |
 | Options | Expected share for the plan, for getting ahead of the cell, and for releasing under the updraft |
@@ -52,7 +52,7 @@ The answer comes from a research engine, documented in `docs/research/`. It simu
 
 **Current state: fidelity layers V0 and V1 (partial).** The storm is prescribed, not simulated; the plume is advected through it as a passive tracer. A configuration with a `thermo` block (a sounding) runs at V1: it adds a surface parcel and cloud base from the sounding, the time each particle takes to reach the seeding temperature window and how long it stays, and silver iodide activation under two published schemes that disagree by one to two orders of magnitude. For silver iodide it also counts ice nuclei, and their concentration, from a cloud-chamber yield measured for another flare formulation. That count is an upper bound with no growth or fallout. A flare type from the catalogue (`source.flare`) checks the release against cited per-flare numbers. For the hygroscopic flare it also gives dry-particle number concentrations, and the CCN increment: the flare-particle concentration where the plume enters cloud base, against a Houston background CCN from `roberts2026ccn`. `tempestates droplets` then says how many cloud droplets form with and without the flare. The storm can follow a prescribed life cycle and carry a prescribed downdraft and outflow pool, and every run splits the agent into sinks (updraft, downdraft, outflow, anvil, mid-level, below base, flank). For the attribution epic it writes a dose field: the column dose of a burn sequence on a storm-relative grid, for every member of a storm and wind ensemble. There is no droplet activation, no ice growth, and no rain. The viewer shows the layer and what it leaves out at all times. Do not read any output as a prediction.
 
-In the research view's plume tab, pick a storm and drag the flare in the **top view**: the run restarts from there. Compare with a second storm to see what one change does; the Settings table marks what differs.
+In the research view's plume tab, pick a storm and drag the flare in the **top view**: the run restarts from there. Choose whether the drone flies with the storm or holds its position while the flare burns. Compare with a second storm to see what one change does; the Settings table marks what differs.
 
 ### Open it in the browser
 

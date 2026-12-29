@@ -622,6 +622,8 @@ pub enum Attribute {
     WindowTime,
     /// Ice-nucleated fraction under the O24 scheme at the coldest in-cloud temperature (V1; NaN in V0).
     ActivatedO24,
+    /// Updraft speed where the particle is now, m/s.
+    Updraft,
 }
 
 impl Attribute {
@@ -633,6 +635,7 @@ impl Attribute {
             "ingested" => Self::Ingested,
             "window_time" => Self::WindowTime,
             "activated_o24" => Self::ActivatedO24,
+            "updraft" => Self::Updraft,
             _ => return None,
         })
     }
@@ -1005,6 +1008,7 @@ impl<F: Flow> Sim<F> {
                         0.0
                     }
                 }),
+                Attribute::Updraft => self.flow.updraft([self.x[i], self.y[i], self.z[i]], self.t),
             };
             out.push(value as f32);
         }

@@ -1834,9 +1834,16 @@ fn recommend(
             thousands(ft(r.msl_m))
         ),
     };
+    // The search assumes a hover, so the instruction says so: a drone that follows the cell
+    // puts the flare somewhere else relative to the updraft.
+    let stay = if moving {
+        " Hold that spot over the ground while the flare burns: do not follow the cell."
+    } else {
+        ""
+    };
     let when = match (decision, &release) {
         (Decision::Go, Some(r)) if r.relation == "centre" => {
-            "Light the flare when you are under the updraft centre.".to_string()
+            format!("Light the flare when you are under the updraft centre.{stay}")
         }
         (Decision::Go, Some(r)) => {
             let to_updraft = compass(bearing_deg(-r.east_m, -r.north_m));
@@ -1853,6 +1860,7 @@ fn recommend(
                 ));
             }
             t.push('.');
+            t.push_str(stay);
             t
         }
         (Decision::Hold, _) => "Wait for a growing cell, then run the case again.".to_string(),

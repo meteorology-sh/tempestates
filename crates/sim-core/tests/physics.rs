@@ -574,3 +574,29 @@ fn a_new_cell_adds_its_own_updraft_and_stays_non_divergent() {
         sim.summary().frac_ingested
     );
 }
+
+#[test]
+fn the_updraft_attribute_is_the_speed_at_each_particle() {
+    let mut cfg = Config::from_json(include_str!("../../../examples/v1-texas.json")).unwrap();
+    cfg.particles = 500;
+    let mut sim = Sim::new(cfg.clone()).unwrap();
+    for _ in 0..200 {
+        sim.step();
+    }
+    let (mut w, mut pos) = (Vec::new(), Vec::new());
+    sim.attribute(sim_core::Attribute::Updraft, &mut w);
+    sim.storm_relative_positions(&mut pos);
+    assert_eq!(3 * w.len(), pos.len());
+    let flow = KinematicStorm::with_cloud_base(&cfg, sim.summary().cloud_base_m);
+    let c = flow.center_at(sim.time());
+    for (i, &wi) in w.iter().enumerate() {
+        let p = [
+            c[0] + f64::from(pos[3 * i]),
+            c[1] + f64::from(pos[3 * i + 1]),
+            f64::from(pos[3 * i + 2]),
+        ];
+        // The positions are f32, so the speeds agree to about a millimetre per second.
+        assert!((f64::from(wi) - flow.updraft(p, sim.time())).abs() < 2e-3);
+    }
+    assert!(w.iter().any(|&wi| wi > 3.0));
+}

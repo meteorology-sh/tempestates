@@ -3,6 +3,7 @@
 // Particles are drawn in the colour of the 3D view.
 
 import { palette, rampAt, rgb } from "./palette";
+import { relWords } from "./scenarios";
 
 export type PlanStorm = {
   radiusKm: number;
@@ -11,6 +12,9 @@ export type PlanStorm = {
   downdraft?: { offsetKm: [number, number]; radiusKm: number };
   /** A second updraft cell, storm-relative. */
   newCell?: { offsetKm: [number, number]; radiusKm: number };
+  /** The drone while the flare burns: its velocity relative to the storm, km/s east and
+   * north, for `burnS` seconds; and what it does, in words. */
+  drone: { velocity: [number, number]; burnS: number; words: string };
 };
 
 export class PlanBox {
@@ -18,6 +22,8 @@ export class PlanBox {
   onRelease: ((xyKm: [number, number], done: boolean) => void) | null = null;
   private storm: PlanStorm | null = null;
   private release: [number, number] = [0, 0];
+  /** Model time, s. */
+  private t = 0;
   private pos: Float32Array = new Float32Array(0);
   private values: Float32Array = new Float32Array(0);
   private range: [number, number] = [0, 1];
@@ -60,8 +66,10 @@ export class PlanBox {
     this.storm = s;
     this.release = releaseKm;
     const nc = s.newCell ? Math.max(Math.abs(s.newCell.offsetKm[0]), Math.abs(s.newCell.offsetKm[1])) + s.newCell.radiusKm + 1 : 0;
-    this.half = Math.max(s.radiusKm + 3, Math.abs(releaseKm[0]) + 2, Math.abs(releaseKm[1]) + 2, nc, 6);
+    const end = this.droneAt(s.drone.burnS);
+    this.half = Math.max(s.radiusKm + 3, ...[...releaseKm, ...end].map((v) => Math.abs(v) + 2), nc, 6);
     this.pos = new Float32Array(0);
+    this.t = 0;
     this.dirty = true;
     this.updateReadout();
   }
@@ -70,6 +78,19 @@ export class PlanBox {
     this.release = xyKm;
     this.dirty = true;
     this.updateReadout();
+  }
+
+  /** Where the drone is `t` seconds into the burn, km east and north of the updraft. */
+  private droneAt(t: number): [number, number] {
+    const d = this.storm?.drone;
+    const s = d ? Math.min(t, d.burnS) : 0;
+    return [this.release[0] + (d?.velocity[0] ?? 0) * s, this.release[1] + (d?.velocity[1] ?? 0) * s];
+  }
+
+  /** The model time, s: the drone is drawn where it is then. */
+  setTime(t: number) {
+    this.t = t;
+    this.dirty = true;
   }
 
   /** Storm-relative positions in metres (flat x, y, z). */
@@ -106,20 +127,8 @@ export class PlanBox {
 
   private updateReadout() {
     const [x, y] = this.release;
-    const m = this.storm?.motion ?? [0, 0];
-    const speed = Math.hypot(m[0], m[1]);
-    if (Math.hypot(x, y) < 0.05) {
-      this.readout.textContent = "Flare in the updraft centre";
-      return;
-    }
-    if (speed < 0.1) {
-      this.readout.textContent = `Flare ${Math.hypot(x, y).toFixed(1)} km from the updraft centre`;
-      return;
-    }
-    const ahead = (x * m[0] + y * m[1]) / speed;
-    const left = (-x * m[1] + y * m[0]) / speed;
-    const part = (v: number, pos: string, neg: string) => (Math.abs(v) < 0.05 ? "" : `${Math.abs(v).toFixed(1)} km ${v > 0 ? pos : neg}`);
-    this.readout.textContent = `Flare ${[part(ahead, "ahead", "behind"), part(left, "left", "right")].filter(Boolean).join(", ")} of the updraft`;
+    const where = relWords(1000 * x, 1000 * y, this.storm?.motion ?? [0, 0]);
+    this.readout.textContent = `Lit ${where}. Drone ${this.storm?.drone.words ?? ""}.`;
   }
 
   draw() {
@@ -216,13 +225,40 @@ export class PlanBox {
         ctx.lineTo(ax - 7 * Math.cos(ang + 0.4), ay - 7 * Math.sin(ang + 0.4));
         ctx.closePath();
         ctx.fill();
-        const label = "motion";
+        const label = "storm";
         ctx.fillText(label, g.w - 12 - L - ctx.measureText(label).width, g.h - 6);
       }
     }
 
-    // The flare, where it is lit.
+    // The flare, where it is lit. A drone that does not keep up with the storm moves relative
+    // to the updraft while the flare burns: its track, and a ring where it is now.
     const rx = g.px(this.release[0]), ry = g.py(this.release[1]);
+    const d = this.storm?.drone;
+    if (d && Math.hypot(d.velocity[0], d.velocity[1]) * d.burnS > 0.05) {
+      const [ex, ey] = this.droneAt(d.burnS);
+      const [qx, qy] = [g.px(ex), g.py(ey)];
+      const a = Math.atan2(qy - ry, qx - rx);
+      ctx.strokeStyle = rgb(p.ink, 0.5);
+      ctx.fillStyle = rgb(p.ink, 0.5);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(qx, qy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(qx, qy);
+      ctx.lineTo(qx - 7 * Math.cos(a - 0.4), qy - 7 * Math.sin(a - 0.4));
+      ctx.lineTo(qx - 7 * Math.cos(a + 0.4), qy - 7 * Math.sin(a + 0.4));
+      ctx.closePath();
+      ctx.fill();
+      if (this.t > 0 && this.t < d.burnS) {
+        const [nx, ny] = this.droneAt(this.t);
+        ctx.strokeStyle = rgb(p.ink);
+        ctx.beginPath();
+        ctx.arc(g.px(nx), g.py(ny), 4, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+    }
     ctx.strokeStyle = rgb(p.ground);
     ctx.fillStyle = rgb(p.ink);
     ctx.lineWidth = 2;

@@ -114,7 +114,8 @@ body {
 
 /* The strip under the 3D view (plume tab): top views of A and B, and the updraft chart. */
 .stage {
-  --strip-h: 236px;
+  --strip-h: 266px;
+  container-type: inline-size;
 }
 
 .stage.with-strip #view,
@@ -157,11 +158,12 @@ body {
 }
 
 .strip-chart {
-  flex: 1;
+  flex: 1 1 0;
 }
 
 .strip-profile {
-  flex: 0 0 250px;
+  flex: 1 1 0;
+  max-width: 250px;
 }
 
 .updraft-chart {
@@ -181,11 +183,19 @@ body {
 .planbox-readout {
   width: 180px;
   margin: 4px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--color-ink-muted);
-  font: 11px/1.35 var(--font-mono);
+  font: 11px/1.25 var(--font-sans);
+}
+
+/* Over the 3D view: what the drone does, and what the view is fixed to. */
+.motion-note {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  z-index: 4;
+  margin: 0;
+  color: var(--color-ink-muted);
+  pointer-events: none;
 }
 
 /* Playback dock, anchored to the bottom centre of the scene. */
@@ -197,6 +207,10 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  /* The clock has room for its longest text (clockWidth in main.ts), so the width does not
+     change while the run plays. */
+  width: max-content;
+  min-width: min(46rem, calc(100% - 24px));
   max-width: calc(100% - 24px);
   padding: 8px 10px;
   background: color-mix(in srgb, var(--color-surface) 94%, transparent);
@@ -213,6 +227,22 @@ body {
 
 #speed {
   width: 6rem;
+}
+
+#scrub-t {
+  width: 3.75rem;
+}
+
+/* A narrow stage: the slider's own time repeats the clock. */
+@container (max-width: 56rem) {
+  #scrub-t,
+  .transport .t-label {
+    display: none;
+  }
+
+  #speed {
+    width: 4rem;
+  }
 }
 
 /* Sidebar. */
