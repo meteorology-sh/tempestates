@@ -3,7 +3,6 @@
 // Particles are drawn in the colour of the 3D view.
 
 import { palette, rampAt, rgb } from "./palette";
-import { relWords } from "./scenarios";
 
 export type PlanStorm = {
   radiusKm: number;
@@ -13,8 +12,8 @@ export type PlanStorm = {
   /** A second updraft cell, storm-relative. */
   newCell?: { offsetKm: [number, number]; radiusKm: number };
   /** The drone while the flare burns: its velocity relative to the storm, km/s east and
-   * north, for `burnS` seconds; and what it does, in words. */
-  drone: { velocity: [number, number]; burnS: number; words: string };
+   * north, for `burnS` seconds. */
+  drone: { velocity: [number, number]; burnS: number };
 };
 
 export class PlanBox {
@@ -126,9 +125,8 @@ export class PlanBox {
   }
 
   private updateReadout() {
-    const [x, y] = this.release;
-    const where = relWords(1000 * x, 1000 * y, this.storm?.motion ?? [0, 0]);
-    this.readout.textContent = `Lit ${where}. Drone ${this.storm?.drone.words ?? ""}.`;
+    const km = (v: number) => `${Math.abs(v) < 0.05 ? "" : v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)} km`;
+    this.readout.textContent = `Δx ${km(this.release[0])}  Δy ${km(this.release[1])}`;
   }
 
   draw() {

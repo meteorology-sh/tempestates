@@ -40,21 +40,34 @@
 
           <div id="strip" class="strip">
             <div id="planbox" class="strip-panel">
-              <p class="t-label strip-title"><span class="strip-tag">A</span> Top view · drag the flare</p>
+              <p id="plan-title" class="t-label strip-title">Top view</p>
               <canvas id="plan" class="planbox-canvas" aria-label="Top view of A: drag the flare to move it"></canvas>
-              <p id="plan-readout" class="planbox-readout"></p>
+              <p id="plan-readout" class="planbox-readout" title="Where the flare is lit, from the centre of the updraft: x is east, y is north"></p>
+              <div class="drone-toggle" role="group" aria-label="Drone motion">
+                <span>Drone</span>
+                <button id="drone-storm" type="button" data-drone="storm" aria-pressed="false">Following</button>
+                <button id="drone-hold" type="button" data-drone="hold" aria-pressed="false">Stationary</button>
+              </div>
             </div>
             <div id="planbox-b" class="strip-panel" hidden>
-              <p class="t-label strip-title"><span class="strip-tag">B</span> Top view · drag the flare</p>
+              <p id="plan-b-title" class="t-label strip-title strip-title-b"></p>
               <canvas id="plan-b" class="planbox-canvas" aria-label="Top view of B: drag the flare to move it"></canvas>
-              <p id="plan-b-readout" class="planbox-readout"></p>
+              <p id="plan-b-readout" class="planbox-readout" title="Where the flare is lit, from the centre of the updraft: x is east, y is north"></p>
+              <div class="drone-toggle" role="group" aria-label="Drone motion">
+                <span>Drone</span>
+                <button type="button" data-drone="storm" aria-pressed="false">Following</button>
+                <button type="button" data-drone="hold" aria-pressed="false">Stationary</button>
+              </div>
             </div>
             <div class="strip-panel strip-profile">
-              <p class="t-label strip-title">Updraft now · m/s by km</p>
-              <canvas id="updraft-profile" class="updraft-chart" aria-label="Updraft speed by height at the time on the clock"></canvas>
+              <canvas
+                id="updraft-profile"
+                class="updraft-chart"
+                aria-label="Updraft speed by height at the time on the clock"
+                title="Green line: the speed at the centre of the updraft now. Dot: the speed where the middle of the plume is, with its path so far. The dot leaves the line when the wind carries the plume away from the centre."
+              ></canvas>
             </div>
             <div class="strip-panel strip-chart">
-              <p class="t-label strip-title">Peak updraft · m/s</p>
               <canvas id="updraft-chart" class="updraft-chart" aria-label="Peak updraft speed over the run"></canvas>
             </div>
           </div>
@@ -134,12 +147,6 @@
                 </label>
               </div>
               <button id="rel-restore" class="btn btn-ghost btn-xs mt-1" hidden>Back to the storm's flare</button>
-              <p class="mt-3 text-xs text-ink-faint">While the flare burns, the drone</p>
-              <div role="tablist" class="tabs tabs-box tabs-sm mt-1" aria-label="Drone motion">
-                <button id="drone-storm" role="tab" class="tab" aria-selected="false">Flies with the storm</button>
-                <button id="drone-hold" role="tab" class="tab" aria-selected="false">Holds its position</button>
-              </div>
-              <p id="drone-note" class="mt-2 text-xs text-ink-muted"></p>
               <div class="mt-2 flex flex-wrap gap-2">
                 <button id="export" class="btn btn-ghost btn-sm flex-1">Export run</button>
               </div>

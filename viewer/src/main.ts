@@ -336,12 +336,11 @@ async function main() {
     }
   };
   showFlare();
+  // One toggle under each top view: A and B share the drone.
+  const droneButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-drone]")];
   const showDrone = (cfg: any) => {
-    for (const k of ["storm", "hold"] as DroneMotion[]) {
-      $(`drone-${k}`).classList.toggle("tab-active", drone === k);
-      $(`drone-${k}`).setAttribute("aria-selected", String(drone === k));
-    }
-    $("drone-note").textContent = droneWords(cfg).long;
+    for (const b of droneButtons) b.setAttribute("aria-pressed", String(drone === b.dataset.drone));
+    for (const g of document.querySelectorAll<HTMLElement>(".drone-toggle")) g.title = droneWords(cfg).long;
   };
   configBox.value = flared(EXAMPLES[exampleSel.value]);
   const releaseOf = (json: string): number[] => JSON.parse(json).source.position;
@@ -407,6 +406,11 @@ async function main() {
     $("stage").classList.toggle("with-strip", inPlume);
     $("planbox-b").hidden = !split;
     planB.invalidate();
+    // Side by side, each top view is headed by its storm.
+    $("plan-title").textContent = split ? `A · ${chosen("example")}` : "Top view";
+    $("plan-title").classList.toggle("is-run", split);
+    $("plan-b-title").textContent = `B · ${chosen("compare-b")}`;
+    $("plan-b-title").classList.add("is-run");
     $("view-b").hidden = !split;
     $("clock-b").hidden = !comparing;
     $("compare-strip").hidden = !comparing;
@@ -448,7 +452,7 @@ async function main() {
     map: ["Where should I light it?", "Each square is one flare, lit there relative to the updraft. Click a square to read it; double-click to watch it in Plume 3D."],
   };
   const showHelp = () => {
-    const say = mode === "map" && A.cfg ? ` The drone ${droneWords(A.cfg).short}.` : "";
+    const say = mode === "map" && A.cfg ? ` The drone is ${droneWords(A.cfg).short}.` : "";
     $("view-help").textContent = HEADINGS[mode][1] + say;
   };
 
@@ -512,7 +516,7 @@ async function main() {
     const v = droneVelocity(r.cfg);
     r.renderer.setDrone([(v[0] - (ground ? 0 : m[0])) / 1000, (v[1] - (ground ? 0 : m[1])) / 1000], r.cfg.source.burn_duration, t);
     (r.slot === "a" ? plan : planB).setTime(t);
-    if (r.slot === "a") $("motion-note").textContent = `Drone ${droneWords(r.cfg).short}. ${ground ? "This view is fixed to the ground." : "This view moves with the storm."}`;
+    if (r.slot === "a") $("motion-note").textContent = `Drone ${droneWords(r.cfg).short} · view ${ground ? "fixed to the ground" : "moves with the storm"}`;
   }
   frameSel.addEventListener("change", () => {
     placeFrame(A);
@@ -649,14 +653,13 @@ async function main() {
           drone: {
             velocity: droneVelocity(cfg).map((v, k) => (v - (cfg.storm.motion?.[k] ?? 0)) / 1000) as [number, number],
             burnS: cfg.source.burn_duration,
-            words: droneWords(cfg).short,
           },
         },
         [cfg.source.position[0] / 1000, cfg.source.position[1] / 1000],
       );
     placeFrame(r);
     if (r.slot === "a") {
-      // An edited configuration can move the drone in its own way: the tabs follow it.
+      // An edited configuration can move the drone in its own way: the toggle follows it.
       if (droneOf(cfg) !== drone && Math.hypot(...((cfg.storm.motion ?? [0, 0]) as [number, number])) > 0.05) drone = droneOf(cfg);
       showDrone(cfg);
       showHelp();
@@ -885,8 +888,9 @@ async function main() {
       rerunAtSameTime();
     });
   // What the drone does during the burn, for A and B: both play again from the start.
-  for (const k of ["storm", "hold"] as DroneMotion[])
-    $(`drone-${k}`).addEventListener("click", () => {
+  for (const b of droneButtons)
+    b.addEventListener("click", () => {
+      const k = b.dataset.drone as DroneMotion;
       if (drone === k) return;
       drone = k;
       configBox.value = withDrone(configBox.value, k);
@@ -1089,14 +1093,13 @@ async function main() {
       const key = `${A.gen}|${B.gen}|${comparing}|${A.cur?.time}|${$("updraft-chart").clientWidth}`;
       if (key !== chartKey) {
         chartKey = key;
-        const chartRun = (r: Run, sel: HTMLSelectElement): ChartRun => ({
+        const chartRun = (r: Run): ChartRun => ({
           cfg: r.cfg,
           cloudBaseM: r.cloudBase,
           windowM: r.windowM,
           plume: r.plume,
-          label: `${r.slot.toUpperCase()} · ${SCENARIOS[sel.value]?.label ?? "your run"}`,
         });
-        const shownRuns = [chartRun(A, exampleSel), ...(comparing ? [chartRun(B, compareSel)] : [])];
+        const shownRuns = [chartRun(A), ...(comparing ? [chartRun(B)] : [])];
         drawUpdraftChart($("updraft-chart") as HTMLCanvasElement, shownRuns, A.cur?.time ?? 0);
         drawUpdraftProfile($("updraft-profile") as HTMLCanvasElement, shownRuns, A.cur?.time ?? 0);
       }

@@ -4,6 +4,8 @@
 // at the time on the clock: the measured profile of sim_core::flow::UpdraftProfile, with its
 // value at the peak and at cloud base, where the flare is lit. In both, a dot moves with the
 // clock and leaves a trace: the peak speed over the run, and the plume through the updraft.
+// Each axis carries its own title; side by side, the storms are named over their top views,
+// in the colours of the lines.
 
 import { palette, rgb } from "./palette";
 
@@ -62,7 +64,6 @@ export type ChartRun = {
   windowM?: [number | null, number | null];
   /** The middle of the plume so far: model time, s; updraft speed there, m/s; height, m. */
   plume?: [number, number, number][];
-  label: string;
 };
 
 /** Opacity of the trace a dot leaves behind it. */
@@ -87,6 +88,29 @@ function begin(canvas: HTMLCanvasElement) {
   return { ctx, w, h, p: palette() };
 }
 
+/** Axis titles: `x` centred under the tick labels, `y` turned along the left edge. The plot is
+ * the box from (L, T) to (w - R, h - B). */
+function axisTitles(c: { ctx: CanvasRenderingContext2D; w: number; h: number; p: ReturnType<typeof palette> }, box: { L: number; R: number; T: number; B: number }, x: string, y: string) {
+  const { ctx, w, h, p } = c;
+  ctx.save();
+  ctx.fillStyle = rgb(p["ink-muted"]);
+  ctx.font = `11px ${getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() || "sans-serif"}`;
+  ctx.textAlign = "center";
+  ctx.fillText(x, (box.L + w - box.R) / 2, h - 4);
+  ctx.translate(10, (box.T + h - box.B) / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(y, 0, 0);
+  ctx.restore();
+}
+
+/** Tick labels: right-aligned against the y axis, centred under the x axis. */
+function tickY(ctx: CanvasRenderingContext2D, text: string, L: number, y: number) {
+  ctx.fillText(text, L - 6 - ctx.measureText(text).width, y + 3);
+}
+function tickX(ctx: CanvasRenderingContext2D, text: string, x: number, h: number, B: number) {
+  ctx.fillText(text, x - ctx.measureText(text).width / 2, h - B + 13);
+}
+
 /** The dot that moves with the clock: the run's colour, ringed so that it stands on its trace. */
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, fill: string, ring: string) {
   ctx.fillStyle = fill;
@@ -106,12 +130,12 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
   const live = runs.filter((r) => r.cfg);
   if (!live.length) return;
   const tMax = Math.max(...live.map((r) => r.cfg.duration));
-  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * (live.length > 1 ? 1.5 : 1.3); // room for the key
-  const L = 34, R = 10, T = 8, B = 18;
+  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * 1.2; // room for the value over the line
+  const L = 40, R = 12, T = 6, B = 34;
   const px = (t: number) => L + (t / tMax) * (w - L - R);
   const py = (v: number) => h - B - (v / wTop) * (h - T - B);
 
-  // Axes: m/s on the left (the unit is in the chart's title), minutes along the bottom.
+  // Axes: m/s on the left, minutes along the bottom.
   ctx.strokeStyle = rgb(p.hairline);
   ctx.fillStyle = rgb(p["ink-faint"]);
   ctx.lineWidth = 1;
@@ -121,18 +145,12 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     ctx.moveTo(L, py(v));
     ctx.lineTo(w - R, py(v));
     ctx.stroke();
-    ctx.fillText(`${v}`, 4, py(v) + 3);
+    tickY(ctx, `${v}`, L, py(v));
   }
-  // From the last label (which carries the unit) to the first; one without room is left out.
-  let room = Infinity;
-  for (let m = Math.floor(tMax / 300) * 5; m >= 0; m -= 5) {
-    const label = room === Infinity ? `${m} min` : `${m}`;
-    const width = ctx.measureText(label).width;
-    const x = Math.min(px(m * 60) - 3, w - R - width);
-    if (x + width + 5 > room) continue;
-    ctx.fillText(label, x, h - 5);
-    room = x;
-  }
+  // Every 5 min, or 10 min where there is no room.
+  const mStep = px(300) - px(0) < 22 ? 10 : 5;
+  for (let m = 0; m * 60 <= tMax; m += mStep) tickX(ctx, `${m}`, px(m * 60), h, B);
+  axisTitles(c, { L, R, T, B }, "Time (min)", "Peak updraft (m/s)");
 
   // One line per run: A solid, B dashed; a new cell as a thinner line in the run's colour,
   // labelled part-way along.
@@ -169,32 +187,11 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
       if (tNow > 0) trace(r.cfg, wPeakNewCell);
       dot(ctx, px(tNow), py(wPeakNewCell(r.cfg, tNow)), colour, rgb(p.ink));
       ctx.fillStyle = colour;
-      // Labelled part-way along, clear of the key in the top right.
-      const tl = 0.55 * r.cfg.duration;
-      ctx.fillText("new cell", px(tl), py(wPeakNewCell(r.cfg, tl)) - 5);
+      // Labelled on its way up, under the line.
+      const tl = 0.2 * r.cfg.duration;
+      ctx.fillText("new cell", px(tl) + 8, py(wPeakNewCell(r.cfg, tl)) + 10);
     }
     ctx.setLineDash([]);
-  });
-
-  // Key, top right: a line sample and the run's name for each.
-  live.forEach((r, k) => {
-    const base = r.cfg.storm.base;
-    const text = `${r.label}${base ? ` · starts ${(base / 1000).toFixed(1)} km up` : ""}`;
-    const tw = ctx.measureText(text).width;
-    const y = T + 10 + k * 14;
-    const x = w - R - tw;
-    ctx.fillStyle = rgb(p.surface, 0.85);
-    ctx.fillRect(x - 30, y - 9, tw + 32, 13);
-    ctx.strokeStyle = rgb(k === 0 ? p.accent : p.secondary);
-    ctx.lineWidth = 2;
-    ctx.setLineDash(k === 0 ? [] : [5, 4]);
-    ctx.beginPath();
-    ctx.moveTo(x - 26, y - 3);
-    ctx.lineTo(x - 6, y - 3);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = rgb(p.ink);
-    ctx.fillText(text, x, y);
   });
 
   // The time on the clock, and each run's peak speed then.
@@ -210,7 +207,7 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     .sort((a, b) => a.v - b.v)
     .forEach(({ k, v }) => {
       dot(ctx, px(tNow), py(v), rgb(k === 0 ? p.accent : p.secondary), rgb(p.ink));
-      const text = `${live.length > 1 ? `${NAMES[k]} ` : ""}${ms(v)} m/s`;
+      const text = `${live.length > 1 ? `${NAMES[k]} ` : ""}${ms(v)}`;
       const tw = ctx.measureText(text).width;
       // Above the line, and above the other run's value when they are close.
       const y = Math.min(py(v) - 7, last - 12);
@@ -233,26 +230,27 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
   const live = runs.filter((r) => r.cfg);
   if (!live.length) return;
   const zTop = Math.max(...live.map((r) => r.cfg.storm.top));
-  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * 1.1;
-  const L = 34, R = 14, T = 8, B = 18;
+  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * 1.3; // room for the value by the curve
+  const L = 40, R = 52, T = 6, B = 34;
   const px = (v: number) => L + (v / wTop) * (w - L - R);
   const py = (z: number) => h - B - (z / zTop) * (h - T - B);
+  /** A height named in two words on the right, off the plot. */
+  const side = (over: string, under: string, y: number) => {
+    ctx.fillStyle = rgb(p["ink-muted"]);
+    ctx.fillText(over, w - R + 6, y - 3);
+    ctx.fillText(under, w - R + 6, y + 9);
+  };
 
   // The seeding band (A's), behind everything.
   const band = live[0].windowM;
   if (band && band[0] != null && band[1] != null) {
     const [z0, z1] = [Math.min(band[0], band[1]), Math.max(band[0], band[1])];
-    ctx.fillStyle = rgb(p.primary, 0.18);
+    ctx.fillStyle = rgb(p.primary, 0.3);
     ctx.fillRect(L, py(z1), w - L - R, py(z0) - py(z1));
-    // Named in the top right corner, where no curve comes.
-    const tw = ctx.measureText("seeding band").width;
-    ctx.fillStyle = rgb(p.primary, 0.45);
-    ctx.fillRect(w - R - tw - 14, T + 5, 10, 8);
-    ctx.fillStyle = rgb(p["ink-muted"]);
-    ctx.fillText("seeding band", w - R - tw, T + 13);
+    side("seeding", "band", (py(z0) + py(z1)) / 2);
   }
 
-  // Axes: km up the side, m/s along the bottom (the units are in the chart's title).
+  // Axes: km up the side, m/s along the bottom.
   ctx.strokeStyle = rgb(p.hairline);
   ctx.fillStyle = rgb(p["ink-faint"]);
   ctx.lineWidth = 1;
@@ -261,9 +259,24 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
     ctx.moveTo(L, py(z));
     ctx.lineTo(w - R, py(z));
     ctx.stroke();
-    ctx.fillText(`${z / 1000}`, 12, py(z) + 3);
+    tickY(ctx, `${z / 1000}`, L, py(z));
   }
-  for (let v = 0; v <= wTop; v += 5) ctx.fillText(`${v}`, px(v) - 3, h - 5);
+  const vStep = wTop > 30 ? 10 : 5;
+  for (let v = 0; v <= wTop; v += vStep) tickX(ctx, `${v}`, px(v), h, B);
+  axisTitles(c, { L, R, T, B }, "Updraft now (m/s)", "Height (km)");
+
+  // Cloud base, one line for each height.
+  const bases = [...new Set(live.filter((r) => r.cloudBaseM != null).map((r) => Math.round(r.cloudBaseM! / 100) * 100))];
+  for (const z of bases) {
+    ctx.strokeStyle = rgb(p["ink-muted"], 0.6);
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(L, py(z));
+    ctx.lineTo(w - R, py(z));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (bases.length) side("cloud", "base", py(Math.max(...bases)));
 
   const mark = (x: number, y: number, colour: string) => {
     ctx.fillStyle = colour;
@@ -276,7 +289,7 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
   const label = (text: string, x: number, y: number) => {
     const tw = ctx.measureText(text).width;
     let at = x + 7;
-    if (at + tw > w - 2) at = x - 7 - tw >= L ? x - 7 - tw : w - 2 - tw;
+    if (at + tw > w - R) at = x - 7 - tw >= L ? x - 7 - tw : Math.max(L + 2, w - R - tw);
     ctx.fillStyle = rgb(p.surface, 0.85);
     ctx.fillRect(at - 2, y - 9, tw + 4, 12);
     ctx.fillStyle = rgb(p.ink);
@@ -323,8 +336,8 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
   });
   // One label for both when they share a cloud base.
   if (atBase.length === 2 && Math.abs(atBase[0].y - atBase[1].y) < 12)
-    label(`cloud base ${atBase[0].text}, ${atBase[1].text}`, Math.max(atBase[0].x, atBase[1].x), atBase[0].y + 3);
-  else for (const b of atBase) label(`cloud base ${b.text}`, b.x, b.y + 3);
+    label(`${atBase[0].text}, ${atBase[1].text}`, Math.max(atBase[0].x, atBase[1].x), atBase[0].y - 5);
+  else for (const b of atBase) label(b.text, b.x, b.y - 5);
 
   // The plume: a dot at its middle height and the updraft speed there, which is below the
   // curve's when the plume is off the axis, and its trace since the flare was lit.
