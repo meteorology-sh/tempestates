@@ -14,7 +14,7 @@ import v1TexasGrowing from "../../examples/v1-texas-growing.json?raw";
 import v1TexasDying from "../../examples/v1-texas-dying.json?raw";
 import v1TexasElevated from "../../examples/v1-texas-elevated.json?raw";
 import v1TexasNoUpdraft from "../../examples/v1-texas-no-updraft.json?raw";
-import v1TexasWeak from "../../examples/v1-texas-weak.json?raw";
+import v1TexasModest from "../../examples/v1-texas-modest.json?raw";
 import v1TexasNewCell from "../../examples/v1-texas-new-cell.json?raw";
 import v1Maf20250804 from "../../examples/v1-maf-20250804.json?raw";
 import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
@@ -42,7 +42,7 @@ const EXAMPLES: Record<string, string> = {
   "v1-texas-dying": v1TexasDying,
   "v1-texas-elevated": v1TexasElevated,
   "v1-texas-no-updraft": v1TexasNoUpdraft,
-  "v1-texas-weak": v1TexasWeak,
+  "v1-texas-modest": v1TexasModest,
   "v1-texas-new-cell": v1TexasNewCell,
   "v1-maf-20250804": v1Maf20250804,
   "v1-maf-20250804-hrrr": v1Maf20250804Hrrr,

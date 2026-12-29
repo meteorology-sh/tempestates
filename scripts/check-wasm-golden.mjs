@@ -23,7 +23,7 @@ const cases = [
   ["examples/v1-texas-dying.json", "crates/sim-core/tests/golden/v1_texas_dying.json"],
   ["examples/v1-texas-elevated.json", "crates/sim-core/tests/golden/v1_texas_elevated.json"],
   ["examples/v1-texas-no-updraft.json", "crates/sim-core/tests/golden/v1_texas_no_updraft.json"],
-  ["examples/v1-texas-weak.json", "crates/sim-core/tests/golden/v1_texas_weak.json"],
+  ["examples/v1-texas-modest.json", "crates/sim-core/tests/golden/v1_texas_modest.json"],
   ["examples/v1-texas-new-cell.json", "crates/sim-core/tests/golden/v1_texas_new_cell.json"],
   ["examples/v1-maf-20250804.json", "crates/sim-core/tests/golden/v1_maf_20250804.json"],
   ["examples/v1-maf-20250804-hrrr.json", "crates/sim-core/tests/golden/v1_maf_20250804_hrrr.json"],

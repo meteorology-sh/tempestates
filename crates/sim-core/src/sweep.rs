@@ -153,9 +153,15 @@ fn is_zero2(v: &[f64; 2]) -> bool {
 
 /// `base` with member `m`'s perturbations applied (all but the release offset, which the
 /// caller adds to its release positions), and what was drawn. The draws depend only on
-/// `base.seed`, `m`, and the order below.
+/// `base.seed`, `m`, and the order below. An updraft that pulses is in another part of its
+/// pulse in every member: nobody knows when the next one comes. The golden ratio spreads any
+/// number of members evenly over the period, and member 0 keeps the base's phase.
 pub fn perturb_member(base: &Config, p: &Perturbations, m: usize) -> (Config, MemberDraw) {
     let mut cfg = base.clone();
+    if let Some(p) = &mut cfg.storm.pulses {
+        const GOLDEN: f64 = 0.618_033_988_749_894_9;
+        p.phase = (p.phase + m as f64 * GOLDEN).fract();
+    }
     let mut d = MemberDraw {
         w_max: 1.0,
         updraft_radius: 1.0,
@@ -505,9 +511,14 @@ impl SweepSpec {
         ];
         notes.insert(1, if self.base.storm.lifecycle.is_some() {
             "The updraft follows a prescribed life cycle (a trapezoid in cloud age whose shape is assumed); cloud age at release start is the map's age axis.".into()
+        } else if self.base.storm.pulses.is_some() {
+            "The storm neither grows nor decays: every point of this map shares one release time and cloud age.".into()
         } else {
             "The storm is steady: every point of this map shares one release time and cloud age.".into()
         });
+        if let Some(p) = &self.base.storm.pulses {
+            notes.insert(2, format!("The updraft comes in pulses, one every {:.0} s, and falls to {:.0} % of its peak between two of them. The members start at different moments of a pulse, spread evenly over it.", p.period_s, p.lull * 100.0));
+        }
         if !self.winds.is_empty() {
             notes.push(format!("Member m runs in wind m mod {} of spec.winds, with that case's storm motion. The environment fields are the base's.", self.winds.len()));
         }
@@ -758,7 +769,9 @@ impl SweepSpec {
             metrics.insert(format!("near_best.{name}"), f);
             member_values.insert(name.to_string(), values);
         }
+        let pulses = self.base.storm.pulses.is_some();
         let spread = match (self.winds.is_empty(), self.perturb.is_empty()) {
+            (true, true) if pulses && nm > 1 => "particle sampling and the moment of the pulse",
             (true, true) => "particle sampling only (members differ only in seed)",
             (true, false) => {
                 "particle sampling and the storm/wind/diffusion perturbations in spec.perturb"

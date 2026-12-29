@@ -7,9 +7,14 @@
     "center": [0.0, 0.0],
     "ingest_w_threshold": 1.0,
     "motion": [5.31, -4.24],
+    "pulses": {
+      "lull": 0.4,
+      "period_s": 480.0,
+      "phase": 0.25
+    },
     "top": 13800.0,
     "updraft_radius": 1500.0,
-    "w_max": 9.1
+    "w_max": 12.0
   },
   "wind": [
     { "z": 0.0, "u": 1.72, "v": 4.27 },
@@ -155,7 +160,7 @@
     "flare": "twma-agi-27",
     "mass_g": 27,
     "platform_velocity": [5.31, -4.24, 0.0],
-    "position": [1219.0, -973.0, 2770.0]
+    "position": [1368.0, -1092.0, 2770.0]
   },
   "thermo": {
     "sounding": [

@@ -8,8 +8,13 @@
     "motion": [3.6, 3.5],
     "top": 12000.0,
     "updraft_radius": 800.0,
-    "w_max": 9.1,
+    "w_max": 12.0,
     "ingest_w_threshold": 1.0,
+    "pulses": {
+      "period_s": 480.0,
+      "lull": 0.4,
+      "phase": 0.25
+    },
     "lifecycle": {
       "lifetime_s": 2562.0,
       "age_at_start_s": 0.0,

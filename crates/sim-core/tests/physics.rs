@@ -604,6 +604,8 @@ fn the_updraft_attribute_is_the_speed_at_each_particle() {
 #[test]
 fn the_updraft_keeps_part_of_the_wind_out_and_the_rest_parts_around_it() {
     let mut cfg = Config::from_json(include_str!("../../../examples/v1-texas.json")).unwrap();
+    // An even updraft, so that the speed at a height is the profile's.
+    let pulses = cfg.storm.pulses.take();
     let [mx, my] = cfg.storm.motion;
     let (radius, w_max) = (cfg.storm.updraft_radius, cfg.storm.w_max);
     let flow = KinematicStorm::new(&cfg);
@@ -645,6 +647,18 @@ fn the_updraft_keeps_part_of_the_wind_out_and_the_rest_parts_around_it() {
     let p = flow.profile();
     assert!(p.shielding(3000.0, 10.0, 5.0) > p.shielding(3000.0, 3.0, 5.0));
     assert!(p.shielding(3000.0, 10.0, 5.0) > p.shielding(3000.0, 10.0, 15.0));
+    // In pulses it is the speed of the moment that counts.
+    cfg.storm.pulses = Some(pulses.expect("the Texas storms pulse"));
+    let pulsing = KinematicStorm::new(&cfg);
+    let (u, v) = pulsing.env_wind(6000.0);
+    let speed = (u - mx).hypot(v - my);
+    for t in [0.0, 120.0, 240.0, 360.0] {
+        let w = pulsing.updraft([mx * t, my * t, 6000.0], t);
+        let axis = pulsing.velocity([mx * t, my * t, 6000.0], t);
+        let through = 1.0 - w / (w + speed);
+        assert!((axis[0] - mx - through * (u - mx)).abs() < 1e-9, "{t} s");
+        assert!((axis[1] - my - through * (v - my)).abs() < 1e-9, "{t} s");
+    }
     cfg.storm.w_max = 0.0;
     let calm = KinematicStorm::new(&cfg);
     let (u, v) = calm.env_wind(3000.0);

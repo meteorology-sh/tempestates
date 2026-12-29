@@ -178,7 +178,8 @@ impl<F: Flow> StepCtx<'_, F> {
             y[k] = p[1];
             z[k] = p[2];
             let w = self.flow.updraft(p, t1);
-            let in_cloud = p[2] >= self.cloud_base && w >= self.threshold;
+            let in_cloud =
+                p[2] >= self.cloud_base && self.flow.updraft_at_pulse_peak(p, t1) >= self.threshold;
             if w >= self.threshold && !ingested[k] {
                 ingested[k] = true;
                 t_ingest[k] = t1;
@@ -959,7 +960,8 @@ impl<F: Flow> Sim<F> {
                 continue;
             }
             let p = [self.x[i], self.y[i], self.z[i]];
-            let in_cloud = p[2] >= self.cloud_base && self.flow.updraft(p, self.t) >= threshold;
+            let in_cloud =
+                p[2] >= self.cloud_base && self.flow.updraft_at_pulse_peak(p, self.t) >= threshold;
             let (mut in_window, mut ice_nuclei, mut o24, mut m25) = (false, 0.0, 0.0, 0.0);
             if let (Some(th), Some(s)) = (self.thermo.as_ref(), self.v1.as_ref()) {
                 in_window = in_cloud && th.in_window(s.temp_c[i]);
@@ -1047,7 +1049,7 @@ impl<F: Flow> Sim<F> {
                 ingested += 1;
             }
             let p = [self.x[i], self.y[i], self.z[i]];
-            let in_up = self.flow.updraft(p, self.t) >= threshold;
+            let in_up = self.flow.updraft_at_pulse_peak(p, self.t) >= threshold;
             let j = if in_up {
                 0
             } else if self.flow.downdraft(p, self.t) >= threshold {

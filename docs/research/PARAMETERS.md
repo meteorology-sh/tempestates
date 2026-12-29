@@ -22,7 +22,7 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `storm.cloud_base` | 1500 m (V0 only) | Unsourced input. In V1 it is omitted: cloud base is the sounding's LCL |
 | `storm.top` | 12000 m | Unsourced input |
 | `storm.updraft_radius` | 3000 m | Input for an idealised storm, wider than nearly every Texas core measured: updrafts 2.0 ± 0.7 km across in West Texas clouds (`riggio1983hiplex` Table 3.16), 0.4 to 4.2 km near the Texas and Louisiana coast (`patil2026supersaturation`). The Midland examples use 1500 m |
-| `storm.w_max` | 20 m/s | Input for an idealised storm, within what was measured near Houston: at least 75 of 271 cores above 10 m/s, highest 29 m/s (`kollias2025escape`). It is a strong updraft: the mean of the core medians is 5.5 m/s (`patil2026supersaturation`). The research view's scenarios and the Midland examples use 9.1 m/s. `tuftedal2024houston` reports early-stage echo-top ascent of about 5 m/s in Houston cells (full text); that is an ascent rate of the echo top, not a peak updraft, so it is not used here |
+| `storm.w_max` | 20 m/s | Input for an idealised storm, within what was measured near Houston: at least 75 of 271 cores above 10 m/s, highest 29 m/s (`kollias2025escape`). It is a strong updraft: the mean of the core medians is 5.5 m/s (`patil2026supersaturation`). The research view's scenarios and the Midland examples use 12 m/s, and 8 to 20 as the range. `tuftedal2024houston` reports early-stage echo-top ascent of about 5 m/s in Houston cells (full text); that is an ascent rate of the echo top, not a peak updraft, so it is not used here |
 | `storm.ingest_w_threshold` | 1 m/s | Unsourced input. Defines "ingested", and in V1 "in cloud" above cloud base. Provisional |
 | `wind` | three levels | Unsourced placeholder; to be replaced by a sounding (HRRR, V3) |
 | `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`henneberger2023seeding`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
@@ -53,7 +53,7 @@ Every updraft in the model has one profile, `w = w_max · exp(-(r/R)²) · s(z)`
 
 | Source | Where | Against the model |
 |---|---|---|
-| `tdwr1977hiplex`, `twdb1996texarc` | Cloud base, West Texas | With the peak of 9.1 m/s that fits the West Texas penetrations aloft, cloud base has 4.5 m/s: between the 1996 typical 2.5 m/s and the 1977 median flight maximum of 5.1 m/s |
+| `tdwr1977hiplex`, `twdb1996texarc` | Cloud base, West Texas | With the peak of 12 m/s of the typical storm (Texas updrafts, below), cloud base has 6 m/s at the peak of a pulse, against a 1977 median flight maximum of 5.1 m/s |
 | `zipser1980cvpartii` Fig. 1 | Thunderstorm Project (Florida, Ohio) | The median core rises from 4.4 m/s at 1.6 km to 5.9 at 3.2 km, then 6.3 to 7.4 up to 7.7 km. Same form, levelling off somewhat lower than the model |
 | `zipser1980cvpartii` Fig. 1 | Tropical Atlantic | The median core has 1.6 m/s at 0.5 km and about 2.8 m/s at 3 km: 0.57 of the peak near the ground |
 | `yang2016vertical` Fig. 10a | High Plains, isolated clouds | The maximum increases up to 8 km, then decreases; the median changes little from 2 to 8 km |
@@ -95,7 +95,9 @@ Heights from 250 m above cloud base. Above a ratio of 3 the wind is too weak to 
 
 **What supports it.** Over Wyoming, rising air had less horizontal momentum than the air around it (`damiani2005horizontal`). Tracer lit under Great Plains cumulus arrived aloft within about 10 min (`huston1991seeded`). VALIDATION.md compares where flares are lifted from, with and without it.
 
-**Limits.** Two storms, one sounding, one model at 500 m spacing. The share scatters widely from core to core. The model's updraft stays upright, so where a real one leans, the plume's position aloft is off by the lean.
+**Limits.** Two storms, one sounding, one model at 500 m spacing. The share scatters widely from core to core.
+
+**Why the updraft does not lean.** Wind shear above about 0.003 s⁻¹ tilts a growing cloud (`damiani2005horizontal`), which 13 % of the summer evenings and 64 % of the spring ones below exceed. The measured shares above already count the lean: what the simulated cores followed by leaning does not blow the plume out of them. A leaning axis on top would count it twice. What the upright column gets wrong is where the plume is aloft, off by the lean. No source in Oracle gives the angle for a Texas storm, and the same Wyoming clouds had thermals that leaned against the shear, so no angle was made up.
 
 ## Downdraft, outflow pool, and sinks (`storm.downdraft`, examples `v1-wk82-downdraft`, `v1-texas-downdraft` and `sweep-v1-wk82-downdraft`)
 
@@ -103,16 +105,26 @@ Optional. A second Gaussian column with the opposite sign, `w = -w_max · exp(-(
 
 | Parameter | Value | Source |
 |---|---|---|
-| `offset` | (6000, 1000) m; (4360, 4240) m in `v1-texas-downdraft` | Unsourced input, 6.1 km downshear (the 0–6 km shear points east in `v1-wk82`, north-east in the Texas scenarios). `weisman1982`: by 40 min "rain has again reached the ground downshear of the storm's center and the resultant cold outflow has effectively cut off the warm relative inflow from the storm's forward flank" (full text) |
+| `offset` | (6000, 1000) m; (−832, −809) m in `v1-texas-downdraft` | 6.1 km downshear in the first is an unsourced input. 1.16 km in the second is the median distance from an updraft to the nearest downdraft near Houston (`mckeown2026drafts`, a preprint). **Which side is not measured.** Behind the storm keeps the map even about the track and gives nearly the same result as either flank (below) |
 | `radius` | 2000 m; 800 m in `v1-texas-downdraft` | 2000 m is an unsourced input. 800 m is the updraft's own radius: near Houston, updrafts and downdrafts have the same median area, 1.04 km² (`mckeown2026drafts`, a preprint), and over the tropical Atlantic, updrafts and downdrafts near cloud base "are comparable in size and intensity" and downdraft cores are smaller than updraft cores at all altitudes (`lemon1980cvparti`) |
-| `w_max` | 8 m/s | Unsourced input. For scale only: `chen2010highplains` simulated downdraft maxima of 20 m/s unseeded and 32 m/s seeded (full text); those are model maxima in another storm, not a profile peak. Against the 9.1 m/s updraft of `v1-texas-downdraft` it is a ratio of 0.88; continental thunderstorm cores at 4.5 km had 0.92 (medians, 5.8 and 6.3 m/s) and 0.85 (strongest 10 %, 10.0 and 11.8 m/s) (`zipser1980cvpartii` Table 1) |
-| `top` | 5000 m | Unsourced input |
+| `w_max` | 8 m/s; 12 m/s in `v1-texas-downdraft` | 8 m/s is an unsourced input. In the second it equals the updraft: near Houston the median downdraft is as fast as the median updraft (7.7 and 7.4 m/s, `mckeown2026drafts`); continental thunderstorm cores at 4.5 km had 0.92 of it (`zipser1980cvpartii` Table 1). It does not pulse |
+| `top` | 5000 m; 6000 m in `v1-texas-downdraft` | 5000 m is an unsourced input. Near Houston most drafts are in the lowest 6 km (`mckeown2026drafts`) |
 
 **What the kinematic outflow is not.** A real outflow is a density current bounded by a gust front; `weisman1982` reports a gust front 10 km east of the parent storm by 40 min in its 15 m/s shear case (full text). The prescribed divergence has no front and falls off as 1/r, so it pushes on the updraft's inflow from kilometres away. In the example that push (about 1.5 m/s westward at low levels at the updraft) is what cuts ingestion; it is a property of the construction.
 
 **Sinks** (`Summary.sinks`, plan §1 and §4). At any time each emitted particle is in exactly one class, taken in this order: in the updraft; in the downdraft (downward speed at least `ingest_w_threshold`); outflow (has been in the downdraft, now in neither draft and below cloud base); anvil (ingested, now out of the updraft at or above half the updraft depth, where the prescribed updraft diverges); detrained mid-level; detrained below base; flank (never ingested, above cloud base); not ingested below base (still on its way, or passed underneath). `ever_in_downdraft` counts agent that passed through the downdraft at any time. Without a downdraft the downdraft classes are absent and the sinks refine the fate classes (tested). The anvil base is a property of the prescribed updraft, not an observed anvil.
 
 **What the example says.** `v1-wk82-downdraft` is `v1-wk82` with the downdraft and 10 000 particles, from the same release west of the storm. No agent enters the downdraft, yet ingestion falls from 88.9 % to 77.7 %, the window share from 57.5 % to 35.3 %, and activation from 52.3 % to 31.8 % (O24) and 3.09 % to 1.77 % (M25); flank loss rises from 10.6 % to 20.2 %. In the sweep, agent passes through the downdraft only from releases on the east side (x of 4 km or more; all of it from x = +8 km, y = 0 to +2 km, 800 to 1000 m), and almost all of it is then ingested by the updraft: at most 0.02 % is left in the outflow class. The grid-mean ingestion falls from 0.68 (steady map) to 0.61. Every input is a placeholder: these numbers exercise the engine.
+
+**The side of a nearby downdraft.** `v1-texas-downdraft` with the downdraft on each side of the storm (mean over four phases of the pulse; no downdraft: 81 and 96 %):
+
+| Downdraft | Default flare, 834 m ahead | Lit under the core |
+|---|---|---|
+| Behind (the example) | 34 % | 84 % |
+| Left / right | 30 / 31 % | 74 / 75 % |
+| Ahead | 63 % | 66 % |
+
+Its outflow spreads over the ground and pushes the air under the updraft away from it. A flare at the updraft's edge on the far side is pushed out; lit under the core it still gets in.
 
 ## Updraft base (`storm.base`)
 
@@ -134,17 +146,34 @@ The research view's scenarios. Updraft speed and radius, the wind, and the storm
 
 | Scenario | `w_max` | Radius | At cloud base (999 m) | Basis |
 |---|---|---|---|---|
-| Typical (`v1-texas`) | 9.1 m/s | 0.8 km | 4.5 m/s | 9.1 m/s is the axis speed that fits the 12 Texas penetrations at −5 to −8 °C (`riggio1983hiplex` Table 3.16). In this sounding that level is 5.5 to 6.0 km in the updraft, where the profile is at its peak. The cloud-base speed that follows lies between the "about 500 ft/min" (2.5 m/s) under seeding targets (`twdb1996texarc`) and the 1977 median flight maximum of 5.1 m/s (`tdwr1977hiplex`) |
-| Weak (`-weak`) | 6.4 m/s | 0.8 km | 3.2 m/s | × 0.70, the lower quartile of the 1977 seeding flights over their median (`tdwr1977hiplex` Table 3) |
-| Strong (`-strong`) | 17.3 m/s | 0.8 km | 8.7 m/s | × 1.90, the upper quartile over the median. Near Houston at least 75 updrafts exceeded 10 m/s and one reached 29 m/s (`kollias2025escape`) |
-| Narrow (`-narrow`) | 9.1 m/s | 0.6 km | 4.5 m/s | The median Houston updraft: 1.04 km², a circle of 0.58 km radius (`mckeown2026drafts`, a preprint) |
-| Growing, dying, new cell, downdraft, elevated | 9.1 m/s | 0.8 km | 4.5 m/s (elevated: 1.4 m/s at 1611 m, 111 m above its base) | As typical, with the life cycle, new cell, downdraft or base of their own sections |
+| Typical (`v1-texas`) | 12 m/s | 0.8 km | 6 m/s | The strongest cell of a middling storm (Strength, below) |
+| Modest (`-modest`) | 8 m/s | 0.8 km | 4 m/s | An average cell of a storm, not its strongest: the median pass had 6.2 m/s, 8.3 on the axis |
+| Strong (`-strong`) | 20 m/s | 0.8 km | 10 m/s | Near the top of the ordinary storms: the fastest of 86 passes had 17.8 m/s, about 24 on the axis. Near Houston one updraft in 271 reached 29 m/s (`kollias2025escape`). Supercells are faster and are not a target here |
+| Narrow (`-narrow`) | 12 m/s | 0.6 km | 6 m/s | The median Houston updraft: 1.04 km², a circle of 0.58 km radius (`mckeown2026drafts`, a preprint) |
+| Growing, dying, new cell, downdraft, elevated | 12 m/s | 0.8 km | 6 m/s (elevated: 1.9 m/s at 1611 m, 111 m above its base) | As typical, with the life cycle, new cell, downdraft or base of their own sections |
+
+All of them come in pulses (Pulses, below). The speeds are those at the peak of a pulse.
+
+**Strength.** Until #63 the three speeds were 6.4, 9.1 and 17.3 m/s: the axis speed that fits 12 penetrations of Texas clouds (`riggio1983hiplex` Table 3.16), and the quartiles of the 1977 seeding flights around it. That describes an updraft that an aircraft happens to meet. A seeding pilot looks for the strongest cell of a storm, and that one is faster.
+
+| Measurement | Value | Source |
+|---|---|---|
+| Strongest updraft on the first pass, 86 cells of the Texas seeding experiment, August and September 1989 and 1990, about −8 to −12 °C | Quartiles 4.4, 6.2 and 8.2 m/s; 15 % above 10; highest 17.8 | `rosenfeld1993westtexas` Table A1 (computed from the table) |
+| The strongest cell of each of the 11 storms in it | 5.5 to 17.8 m/s; quartiles 8.5, 10.3 and 11.6 | Same |
+| Three growing clouds, August 1995 | 11.5, 13 and 15 m/s | `rosenfeld1997texasmodel` |
+| 15 passes of the 1987 season | Median 8.9, highest 16.7 m/s | `woodley1988swcp` |
+| 271 cores near Houston | At least 75 above 10 m/s; highest 29 | `kollias2025escape` |
+| 13,044 updrafts near Houston, their maximum by radar | Quartiles 5.6, 7.4 and 12.3 m/s | `mckeown2026drafts`, a preprint |
+
+- **From a pass to the axis.** An aircraft rarely crosses the centre. At a random distance within the radius of a bell curve it meets 0.75 of the axis speed on average. So 10.3 m/s is about 14 on the axis, 6.2 about 8 and 17.8 about 24.
+- **The choice.** 12 m/s lies between the strongest cell of a median storm as measured (10.3) and on the axis (13.7). 8 and 20 m/s are the range around it. The flights avoided large thunderstorms, so the range is that of the storms that get seeded and not of the most violent ones.
+- **Cloud base agrees.** Half of the peak is 4, 6 and 10 m/s. The strongest updrafts of the 1977 flights there had quartiles of 3.6, 5.1 and 9.7 m/s (`tdwr1977hiplex`), and those of 1996 momentary maxima of 5.1 (`twdb1996texarc`).
+- **Season.** Texas programs seed from spring to fall (about April to October or November). The flights above are from April to September. The energy for updrafts is the same in spring: the evenings of the next section but one have a median CAPE of 2190 J/kg in April and May and 2115 from June to September. So one range serves the season.
 
 - **Radius.** 0.8 km fits the 12 penetrations if the aircraft crossed the centre (1.0 km if it crossed at random; Midland's updraft, below), and lies between the Houston radar median and the coastal flights (cores about 1 km wide on average, 4.2 km at most, `patil2026supersaturation`). Until #59 it was 1.5 km, the middle of a range that included the only radius measured at cloud base, 1.5 to 2 km on the Great Plains (`huston1991seeded`). Midland's operator cases still use 1.5 km.
 - **Wind speeds.** The average near 33 developing isolated storms of the Texas HIPLEX summers, 1978 to 1980, read from the plots of `scoggins1983hiplex` (Figs. 6.7 and 6.8): 4.1 m/s from 177° at 850 mb, 5.0 from 226° at 700, 8.6 from 246° at 500, 11.2 from 253° at 400, 16 from 248° at 300 and 21 from 258° at 200 mb. The levels are placed at their standard heights (1.5, 3.1, 5.8, 7.5, 9.5 and 12.2 km), which fit this sounding's 1000 hPa at the ground. The report has no wind below 850 mb; the model keeps the 850 mb wind down to the ground. An average over days hides the shear layers of any one day. The scenarios use the speeds and not the directions: every level blows along the 700 mb direction, so the wind does not turn with height (No preferred side, below). That halves the shear between 1.5 and 5.8 km, from 0.0019 to 0.0010 s⁻¹: part of the measured shear is the turning.
 - **Storm motion.** (3.6, 3.5) m/s, the 700 mb wind: Texas cold cells and clusters moved with it, within 1 m/s (`riggio1983hiplex`).
-- **Cloud base and aloft agree.** The weak, typical and strong storms have 3.2, 4.5 and 8.7 m/s at cloud base; the strongest updrafts of the 1977 flights there had quartiles of 3.6, 5.1 and 9.7 m/s.
-- **Release.** Just below cloud base (990 m), at the updraft's 300 ft/min (1.5 m/s) edge on the leading side, as in Texas practice (`laroche2017texas`): 834 m ahead of the axis (600 m east, 580 m north), flown with the storm. The weak storm has 1.1 m/s there and the narrow one 0.7. With this wind the leading side is also the side the air comes from. On a real sounding it need not be.
+- **Release.** Just below cloud base (990 m), ahead of the storm at the edge of the updraft, as in Texas practice (`laroche2017texas`: along the leading edge, where the pilot meets at least 300 ft/min, 1.5 m/s): 834 m ahead of the axis (600 m east, 580 m north), flown with the storm. The updraft there has 2.0 m/s at the peak of a pulse and 1.4 over a whole one; in the modest storm 1.3 and 0.9, in the narrow one 0.9 and 0.6. With this wind the leading side is also the side the air comes from. On a real sounding it need not be.
 
 **No preferred side.** Until #61 the scenarios used the averaged directions too. That wind turns with height, so the air at cloud base arrived 53° to the right of the track, and the release map favoured the right. That was one averaged wind, not a property of storms:
 
@@ -153,23 +182,48 @@ The research view's scenarios. Updraft speed and radius, the wind, and the storm
 
 What generalizes is to light the flare on the side the low-level air comes from, seen from the moving storm. The page marks it on the top view and the release map ("inflow"), from each run's own wind and motion. In the scenarios it is ahead of the storm, because the storm moves with the 700 mb wind and the wind is weaker below. That is a property of this simplified wind too: the inflow comes from within 20° of straight ahead on 16 % of summer evenings.
 
-**What the examples say** (20 000 particles, ice flare, share of the flare that reaches the seeding band by 30 min, and the median time of what arrives):
+**What the examples say.** Share of the ice flare that reaches the seeding band by 30 min, over eight runs that start at different moments of a pulse (mean, lowest and highest). The page shows one of them, with the phase of the example file. For the typical storm that is 83 %, half of what arrives being there after 15.9 min.
 
-| Scenario | Taken in | Reaches the band | Median time | Reaches it from a stationary drone |
-|---|---|---|---|---|
-| Typical | 100 % | 88 % | 19.0 min | 92 % |
-| Weak | 100 % | 53 % | 23.4 min | 77 % |
-| Strong | 100 % | 100 % | 10.9 min | 100 % |
-| Narrow | 99 % | 59 % | 21.5 min | 77 % |
-| Growing | 100 % | 78 % | 22.2 min | 80 % |
-| Dying | 100 % | 0 % | – | 1 % |
-| New cell, flare left under the dying one | 100 % | 0 % | – | 1 % |
-| With a downdraft | 100 % | 92 % | 18.0 min | 90 % |
-| Elevated, flare below the updraft's base | 2 % | 0 % | – | 0 % |
+| Scenario | Following the storm | From a stationary drone | Lit under the core, following |
+|---|---|---|---|
+| Typical | 81 % (73 to 89) | 82 % (73 to 92) | 96 % |
+| Modest | 38 % (29 to 47) | 48 % (37 to 55) | 52 % |
+| Strong | 98 % (98 to 99) | 97 % (92 to 100) | 100 % |
+| Narrow | 59 % (50 to 66) | 68 % (56 to 76) | 86 % |
+| Growing | 72 % (63 to 80) | 74 % (68 to 78) | 91 % |
+| Dying | 1 % (0 to 5) | 2 % (0 to 13) | 4 % |
+| New cell, flare left under the dying one | 1 % (0 to 5) | 2 % (0 to 13) | 4 % |
+| With a downdraft behind it | 34 % (18 to 46) | 70 % (61 to 80) | 84 % |
+| Elevated, flare below the updraft's base | 0 % | 0 % | 0 % |
 
-**What decides these shares.** The air at cloud base reaches the storm at only 0.9 m/s, so a flare flown at the updraft's edge drifts in slowly and part of it is still on its way up at 30 min. A stationary drone lets the storm pass over it at 5 m/s and the flare burns through the core, so it delivers more in the slow, narrow and typical storms. Lit under the axis and flown with the storm, the typical storm delivers all of it. Until #61, with the turning wind and the flare on the inflow side, following gave 100, 95, 100, 96 and 47 % for the first five and holding 45, 29, 67, 28 and 1 %: holding was worse because the storm did not pass over the flare.
+**What decides these shares.** The air at cloud base reaches the storm at only 0.9 m/s, so a flare flown at the updraft's edge drifts in slowly and part of it is still on its way up at 30 min. A stationary drone lets the storm pass over it at 5 m/s and the flare burns through the core. The stronger updraft and the pulses nearly cancel: with 9.1 m/s and an even updraft the typical storm gave 88 and 92 %.
 
-**Before the shielding (#60)** the wind blew through the updraft untouched, and slow or narrow updrafts lost the plume out of the far side. In the CM1 run with the averaged wind every flare lit within one radius of the axis at cloud base was lifted, but its updraft was stronger (6.7 m/s at cloud base, 30 m/s and more aloft). So the shares of the weak and growing storms may be too low.
+**The moment matters.** The same flare, lit at another moment of the 8 min, delivers up to 9 points more or less in the typical storm. Sweeps, maps and operator answers spread their storm variations over the pulse.
+
+## Pulses (`storm.pulses`)
+
+Without it an updraft blows evenly. With it, the updraft comes as one pulse after another: they leave cloud base together with a pulse of inflow and rise through the cloud (`sim_core::flow::PulseTrain`). The strength at a height is `lull + (1 − lull) · sin²`, between `lull` and 1, times the profile and the life cycle.
+
+| Parameter | Value | Basis |
+|---|---|---|
+| Rise speed | Half the peak updraft at that height (at least a quarter of `w_max`) | A thermal rises at about half its highest updraft speed (`damiani2005horizontal`). `rosenfeld1993westtexas` and `rosenfeld1997texasmodel` take the same for the tops of Texas clouds |
+| `period_s` | 480 s | Three cells followed by radar for 30 min had pulses that began 0 to 16 min apart, 7 on average and in the median (`till2021pulses`, England). Growing cumulus pulsed at close to ten minutes (Anderson 1960, an MIT thesis; abstract only). No Texas source |
+| `lull` | 0.4 | Fitted to a tracer, below. Also the ratio at which the median Houston updraft (7.4 m/s) falls to the 3 m/s where the radar stops counting it (`mckeown2026drafts`) |
+| `phase` | 0.25 in the examples: half-way up the first pulse at release | Choice. The members of a sweep are spread evenly over the period |
+| Shape (sin²), all updrafts of a storm alike | | Choice |
+
+**The check** (`pulses::the_first_tracer_arrives_when_it_did_in_a_real_cloud`). Sulfur hexafluoride lit at the base of a North Dakota congestus with updrafts up to 7 m/s passed 1 km above cloud base after 4 to 8 min and 2 km after 8 to 11 min (`huston1991seeded` §4a).
+
+| Model, peak 7 m/s | 1 km up | 2 km up |
+|---|---|---|
+| Even updraft | 4.1 min | 6.7 min |
+| Pulses, `lull` 0.4 (median over the phases) | 6.3 min | 11.4 min |
+| Pulses that stop in between (`lull` 0) | 8.3 min | 13.7 min |
+
+- **What it costs.** On real evenings (next section) the typical storm's flare, lit under the core, delivers 32 % with pulses and 66 % with an even updraft of the same peak.
+- **The cloud stays between pulses.** Whether a point is in cloud, and the band where the agent counts, follow the peak of a pulse and not the moment.
+- **The shielding follows the moment.** In a lull the updraft keeps less of the wind out, as the rule in The wind around the updraft says for a weaker updraft. That rule was measured in cores above 3 m/s.
+- **Not modelled:** the ring-shaped circulation in each pulse, and air that a pulse leaves behind to sink. Both would slow the agent further. `lull` stands in for them, because it is fitted to when the tracer arrives.
 
 ## Real evenings (the release map's "Real summers" and "Real springs")
 
@@ -194,23 +248,24 @@ With no preferred side the four rows would be 39, 39, 11 and 11 %.
 
 | Change | Mean | Range | Basis of the change |
 |---|---|---|---|
-| None (in the scenario's own wind: 100 %) | 48 % | 0 to 100 % | |
-| Peak 6.4 / 17.3 m/s | 28 / 93 % | 0 to 98 / 67 to 100 % | Weak and strong scenarios (`tdwr1977hiplex`) |
-| Air rises at half the peak speed | 8 % | 0 to 48 % | A thermal rises at about half its highest updraft speed (`damiani2005horizontal`, from the authors' earlier study) |
-| A single 4.4 min pulse | 0 % | 0 to 0 % | Median time an updraft near Houston stays above 3 m/s (`mckeown2026drafts`, a preprint) |
-| Radius 0.6 / 1.0 km | 35 / 59 % | 0 to 99 / 0 to 100 % | Texas updrafts, above |
-| Cell of 53 min, lit at 13 min / of 35 min, lit at birth | 43 / 20 % | 0 to 100 / 0 to 93 % | 35 min: cold clusters (`riggio1983hiplex`). 53 min: median echo life of cells near Houston on days with onshore wind (Mise et al. 2026, J. Atmos. Sci.; not in Oracle) |
-| Downdraft 1.16 km away, as large and fast as the updraft | 38 % | 0 to 99 % | Median distance (`mckeown2026drafts`); no side is measured |
-| Mixing ÷ 5 / × 4 | 51 / 38 % | 0 to 100 / 0 to 89 % | Unsourced range |
-| Lit 1 km out: inflow side / ahead / away from the inflow | 48 / 13 / 1 % | 0 to 99 / 0 to 53 / 0 to 2 % | |
-| Stationary drone: under the core / 1 km ahead | 22 / 29 % | 0 to 71 / 0 to 86 % | |
+| None | 32 % | 0 to 91 % | In the scenario's own wind: 96 % |
+| Even updraft, no pulses | 66 % | 0 to 100 % | How the model blew until #63, at today's peak speed |
+| Peak 8 / 20 m/s | 12 / 63 % | 0 to 45 / 7 to 100 % | Modest and strong scenarios (Texas updrafts, above) |
+| Pulses fall to 0.2 / 0.6 of the peak | 25 / 43 % | 0 to 73 / 0 to 99 % | Around the fitted 0.4 (Pulses, above) |
+| A pulse every 5 / 15 min | 30 / 41 % | 0 to 85 / 0 to 98 % | Range of the pulse starts in `till2021pulses` |
+| Radius 0.6 / 1.0 km | 23 / 40 % | 0 to 82 / 0 to 97 % | Texas updrafts, above |
+| Cell of 53 min, lit at 13 min / of 35 min, lit at birth | 30 / 15 % | 0 to 90 / 0 to 82 % | 35 min: cold clusters (`riggio1983hiplex`). 53 min: median echo life of deep cells near Houston on days with wind from the sea (`mise2026tracer`) |
+| Downdraft 1.16 km away, as large and fast as the updraft | 25 % | 0 to 74 % | Median distance (`mckeown2026drafts`); no side is measured |
+| Mixing ÷ 5 / × 4 | 36 / 26 % | 0 to 99 / 0 to 71 % | Unsourced range |
+| Lit 1 km out: inflow side / ahead / away from the inflow | 38 / 14 / 3 % | 0 to 94 / 0 to 48 / 0 to 12 % | |
+| Stationary drone: under the core / 1 km ahead | 17 / 23 % | 0 to 51 / 0 to 74 % | |
 
-- **Knowing the inflow side matters as much as anything about the storm.** One kilometre out on that side costs nothing; one kilometre straight ahead costs three quarters of the delivery.
-- **A stationary drone does worse on real evenings** (22 to 29 % against 48 %). In the scenarios' one-direction wind it did as well or better, because the storm passed straight over it.
-- **The steady updraft is the weakest assumption left.** The peak speeds were measured at one moment, and the model moves the air at that speed for 30 min. Real updrafts come as short pulses, and the air in them rises more slowly than their peak. In `huston1991seeded` a tracer released at cloud base took 8 to 11 min to reach −4 °C, about twice what a steady model gave; the authors explain it by material that overshot and came back down. The half-speed row is a bound, not a result: it also halves the speed that shields the updraft from the wind. How pulses follow each other is not measured in any source in Oracle.
-- **Spring is outside what the model can say.** On 64 % of those evenings the shear exceeds the 0.003 s⁻¹ at which updrafts lean (`damiani2005horizontal`); the model's stays upright and loses the plume to the wind. Its 18 % under the core in spring is probably too low.
+- **Knowing the inflow side matters as much as anything about the storm.** One kilometre out on that side is as good as under the core; one kilometre straight ahead costs more than half of the delivery.
+- **A stationary drone does worse on real evenings** (17 to 23 % against 32 %). In the scenarios' one-direction wind it does as well or better, because the storm passes straight over it.
+- **The strength of the updraft and its pulses matter most.** Pulses halve the delivery of the same peak speed. Before #63 the updraft was even and weaker (9.1 m/s), and the share was 48 %. How far the updraft falls between two pulses is the least known number here.
+- **Spring is harder.** In April and May the typical storm delivers 12 % under the core (35 % with an even updraft) and the strong one 42 %. The wind changes faster with height then: on 64 % of those evenings the shear exceeds the 0.003 s⁻¹ at which clouds lean. The loss already counts the lean (The wind around the updraft, above), but only as measured in two simulated summer storms.
 
-**Considered and left out.** Entraining CAPE ([Peters et al. 2023](https://arxiv.org/abs/2301.04712)) derives updraft width and speed from the storm-relative inflow. It is meant for moderate to strong shear and the authors call it less accurate for weak, strongly entraining convection, which is what these scenarios are. Dilution by outside air (9 to 18 %, `lebel2023wake`) lowers the concentration in the core more than the share that arrives.
+**Considered and left out.** Entraining CAPE ([Peters et al. 2023](https://arxiv.org/abs/2301.04712)) derives updraft width and speed from the storm-relative inflow. It is meant for storms in moderate to strong shear, and the authors call it less accurate for narrow updrafts that mix strongly with the air around them. Texas updrafts are 1 to 2 km wide, and on most summer evenings the shear is small. Dilution by outside air (9 to 18 %, `lebel2023wake`) lowers the concentration in the core more than the share that arrives.
 
 ## Storm life cycle (`storm.lifecycle`, examples `v1-wk82-lifecycle` and `sweep-v1-wk82-lifecycle`)
 
@@ -273,7 +328,7 @@ Optional. Without it the updraft is steady. With it, the whole updraft field (`w
 
 The B1 path of the attribution epic (a plume from HRRR winds at the burn position and altitude) on the Midland case: `v1-maf-20250804-hrrr` as the base, with three `twma-agi-27` flares (27 g, 60 s burn, unsourced as above) lit at 0, 120 and 240 s at that example's Texas-rule release (the leading edge of the updraft at cloud base, the platform moving with the storm). The sequence is a placeholder; WTWMA records give the UTC minute and position of each release, but not its altitude (attribution epic §7), which is what `release_offset_m` is for once its size is known. Grid, output interval, members, particles, and perturbation ranges as `dose-v1-wk82`, with the `sweep-v1-maf-20250804-hrrr` ranges for `w_max`, `updraft_radius`, and `wind`.
 
-**What the example says.** The members split all or nothing: the three with an updraft radius of 1.6 km or more ingest every flare, and the three under 1.2 km ingest none. The Texas rule puts the release where the base storm's updraft at cloud base is 1.5 m/s, close to the 1 m/s ingestion threshold, so a narrower updraft leaves the release outside it. Only the strongest member (15.5 m/s) reaches the window within 30 min, with 79 % of each flare, and carries 9.7×10¹⁴ ice nuclei from the three; the others carry none. A release on the edge of a prescribed updraft is a knife edge in this model; the split says that, not how often real releases miss.
+**What the example says.** The members split all or nothing: the three with an updraft radius of 1.6 km or more ingest almost every flare, and the three under 1.2 km ingest none. The Texas rule puts the release where the base storm's updraft at cloud base peaks at 1.5 m/s, close to the 1 m/s ingestion threshold, so a narrower updraft leaves the release outside it. Only the strongest member (18.0 m/s) reaches the window within 30 min, with 10 % of each flare, and carries 1.2×10¹⁴ ice nuclei from the three; the others carry none. A release on the edge of a prescribed updraft is a knife edge in this model; the split says that, not how often real releases miss.
 
 ### What the two activation schemes say
 
@@ -386,7 +441,7 @@ Made by `data-prep` (docs/ARCHITECTURE.md) from the IGRA v2 file for Midland, Te
 data-prep igra2-config USM00072265-data.txt --at 2025-08-04T00 --template examples/v1-wk82.json \
   --top-m 13800 --motion mean-0-6km --release texas-cloud-base \
   --set seed=20250804 --set source.flare='"twma-agi-27"' --set source.mass_g=27 --set source.burn_duration=60 \
-  --set storm.w_max=9.1 --set storm.updraft_radius=1500.0 \
+  --set storm.w_max=12.0 --set storm.pulses='{"period_s":480.0,"lull":0.4,"phase":0.25}' --set storm.updraft_radius=1500.0 \
   -o examples/v1-maf-20250804.json
 ```
 
@@ -398,16 +453,16 @@ The one sounding used is in `crates/data-prep/tests/data/`, and a test rebuilds 
 | Which sounding | 2025-08-04 00 UTC | Rule fixed before looking at any run: the median CAPE in NCEI's derived parameters among the 89 Midland 00 UTC soundings of June to August 2025 (all had CAPE above zero) |
 | `storm.top` | 13 800 m | NCEI's level of neutral buoyancy for that sounding (13 801 m above the surface) |
 | `storm.motion` | 5.31, −4.24 m/s | Input, by a stated rule: the mean wind from the surface to 6 km of the same sounding. A tracked cell would give it (attribution epic WP 1). Texas HIPLEX echoes moved with the 700 mb wind: the median cold cell differed by 6° and 0.1 m/s, but only 35 to 40 % were within 30° of it (`riggio1983hiplex` Tables 3.5 to 3.7) |
-| `w_max`, `updraft_radius` | 9.1 m/s, 1.5 km | Texas flights (Midland's updraft, below) |
+| `w_max`, `updraft_radius` | 12 m/s in pulses, 1.5 km | Texas flights (Midland's updraft, below) |
 | `ingest_w_threshold` | 1 m/s | Template value from `v1-wk82`: unsourced. `patil2026supersaturation` uses the same 1 m/s to define an updraft core |
 | Flare and mass | `twma-agi-27`, one flare (27 g) | `laroche2017texas` |
 | `burn_duration` | 60 s | Input, unsourced: no source gives the 27 g flare's burn time |
-| Release | 1219 m east, 973 m south of the axis, 2770 m above ground, moving with the storm | The Texas rule (`laroche2017texas`; docs/ARCHITECTURE.md): cloud base, the leading edge's 300 ft/min point |
+| Release | 1368 m east, 1092 m south of the axis, 2770 m above ground, moving with the storm | The Texas rule (`laroche2017texas`; docs/ARCHITECTURE.md): cloud base, the leading edge's 300 ft/min point at the peak of a pulse |
 | Map grid | 9 × 9 points, 2 km apart, at 1970–2770 m (cloud base and 800 m below); 6 members; 1000 particles | Downscaled to run in 3 min on the reference laptop |
 
 ### Midland's updraft
 
-Every Midland example (single runs, maps, dose field, operator cases) uses one storm: `w_max` 9.1 m/s, varied by 0.70 to 1.90, and `updraft_radius` 1500 m, varied by 0.667 to 1.333.
+Every Midland example (single runs, maps, dose field, operator cases) uses one storm: `w_max` 12 m/s, varied by 0.67 to 1.67 (8 to 20 m/s), in pulses, and `updraft_radius` 1500 m, varied by 0.667 to 1.333. The variations start at different moments of a pulse.
 
 | Measurement | Value | Source |
 |---|---|---|
@@ -417,31 +472,31 @@ Every Midland example (single runs, maps, dose field, operator cases) uses one s
 | 219 cores above 1 m/s near the Texas and Louisiana coast, 2022 | Width about 1 km on average, 0.4 to 4.2 km; core medians 1.1 to 16 m/s | `patil2026supersaturation` |
 | Radius at cloud base of a seeded cumulus congestus | 1.5 to 2 km | `huston1991seeded` §4c. Great Plains, not Texas |
 
-- **Speed.** 9.1 m/s is the peak that fits the West Texas penetrations at −5 to −8 °C, as in the Texas scenarios; Midland's axis has 8.4 to 8.9 m/s at that level. Half of the peak, 4.5 m/s, is at cloud base: between the 1996 typical 2.5 m/s and the 1977 median flight maximum of 5.1 m/s. The range 0.70 to 1.90, the 1977 quartiles over their median, gives 3.2 to 8.6 m/s there against quartiles of 3.6 to 9.7. Until #56 the peak was 8.6 m/s, set from the 1977 median through the sine profile.
+- **Speed.** The peak and its range are those of the Texas scenarios (Texas updrafts, Strength): the strongest updraft of an ordinary storm. At cloud base that is 6 m/s (4 to 10), against 1977 quartiles of 3.6, 5.1 and 9.7. Until #63 it was 9.1 m/s, varied by 0.70 to 1.90 and even, and until #56 8.6 m/s.
 - **Radius.** The same fit gives 0.8 km if the aircraft crossed the centre and 1.0 km if it crossed at random. No Texas source gives a radius at cloud base; the only one in Oracle is 1.5 to 2 km. The range 1.0 to 2.0 km spans both, and 1.5 km is its middle. Using these as the Gaussian e-folding radius is a choice.
 
 **The answer depends on the radius more than on anything else here.** `maf-20250804` with other radii, everything else equal:
 
 | Radius | Answer | Share of the flare expected at the seeding level |
 |---|---|---|
-| 3 km (the earlier, unsourced value) | Go | 96 % |
-| 1.75 km | Go | 62 % |
-| **1.5 km (used)** | **Go** | **53 %** |
-| 1.0 km | Go, just above the 25 % threshold | 26 % |
-| 0.8 km (the West Texas fit) | No-go | At most 12 % |
+| 3 km (the earlier, unsourced value) | Go | 89 % |
+| 1.75 km | Go | 45 % |
+| **1.5 km (used)** | **Go** | **37 %** |
+| 1.0 km | No-go | At most 18 % |
+| 0.8 km (the fit to Texas penetrations) | No-go | At most 9 % |
 
-Until #60 the wind blew through the updraft, and the answer was No-go at 1.0 km too (at most 3 %). Above Midland's cloud base the storm-relative wind blows from the north at 4 to 14 m/s, faster than a narrow updraft rises, and the agent needs several minutes to rise 3 to 4.7 km. The updraft now keeps out about half of that wind, and the rest still empties most of a column of 0.8 km. The No-go there is not evidence that seeding such clouds fails: in real seeded congestus, tracer reached the −1 °C level 4 to 8 min after release at cloud base (`huston1991seeded` §4a).
+With an even updraft of the same speeds the share at 1.5 km is 60 %. Above Midland's cloud base the storm-relative wind blows from the north at 4 to 14 m/s, faster than a narrow updraft rises, and the agent needs several minutes to rise 3 to 4.7 km. The updraft now keeps out about half of that wind, and the rest still empties most of a column of 0.8 km. The No-go there is not evidence that seeding such clouds fails: in real seeded congestus, tracer reached the −1 °C level 4 to 8 min after release at cloud base (`huston1991seeded` §4a).
 
 ### Where to release at Midland (`sweep-v1-maf-20250804-fine`)
 
 The observed Midland case on a 500 m grid around the best points of `sweep-v1-maf-20250804`: x −2 to 4 km, y −3 to 3 km, release 2370 to 2770 m (cloud base, the LCL, is 2773 m), the platform moving with the storm, one 27 g flare, six members with the same perturbation ranges. 845 points.
 
 **What the ranking says.**
-- **Five of six members deliver.** The three with a radius of 1.6 km or more get half the flare into the window from a wide area. Two of the three under 1.2 km do so from 9 and 2 points at cloud base, and the last from none (at most 4 %). Until #60, with the wind blowing through the updraft, none of those three delivered from anywhere.
-- **The best place is 0.5 km north of the axis**, at cloud base: 5.1, 6.6, 8.3 and 8.5 min to half delivery, and 14.1 min for the weakest, 1.5 km north. North is upwind in the cell's own wind, so the agent drifts across the column while it rises.
-- **The area that works lies north.** The members deliver from 0.5 km south to 3 km north (the map's edge), between 1.5 km west and 2 km east. Straight north of the axis the mean share is 62 % at 0.5 km, highest at 1.5 km (74 %), and 66 % at 3 km.
-- **South fails.** At the grid points nearest the Texas-rule release (1.3 km east, 1.0 km south, the leading edge) no member delivers more than 1 %.
-- **The updraft felt at the release predicts little.** 2.5 km north it is 0.4 m/s, below the 300 ft/min ignition rule of `laroche2017texas`, and the mean share is 70 %; on the axis it is 5.3 m/s and the share is 47 %.
+- **Four of six members deliver.** The three with a radius of 1.6 km or more get half the flare into the window from a wide area. One of the three under 1.2 km (12.2 m/s) does so from 11 points, 4 of them at cloud base; the other two (both 9.8 m/s) from none (at most 38 and 2 %).
+- **The best place is 0.5 to 1.5 km north of the axis**, at or below cloud base: 5.2, 8.7, 11.6 and 11.9 min to half delivery. North is upwind in the cell's own wind, so the agent drifts across the column while it rises.
+- **The area that works lies north.** Straight north of the axis the mean share is 31 % at 0.5 km, highest at 1.5 km (68 %), and 56 % at 3 km, the map's edge.
+- **South fails.** At the grid points nearest the Texas-rule release (1.4 km east, 1.1 km south, the leading edge) no member delivers more than 10 %, and 0.5 km further out none delivers.
+- **The updraft felt at the release predicts little.** 2.5 km north it is 0.4 m/s, below the 300 ft/min ignition rule of `laroche2017texas`, and the mean share is 52 %; on the axis it is 4.4 m/s when the flare is lit and the share is 17 %.
 
 **What this rests on.** Part of the wind still crosses the updraft, so releasing upwind of the core gains time in it. How far upwind depends on the shielding, which comes from two simulated storms. The direction (release upshear, as `wctma2002ops` and `twdb1996texarc` describe) may hold while the offset is a property of the model. The cloud-resolving check puts the best point on the inflow side instead (VALIDATION.md).
 
@@ -453,7 +508,7 @@ node scripts/hrrr-column.mjs --cycle 2025-08-04T00 --fhour 0 --lat 31.9425 --lon
 data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.tsv --template examples/v1-wk82.json \
   --top-m 13800 --motion 5.31,-4.24 --release texas-cloud-base \
   --set seed=20250804 --set source.flare='"twma-agi-27"' --set source.mass_g=27 --set source.burn_duration=60 \
-  --set storm.w_max=9.1 --set storm.updraft_radius=1500.0 \
+  --set storm.w_max=12.0 --set storm.pulses='{"period_s":480.0,"lull":0.4,"phase":0.25}' --set storm.updraft_radius=1500.0 \
   -o examples/v1-maf-20250804-hrrr.json
 ```
 
@@ -461,7 +516,7 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 |---|---|---|
 | Sounding and wind | HRRR analysis valid 2025-08-04 00 UTC at the grid point 1.1 km from the radiosonde site: the surface (874 m, 913.7 hPa) and 33 pressure levels to 16 km | Model: NOAA's HRRR archive on AWS. The column is committed, and a test rebuilds the example from it byte for byte |
 | `storm.motion`, `storm.top` | 5.31, −4.24 m/s; 13 800 m | Held at `v1-maf-20250804`'s values, so that only the environment changes |
-| Release | 1219 m east, 973 m south of the axis, 3170 m above ground | The Texas rule on HRRR's cloud base (3171 m) |
+| Release | 1368 m east, 1092 m south of the axis, 3170 m above ground | The Texas rule on HRRR's cloud base (3171 m) |
 | Everything else | As `v1-maf-20250804` | |
 | Map | The observed map's grid, members and perturbations; only the base differs | So the two maps can be compared point by point |
 
@@ -484,14 +539,14 @@ data-prep hrrr-config crates/data-prep/tests/data/hrrr-2025080400-f00-midland.ts
 | Leading-edge rule | Cloud base, along the motion, where the updraft is 300 ft/min | `laroche2017texas` |
 | Cloud-model rule | 1.75 km ahead of the updraft along the motion, at cloud base | The middle of the 1 to 2.5 km the CM1 check found on the Midland sounding (VALIDATION.md); one case |
 | Cell motion error (`perturb.motion_offset_m_s`) | 2 m/s radius in the example cases | Input, unsourced as a tracking error. For scale: about 75 % of Texas HIPLEX echoes moved within 5 m/s of the 700 mb wind's speed (`riggio1983hiplex`) |
-| Storm settings and variation ranges of `maf-20250804` and `maf-20250804-hrrr` | `w_max` 9.1 m/s (×0.70–1.90), radius 1.5 km (×0.667–1.333), wind ×0.8–1.2 | Texas flights (Midland's updraft, above); the wind range is unsourced |
+| Storm settings and variation ranges of `maf-20250804` and `maf-20250804-hrrr` | `w_max` 12 m/s (×0.67–1.67), pulses, radius 1.5 km (×0.667–1.333), wind ×0.8–1.2 | Texas flights (Midland's updraft, above); the wind range is unsourced |
 | Storm settings of `wk82` | Those of `v1-wk82` and `sweep-v1-wk82` | Placeholders (section above) |
 | Updraft from CAPE (`updraft_from_cape`, optional) | Peak updraft `factor × √(2·CAPE)`, with `factor` drawn per storm variation from 0.42–0.89 (replaces `w_max` and its range); CAPE of the parcel the search lifts (the elevated one for an elevated storm). With 0 J/kg the answer is No-go | `marinescu2020updraft`: "The ratio of w_air to w_MLCAPE ranges from 42% to 89%", from five radiosondes in two supercells, with 0–90 hPa mixed-layer CAPE. Here the parcel is the lifted one, by temperature; the ratio is from supercells and is used for every storm. Midland with it: left flank, 2.4 km NNE of the updraft at 9,090 ft, about 98 % (26–55 m/s, far above the Texas flights) |
 | Flare | `twma-agi-27` (Midland cases), `zeus-mk2` (`wk82`) | Flare catalogue; the 60 s burn of `twma-agi-27` is unsourced |
 
 **How fast (S2, S7).** Native, 8 threads on this laptop: `maf-20250804` 14.6 s, `wk82` 7.7 s; in headless Chrome on 8 threads, `maf-20250804` about 25 s. The S2 comparison of the earlier time-ranked search against fuller searches is in the git history (before the S7 change); the S7 search has not been compared with a fuller one yet.
 
-**What the Midland case says.** Release 1.7 km north-north-east of the updraft centre at cloud base (9,090 ft above ground): 750 m behind and 1.5 km left, upwind of it in the cell's own wind at that height. With the release anywhere within 1 km, about 53 % of the flare is expected at the seeding level (0 % to 98 % over the variations; the narrow updrafts miss). At least half of the point's share still arrives up to 1.3 km ahead, 1.8 km behind, 1.6 km left, 1.9 km right, and 1,790 ft lower. Getting ahead of the cell delivers 30 %, under the updraft 33 %. Confidence is medium. On HRRR's sounding (`maf-20250804-hrrr`) the point is the same distance out on the left flank at 10,400 ft, with 58 % expected. Until #60, with the wind blowing through the updraft, the point was 2.1 km north and 41 % was expected.
+**What the Midland case says.** Release 1.7 km north-north-east of the updraft centre at cloud base (9,090 ft above ground): 750 m behind and 1.5 km left, upwind of it in the cell's own wind at that height. With the release anywhere within 1 km, about 37 % of the flare is expected at the seeding level (0 % to 77 % over the variations; the narrow updrafts miss). At least half of the point's share still arrives up to 1.4 km ahead, 1.9 km behind, 1.4 km left, 0.9 km right, and 1,520 ft lower. Getting ahead of the cell delivers 24 %, under the updraft 13 %. Confidence is medium. On HRRR's sounding (`maf-20250804-hrrr`) the point is 2.7 km out on the left flank at 10,400 ft, with 47 % expected. Until #63, with a weaker (9.1 m/s) and even updraft, 53 % was expected at the same point.
 
 ## Known gaps
 

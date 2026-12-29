@@ -35,7 +35,7 @@ const cases = [
   ["v1-texas-dying", "v1_texas_dying.json"],
   ["v1-texas-elevated", "v1_texas_elevated.json"],
   ["v1-texas-no-updraft", "v1_texas_no_updraft.json"],
-  ["v1-texas-weak", "v1_texas_weak.json"],
+  ["v1-texas-modest", "v1_texas_modest.json"],
   ["v1-texas-new-cell", "v1_texas_new_cell.json"],
 ];
 const port = 9300 + Math.floor(Math.random() * 600);
@@ -290,8 +290,8 @@ for (const [example, golden] of cases) {
     ok = (await until((p) => p.clock.includes("finished") && p.play === "Reset")) !== null;
   }
   if (ok) {
-    await evalJs(`(() => { const s = document.getElementById('example'); s.value = 'v1-texas-weak'; s.dispatchEvent(new Event('change')); })()`);
-    playingFromStart = await until((p) => p.scenario === "v1-texas-weak" && fromStart(p) && p.play === "Pause");
+    await evalJs(`(() => { const s = document.getElementById('example'); s.value = 'v1-texas-modest'; s.dispatchEvent(new Event('change')); })()`);
+    playingFromStart = await until((p) => p.scenario === "v1-texas-modest" && fromStart(p) && p.play === "Pause");
     ok = playingFromStart !== null && JSON.stringify(playingFromStart.a) === JSON.stringify(moved.a) && JSON.stringify(playingFromStart.b) === JSON.stringify(moved.a);
   }
   if (ok) {

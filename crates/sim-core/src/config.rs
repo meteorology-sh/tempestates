@@ -59,6 +59,9 @@ pub struct StormParams {
     /// Updraft life cycle. Absent: a steady updraft at `w_max` for the whole run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifecycle: Option<Lifecycle>,
+    /// The updraft comes in pulses, and `w_max` is the peak of one. Absent: it blows evenly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pulses: Option<Pulses>,
     /// A prescribed downdraft, whose low-level divergence is the outflow pool. Absent: none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downdraft: Option<Downdraft>,
@@ -101,6 +104,25 @@ pub struct Downdraft {
     pub w_max: f64,
     /// The downdraft spans the ground to this height, m.
     pub top: f64,
+}
+
+/// An updraft that comes in pulses (thermals) instead of blowing evenly: one after the
+/// other they leave cloud base and rise through the cloud at half the speed of the air in
+/// their middle. Between two pulses the updraft falls to `lull` of the peak; its strength
+/// goes back and forth as sin². Every updraft of the storm pulses alike.
+/// Sources: docs/research/PARAMETERS.md, "Pulses".
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pulses {
+    /// Time from one pulse to the next, s.
+    pub period_s: f64,
+    /// Strength between two pulses, as a share of the peak in [0, 1]. 1 is an even updraft.
+    pub lull: f64,
+    /// Where in a pulse cloud base is when the run starts, as a share of the period in
+    /// [0, 1): 0 is the lull, 0.5 the peak. A sweep with several members spreads them over
+    /// the period.
+    #[serde(default)]
+    pub phase: f64,
 }
 
 /// The updraft's strength over the cloud's life: `w_max` (and the inflow that feeds it)
@@ -363,6 +385,15 @@ impl Config {
         };
         if let Some(l) = &s.lifecycle {
             check_lifecycle(l)?;
+        }
+        if let Some(p) = &s.pulses {
+            if !(p.period_s.is_finite()
+                && p.period_s > 0.0
+                && (0.0..=1.0).contains(&p.lull)
+                && (0.0..1.0).contains(&p.phase))
+            {
+                return bad("pulses need period_s > 0, 0 <= lull <= 1 and 0 <= phase < 1");
+            }
         }
         if let Some(c) = &s.new_cell {
             if !(finite(&c.offset) && finite(&[c.updraft_radius, c.w_max])) {

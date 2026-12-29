@@ -932,7 +932,7 @@ pub fn leading_edge_release(cfg: &Config) -> Result<[f64; 3], String> {
     let (dx, dy) = (mx / speed, my / speed);
     let flow = KinematicStorm::new(cfg);
     let c = cfg.storm.center;
-    let w = |r: f64| flow.updraft([c[0] + r * dx, c[1] + r * dy, z], 0.0);
+    let w = |r: f64| flow.updraft_at_pulse_peak([c[0] + r * dx, c[1] + r * dy, z], 0.0);
     if w(0.0) < TEXAS_IGNITION_W_M_S {
         return Err(format!(
             "The model updraft at cloud base ({z} m) is below 300 ft/min even at its centre."

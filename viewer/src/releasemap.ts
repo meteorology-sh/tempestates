@@ -12,6 +12,9 @@ import { eveningCount, inflowRose, isSeason, seasonWords, windCases, type MapWin
 export const MAP_COUNT = 13;
 export const mapHalfM = (cfg: any) => (cfg.storm.updraft_radius <= 1000 && !cfg.storm.new_cell && !cfg.storm.downdraft ? 3000 : 6000);
 export const MAP_PARTICLES = 400;
+/** Runs per point for an updraft that comes in pulses, each lit at another moment of a pulse;
+ * they share the particles. */
+const PULSE_MOMENTS = 4;
 /** Particles per evening, and one height: the average over evenings needs fewer of each. */
 const EVENING_PARTICLES = 100;
 const LOWEST_M = 200;
@@ -53,8 +56,8 @@ const MISS_M = 1000;
 const fmtVal = (s: Show, v: number | null) => (v == null ? "—" : s.unit === "%" ? `${Math.round(v * 100)} %` : `${Math.round(v / 60)} min`);
 
 /** The sweep spec of the map for a run configuration. Heights run from 200 m to cloud base
- * (or the updraft base, when it is higher). Base storm only: one run per point, the storm
- * the plume view shows. With a season, the flare is lit at the updraft floor in the wind of
+ * (or the updraft base, when it is higher). Base storm only, the storm the plume view shows:
+ * one run per point, or one for each of a few moments of a pulse. With a season, the flare is lit at the updraft floor in the wind of
  * each of its evenings instead, one member per evening. */
 export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): any {
   const base = structuredClone(cfg);
@@ -74,12 +77,14 @@ export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): an
       winds: windCases(wind, base.storm.motion, floor),
     };
   }
+  const members = cfg.storm.pulses ? PULSE_MOMENTS : 1;
+  base.particles = MAP_PARTICLES / members;
   return {
     base,
     x: { start: -half, stop: half, count: MAP_COUNT },
     y: { start: -half, stop: half, count: MAP_COUNT },
     z: { start: LOWEST_M, stop, count: 3 },
-    members: 1,
+    members,
   };
 }
 
@@ -166,7 +171,7 @@ export class ReleaseMap {
       b.classList.toggle("tab-active", on);
       b.setAttribute("aria-selected", String(on));
     }
-    this.$("map-wind-note").textContent = isSeason(this.wind) ? `${seasonWords(this.wind)} Plume 3D keeps the storm's own wind.` : "One direction at every height in the Texas storms; the day's wind in a real sounding.";
+    this.$("map-wind-note").textContent = isSeason(this.wind) ? `${seasonWords(this.wind)} Plume 3D keeps the storm's own wind.` : `One direction at every height in the Texas storms; the day's wind in a real sounding.${this.cfg?.storm?.pulses ? ` Average over ${PULSE_MOMENTS} moments of a pulse.` : ""}`;
     this.$("map-height-box").hidden = isSeason(this.wind);
   }
 
@@ -205,6 +210,7 @@ export class ReleaseMap {
     this.cfg = cur.cfg;
     this.floor = updraftFloor(cur.cfg, cur.cloudBase);
     this.controls();
+    this.windControls();
     if (key === this.key && (this.map || this.computing)) {
       if (this.map) this.showResult(), this.draw();
       return;
@@ -322,8 +328,12 @@ export class ReleaseMap {
     return ix + m.x.length * (iy + m.y.length * iz);
   }
 
+  /** The mean over the runs at a point; for a time, only when every run has one, because the
+   * mean over the others would hide those that never get there. */
   private value(metric: string, ix: number, iy: number, iz: number): number | null {
-    return this.map?.metrics[metric]?.mean[this.idx(ix, iy, iz)] ?? null;
+    const i = this.idx(ix, iy, iz);
+    if (this.map?.member_values?.[metric]?.[i].some((v) => v == null)) return null;
+    return this.map?.metrics[metric]?.mean[i] ?? null;
   }
 
   /** The best point for the flare's main measure, over every height. */
