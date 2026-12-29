@@ -13,13 +13,13 @@ export type Scenario = {
   compare: { id: string; why: string }[];
 };
 
-/** Updraft scenarios, in menu order. Speeds and radii come from flights through Texas storms
- * (docs/research/PARAMETERS.md, "Texas updrafts"); the sounding and wind are still the
- * Weisman–Klemp (1982) example's. */
+/** Updraft scenarios, in menu order. Speeds, radii, wind and storm motion come from
+ * measurements of Texas storms (docs/research/PARAMETERS.md, "Texas updrafts"); the sounding
+ * is still the Weisman–Klemp (1982) example's. */
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-texas": {
     label: "Typical updraft",
-    note: "Speed and width from flights through Texas storms: 9.1 m/s at its strongest, 5 to 10 km up, and 4.5 m/s at cloud base.",
+    note: "Updraft and wind measured in Texas storms: 9.1 m/s at its strongest, 5 to 10 km up, 4.5 m/s at cloud base, and a radius of 0.8 km.",
     compare: [
       { id: "v1-texas-weak", why: "weak" },
       { id: "v1-texas-strong", why: "strong" },
@@ -42,7 +42,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   "v1-texas-narrow": {
     label: "Narrow updraft",
-    note: "Typical speed, but a radius of 1 km instead of 1.5 km: close to the width measured inside Texas clouds.",
+    note: "Typical speed, but a radius of 0.6 km instead of 0.8 km: the median that radar measured in Texas storms.",
     compare: [{ id: "v1-texas", why: "typical updraft" }],
   },
   "v1-texas-growing": {
@@ -180,6 +180,16 @@ const kt = (ms: number) => Math.round(ms * 1.943844);
 /** Compass point of an offset east and north. */
 const compass = (x: number, y: number) => COMPASS[Math.round((((Math.atan2(x, y) * 180) / Math.PI + 360) % 360) / 22.5) % 16];
 
+/** Wind at a height, m/s east and north, between the levels of a configuration
+ * (sim_core::KinematicStorm::env_wind). */
+function windAt(levels: { z: number; u: number; v: number }[], z: number): [number, number] {
+  const k = levels.findIndex((l) => l.z >= z);
+  if (k <= 0) return k === 0 ? [levels[0].u, levels[0].v] : [levels.at(-1)!.u, levels.at(-1)!.v];
+  const [a, b] = [levels[k - 1], levels[k]];
+  const f = (z - a.z) / (b.z - a.z);
+  return [a.u + f * (b.u - a.u), a.v + f * (b.v - a.v)];
+}
+
 /** The updraft floor, m above ground, to the nearest 10 m: cloud base, or the updraft's own
  * base when the storm feeds from above it (an elevated storm). Release heights in the
  * research view are measured from it, so a flare lit below it has a negative height. */
@@ -219,6 +229,11 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
   const share = cloudBaseShare(cfg, cloudBaseM ?? s.cloud_base);
   const atBase = share == null ? "" : ` (${(share * s.w_max).toFixed(1)} m/s at cloud base)`;
   rows.push(["Updraft", s.w_max > 0 ? `${s.w_max} m/s peak${atBase}, ${km(s.updraft_radius)} radius, ${span}; ${extras}` : "none"]);
+  const wind = (z: number) => {
+    const [u, v] = windAt(cfg.wind, z);
+    return `${kt(Math.hypot(u, v))} kt from ${compass(-u, -v)} at ${km(z)}`;
+  };
+  rows.push(["Wind", [1000, 6000, 10000].map(wind).join(", ")]);
   const [u, v] = s.motion ?? [0, 0];
   const sp = Math.hypot(u, v);
   const toward = ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360;
