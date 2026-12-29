@@ -6,8 +6,12 @@ cloud-base updraft), build a tempestates sweep whose prescribed updraft has
 CM1's cloud-base updraft speed, equivalent radius, cloud top, and motion,
 run it, and compare the two rankings point for point.
 
+Also counts, for both, how many points deliver by their distance from the updraft, on the
+side the storm-relative wind comes from and on the other: a wind that blows the agent out
+of the updraft empties the far side first.
+
 Usage: compare.py RUN_DIR RELEASE_INDEX EXAMPLE.json OUT_DIR [--first-pass DIR]
-       [--sim-cli PATH] [--particles 1000]
+       [--top M] [--sim-cli PATH] [--particles 1000]
 Writes OUT_DIR/spec.json, OUT_DIR/map.json, OUT_DIR/compare.json.
 """
 
@@ -54,6 +58,7 @@ def main():
     ap.add_argument("example")
     ap.add_argument("out")
     ap.add_argument("--first-pass", default=None, help="run with scalar output, for the cloud top")
+    ap.add_argument("--top", type=float, default=None, help="storm top, m, for a run without scalar output")
     ap.add_argument("--sim-cli", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "target", "release", "tempestates"))
     ap.add_argument("--particles", type=int, default=1000)
     ap.add_argument("--threads", type=int, default=4)
@@ -71,7 +76,7 @@ def main():
     w3, wc = an.read_grads(os.path.join(a.run, "cm1out_w.ctl"))
     xw, yw = an.axis(wc["xdef"]) * 1000, an.axis(wc["ydef"]) * 1000
     zf = an.axis(wc["zdef"]) * 1000
-    tap = 300.0
+    tap = lat.get("tapfrq_s", 300.0)
     it = int(round(t0 / tap))
     kb = int(np.argmin(abs(zf - zb)))
     wb = w3["w"][it, kb]
@@ -91,19 +96,20 @@ def main():
         m = (b > 3.0) & (np.hypot(X - around[0], Y - around[1]) <= 5000.0)
         return np.array([(X[m] * b[m]).sum(), (Y[m] * b[m]).sum()]) / b[m].sum()
 
-    # Cell motion: the base updraft's centroid tracked from one output before the
-    # release to one after, plus the domain motion.
-    c0 = centroid(it - 1, (xw[i], yw[j]))
+    # Cell motion: the base updraft's centroid tracked from 5 min before the
+    # release to 5 min after, plus the domain motion.
+    lag = int(round(300.0 / tap))
+    c0 = centroid(it - lag, (xw[i], yw[j]))
     c1 = centroid(it, c0)
-    c2 = centroid(it + 1, c1)
-    drift = (c2 - c0) / (2 * tap)
+    c2 = centroid(it + lag, c1)
+    drift = (c2 - c0) / (2 * lag * tap)
     motion = (np.array(lat["storm_motion_m_s"]) + drift).tolist()
 
-    top = None
+    top = a.top
     fp = a.first_pass or a.run
     rk_fp = json.load(open(os.path.join(fp, "ranking.json")))
     for s in rk_fp["storm"]:
-        if abs(s["t_s"] - t0) < 1:
+        if top is None and abs(s["t_s"] - t0) < 1:
             top = s["cloud_top_m"]
 
     ex = json.load(open(a.example))
@@ -117,10 +123,12 @@ def main():
     base["source"].update({"burn_duration": 60, "platform_velocity": [round(m, 3) for m in motion] + [0.0]})
     base["particles"] = a.particles
     base["duration"] = 1800.0
+    # The sweep's grid is relative to the updraft. A second pass is centred on it already.
+    ox, oy = float(xw[i]) - cx, float(yw[j]) - cy
     spec = {
         "base": base,
-        "x": {"start": float(offs[0]), "stop": float(offs[-1]), "count": len(offs)},
-        "y": {"start": float(offs[0]), "stop": float(offs[-1]), "count": len(offs)},
+        "x": {"start": float(offs[0]) - ox, "stop": float(offs[-1]) - ox, "count": len(offs)},
+        "y": {"start": float(offs[0]) - oy, "stop": float(offs[-1]) - oy, "count": len(offs)},
         "z": {"start": levels[0], "stop": levels[-1], "count": len(levels)},
         "members": 1,
     }
@@ -140,6 +148,8 @@ def main():
                 cm1[(round(p["x_m"] - cx), round(p["y_m"] - cy), e["level_m"])] = p
     out = {"release_s": t0, "centre_m": [cx, cy], "cm1_storm": {"w_cloud_base_m_s": w_base, "equivalent_radius_m": radius, "cloud_top_m": top,
            "motion_m_s": motion, "area_w_gt_1_km2": area / 1e6}, "tempestates_storm": base["storm"], "levels": []}
+    PX, PY = np.meshgrid(offs - ox, offs - oy)
+    dist = np.hypot(PX, PY) / radius
     for iz, z in enumerate(levels):
         A, B, both_a, both_b = [], [], [], []
         best_c = best_t = None
@@ -161,8 +171,19 @@ def main():
         dt = {i for i, v in enumerate(B) if v is not None}
         nb_c = {i for i in dc if A[i] <= best_c[0] / an.NEAR_BEST} if best_c else set()
         nb_t = {i for i in dt if B[i] <= best_t[0] / an.NEAR_BEST} if best_t else set()
+        rel = np.array([np.interp(z, [s["z"] for s in lat["sounding"]], [s[c] for s in lat["sounding"]]) for c in "uv"]) - motion
+        near_side = PX * rel[0] + PY * rel[1] < 0
+        by_distance = []
+        for lo, hi in ((0, 0.5), (0.5, 1), (1, 1.5), (1.5, 2), (2, 3)):
+            for side, m in (("wind side", near_side), ("far side", ~near_side)):
+                m = m & (dist >= lo) & (dist < hi)
+                if m.any():
+                    got = [float(np.mean([v is not None for v, q in zip(V, m.ravel()) if q])) for V in (A, B)]
+                    by_distance.append({"r_over_R": [lo, hi], "side": side, "points": int(m.sum()),
+                                        "cm1": round(got[0], 2), "tempestates": round(got[1], 2)})
         out["levels"].append(
             {
+                "by_distance": by_distance,
                 "level_m": z,
                 "cm1_best": None if best_c is None else {"t_half_s": best_c[0], "offset_m": [best_c[1], best_c[2]]},
                 "tempestates_best": None if best_t is None else {"t_half_s": best_t[0], "offset_m": [best_t[1], best_t[2]]},
@@ -180,7 +201,9 @@ def main():
     s = out["cm1_storm"]
     print(f"T={t0/60:.0f} min: CM1 base w {s['w_cloud_base_m_s']:.1f} m/s, R_eq {s['equivalent_radius_m']:.0f} m, top {s['cloud_top_m']:.0f} m, motion {[round(v,1) for v in s['motion_m_s']]}")
     for L in out["levels"]:
-        print(json.dumps(L))
+        print(json.dumps({k: v for k, v in L.items() if k != "by_distance"}))
+        for b in L["by_distance"]:
+            print("   ", b)
 
 
 if __name__ == "__main__":

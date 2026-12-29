@@ -6,27 +6,27 @@
   "emitted": 10000,
   "mass_g": 2000.0,
   "mean_position": [
-    11046.723966817246,
-    4375.4415085520095,
-    4077.1273359975175
+    12153.337088279086,
+    4481.322738284886,
+    7095.712319938748
   ],
   "mean_storm_relative": [
-    -3353.276033182754,
-    -1024.5584914479905,
-    4077.1273359975175
+    -2246.662911720914,
+    -918.6772617151137,
+    7095.712319938748
   ],
   "cloud_base_m": 999.3428914422044,
   "w_at_release_m_s": 1.21803680451237,
-  "frac_above_cloud_base": 0.9786,
-  "frac_ingested": 0.8021,
-  "max_height_m": 11946.956285405211,
+  "frac_above_cloud_base": 0.996,
+  "frac_ingested": 0.9058,
+  "max_height_m": 12132.633511084785,
   "bulk_shear_0_6km_m_s": 8.171767114754175,
   "fate": {
-    "in_updraft": 0.4678,
-    "detrained_aloft": 0.3312,
-    "detrained_below_base": 0.0031,
-    "missed_below_base": 0.0182,
-    "missed_aloft": 0.1797
+    "in_updraft": 0.7188,
+    "detrained_aloft": 0.1869,
+    "detrained_below_base": 0.0001,
+    "missed_below_base": 0.0038,
+    "missed_aloft": 0.0904
   },
   "v1": {
     "lcl_m": 999.3428914422044,
@@ -43,16 +43,17 @@
       5454.910984208922,
       7447.165748876888
     ],
-    "frac_reached_window": 0.2818,
+    "frac_reached_window": 0.6326,
     "time_to_window_s": {
-      "p10": 1124.8971322107013,
-      "p50": 1388.0154319227859,
-      "p90": 1631.5163368610217
+      "p10": 939.8206848381698,
+      "p50": 1221.1730667963163,
+      "p90": 1520.3398447102236
     },
+    "time_to_half_in_window_s": 1433.0580431747255,
     "time_in_window_s": {
-      "p10": 70.0,
-      "p50": 160.0,
-      "p90": 184.0
+      "p10": 98.0,
+      "p50": 166.0,
+      "p90": 192.0
     }
   },
   "aerosol": {
@@ -60,42 +61,42 @@
     "particles_per_g": 6400000000000.0,
     "total": 1.28e+16,
     "cell_m": 500.0,
-    "peak_per_cm3": 3.328,
-    "particles_in_peak_cell": 325,
+    "peak_per_cm3": 1.81248,
+    "particles_in_peak_cell": 177,
     "peak_cell_center_m": [
-      -6250.0,
-      -1750.0,
-      1250.0
+      -4750.0,
+      -1250.0,
+      1750.0
     ],
-    "mean_per_cm3": 1.0744135679999876,
-    "peak_larger_than_1um_per_cm3": 0.01664,
-    "mean_larger_than_1um_per_cm3": 0.005372067839999938
+    "mean_per_cm3": 0.6034268160000023,
+    "peak_larger_than_1um_per_cm3": 0.0090624,
+    "mean_larger_than_1um_per_cm3": 0.0030171340800000113
   },
   "ccn_increment": {
     "flare": "sa-hygroscopic-1kg",
     "cell_m": 500.0,
-    "frac_entered_cloud": 0.7985,
+    "frac_entered_cloud": 0.9053,
     "time_to_entry_s": {
-      "p10": 179.16171174268158,
-      "p50": 351.0034122398791,
-      "p90": 738.8674996289404
+      "p10": 174.7838174624668,
+      "p50": 344.2906843312743,
+      "p90": 704.6692227931555
     },
     "at_entry_per_cm3": {
-      "p10": 1.2902400000000003,
-      "p50": 7.485440000000001,
-      "p90": 15.0016
+      "p10": 1.5359999999999998,
+      "p50": 7.526400000000001,
+      "p90": 13.2096
     },
-    "at_entry_max_per_cm3": 18.247680000000003,
+    "at_entry_max_per_cm3": 15.882240000000003,
     "one_particle_per_cm3": 0.01024,
     "at_entry_larger_than_1um_per_cm3": {
-      "p10": 0.0064512000000000016,
-      "p50": 0.03742720000000001,
-      "p90": 0.075008
+      "p10": 0.007679999999999999,
+      "p50": 0.037632000000000006,
+      "p90": 0.066048
     },
     "at_entry_larger_than_2um_per_cm3": {
-      "p10": 0.0006451200000000001,
-      "p50": 0.0037427200000000006,
-      "p90": 0.0075008
+      "p10": 0.0007679999999999999,
+      "p50": 0.0037632000000000004,
+      "p90": 0.0066048
     },
     "background": {
       "id": "rural-inland",
@@ -116,21 +117,21 @@
         29.0
       ],
       "upper_bound_ratio_p50": [
-        0.23392000000000004,
-        0.0192427763496144,
-        0.012905931034482761
+        0.23520000000000002,
+        0.019348071979434448,
+        0.012976551724137933
       ]
     }
   },
   "sinks": {
-    "in_updraft": 0.4678,
+    "in_updraft": 0.7188,
     "downdraft": null,
     "outflow": null,
-    "anvil": 0.0719,
-    "detrained_mid_level": 0.2593,
-    "detrained_below_base": 0.0031,
-    "flank": 0.1797,
-    "not_ingested_below_base": 0.0182,
+    "anvil": 0.1568,
+    "detrained_mid_level": 0.0301,
+    "detrained_below_base": 0.0001,
+    "flank": 0.0904,
+    "not_ingested_below_base": 0.0038,
     "anvil_base_m": 6000.0,
     "ever_in_downdraft": null
   }

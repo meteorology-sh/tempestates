@@ -10,17 +10,20 @@ Outputs, in the run directory:
 Usage:
   make_inputs.py EXAMPLE.json RUN_DIR [--spacing 500] [--half-width 10000]
       [--levels 2370,2570,2770] [--releases 1800,2400,3000] [--burn 0,30,60]
-      [--centres 1800:-8250:250,2400:-11750:-1750]
+      [--centres 1800:-8250:250,2400:-11750:-1750] [--set NAME=VALUE ...]
 
 --centres gives each release time its own lattice centre (m, in the moving
 frame), for a second pass centred on the updraft a first pass located; it
 replaces --releases. CM1 repeats bit for bit, so the flow is unchanged.
+
+--set changes one namelist variable, for example `--set tapfrq=60 --set output_u=1`.
 """
 
 import argparse
 import json
 import math
 import os
+import re
 
 # Same constants as crates/sim-core/src/thermo.rs.
 RD, RV, CPD, G = 287.04, 461.5, 1005.7, 9.80665
@@ -87,6 +90,7 @@ def main():
     ap.add_argument("--releases", default="1800,2400,3000")
     ap.add_argument("--burn", default="0,30,60")
     ap.add_argument("--centres", default=None)
+    ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
     ap.add_argument("--template", default=os.path.join(os.path.dirname(__file__), "namelist.input"))
     a = ap.parse_args()
 
@@ -120,6 +124,11 @@ def main():
     mx, my = ex["storm"]["motion"]
     nl = open(a.template).read()
     nl = nl.replace("@NPARCELS@", str(len(parcels))).replace("@UMOVE@", f"{mx:.3f}").replace("@VMOVE@", f"{my:.3f}")
+    for item in a.set:
+        name, value = item.split("=")
+        nl, n = re.subn(rf"(?m)^( {re.escape(name)} *= *)[^,\n]*,", lambda m: f"{m[1]}{value},", nl)
+        assert n == 1, f"{name} is in the namelist {n} times"
+    tapfrq = float(re.search(r"(?m)^ tapfrq *= *([^,\n]*),", nl)[1])
     open(os.path.join(a.run_dir, "namelist.input"), "w").write(nl)
 
     json.dump(
@@ -130,6 +139,7 @@ def main():
             "releases_s": releases,
             "centres_m": centres,
             "burn_s": burn,
+            "tapfrq_s": tapfrq,
             "order": "release, burn, level, y, x (x fastest)",
             "storm_motion_m_s": [mx, my],
             "window_c": ex["thermo"]["window_c"],

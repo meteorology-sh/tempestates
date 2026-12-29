@@ -98,7 +98,7 @@ def main(run):
     w3, wc = read_grads(os.path.join(run, "cm1out_w.ctl"))
     xw, yw = axis(wc["xdef"]) * 1000, axis(wc["ydef"]) * 1000
     zf = axis(wc["zdef"]) * 1000
-    tap = 300.0  # tapfrq in namelist.input
+    tap = lat.get("tapfrq_s", 300.0)
     w = w3["w"]
     # A second pass may write no scalars (the flow repeats the first pass).
     cond, zh = None, None
