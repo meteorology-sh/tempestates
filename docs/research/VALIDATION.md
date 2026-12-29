@@ -268,7 +268,7 @@ On this sounding and at 500 m spacing, CM1 cannot sustain a small growing tower,
 
 The engine's rule was set between the two storms (PARAMETERS.md, The wind around the updraft), so this is a fit and not a check. Its strength is calculated, not observed.
 
-**Where flares are lifted from, with and without the shielding.** The strength was set from the table above and the size of the sheltered area with the help of this comparison, so it is not fully independent. Parcels were lit on a 250 m lattice at cloud base and 500 m below it, 10 and 15 min after the start, in two more runs with the 3 km trigger: the sounding and wind of `v1-texas`, and Midland's. "Agreement" is the number of points that deliver in both models over the number that deliver in either.
+**Where flares are lifted from, with and without the shielding.** The strength was set from the table above and the size of the sheltered area with the help of this comparison, so it is not fully independent. Parcels were lit on a 250 m lattice at cloud base and 500 m below it, 10 and 15 min after the start, in two more runs with the 3 km trigger: the sounding and wind that `v1-texas` had until #61 (turning with height), and Midland's. "Agreement" is the number of points that deliver in both models over the number that deliver in either.
 
 | Storm, release | Points delivering in CM1 | tempestates before #60 | tempestates now | Agreement before → now |
 |---|---|---|---|---|

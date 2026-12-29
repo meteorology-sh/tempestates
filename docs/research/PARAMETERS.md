@@ -1,6 +1,6 @@
 # Parameters
 
-Every default in `examples/` has a source or is marked as an unsourced input. The `wk82` examples are an idealised storm for exercising the engine. The `v1-texas` examples, the research view's scenarios, put updraft speeds and radii, wind and storm motion measured in Texas into that same sounding (Texas updrafts, below). The Midland examples take the sounding from observation and the updraft from Texas flights (Midland's updraft, below); none of them represents a storm that occurred.
+Every default in `examples/` has a source or is marked as an unsourced input. The `wk82` examples are an idealised storm for exercising the engine. The `v1-texas` examples, the research view's scenarios, put updraft speeds and radii, wind speeds and storm motion measured in Texas into that same sounding (Texas updrafts, below). The Midland examples take the sounding from observation and the updraft from Texas flights (Midland's updraft, below); none of them represents a storm that occurred.
 
 Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full text" were checked against the paper in Oracle; check any other number against the full text before quoting it.
 
@@ -103,7 +103,7 @@ Optional. A second Gaussian column with the opposite sign, `w = -w_max · exp(-(
 
 | Parameter | Value | Source |
 |---|---|---|
-| `offset` | (6000, 1000) m | Unsourced input, placed downshear (the example's 0–6 km shear points east). `weisman1982`: by 40 min "rain has again reached the ground downshear of the storm's center and the resultant cold outflow has effectively cut off the warm relative inflow from the storm's forward flank" (full text) |
+| `offset` | (6000, 1000) m; (4360, 4240) m in `v1-texas-downdraft` | Unsourced input, 6.1 km downshear (the 0–6 km shear points east in `v1-wk82`, north-east in the Texas scenarios). `weisman1982`: by 40 min "rain has again reached the ground downshear of the storm's center and the resultant cold outflow has effectively cut off the warm relative inflow from the storm's forward flank" (full text) |
 | `radius` | 2000 m; 800 m in `v1-texas-downdraft` | 2000 m is an unsourced input. 800 m is the updraft's own radius: near Houston, updrafts and downdrafts have the same median area, 1.04 km² (`mckeown2026drafts`, a preprint), and over the tropical Atlantic, updrafts and downdrafts near cloud base "are comparable in size and intensity" and downdraft cores are smaller than updraft cores at all altitudes (`lemon1980cvparti`) |
 | `w_max` | 8 m/s | Unsourced input. For scale only: `chen2010highplains` simulated downdraft maxima of 20 m/s unseeded and 32 m/s seeded (full text); those are model maxima in another storm, not a profile peak. Against the 9.1 m/s updraft of `v1-texas-downdraft` it is a ratio of 0.88; continental thunderstorm cores at 4.5 km had 0.92 (medians, 5.8 and 6.3 m/s) and 0.85 (strongest 10 %, 10.0 and 11.8 m/s) (`zipser1980cvpartii` Table 1) |
 | `top` | 5000 m | Unsourced input |
@@ -126,7 +126,7 @@ Optional. Without it the updraft and its inflow start at the ground. With it the
 
 Optional. A second updraft with the main updraft's shape, base and top, about a centre offset from the storm centre (it moves with the storm), with its own radius, peak speed and life cycle. Its flow adds to the main updraft's, so the field stays non-divergent. A particle counts as ingested in either cell, and inside either core its temperature follows the parcel (the nearer core sets the weight).
 
-**Example.** The dying cell of `v1-texas-dying` (26 min old at release) and a new cell born at release, 5 km upshear: opposite to the scenarios' 0–6 km shear, which points east, so the offset is (−5.0, 0.4) km. Its radius, peak speed and life cycle equal the main cell's. Seeding the new growth on the upshear side is the practice in `gilbert2016alberta` ("the new growth zone … located on the upshear side of linear multicell storms") and `wctma2002ops` ("Developing turrets on the upshear sides of cloud systems should be the primary targets"). The 5 km spacing has no source.
+**Example.** The dying cell of `v1-texas-dying` (26 min old at release) and a new cell born at release, 5 km upshear: opposite to the scenarios' 0–6 km shear, which points north-east along the track, so the offset is (−3.6, −3.5) km. Its radius, peak speed and life cycle equal the main cell's. Seeding the new growth on the upshear side is the practice in `gilbert2016alberta` ("the new growth zone … located on the upshear side of linear multicell storms") and `wctma2002ops` ("Developing turrets on the upshear sides of cloud systems should be the primary targets"). The 5 km spacing has no source.
 
 ## Texas updrafts (examples `v1-texas*`)
 
@@ -141,28 +141,44 @@ The research view's scenarios. Updraft speed and radius, the wind, and the storm
 | Growing, dying, new cell, downdraft, elevated | 9.1 m/s | 0.8 km | 4.5 m/s (elevated: 1.4 m/s at 1611 m, 111 m above its base) | As typical, with the life cycle, new cell, downdraft or base of their own sections |
 
 - **Radius.** 0.8 km fits the 12 penetrations if the aircraft crossed the centre (1.0 km if it crossed at random; Midland's updraft, below), and lies between the Houston radar median and the coastal flights (cores about 1 km wide on average, 4.2 km at most, `patil2026supersaturation`). Until #59 it was 1.5 km, the middle of a range that included the only radius measured at cloud base, 1.5 to 2 km on the Great Plains (`huston1991seeded`). Midland's operator cases still use 1.5 km.
-- **Wind.** The average near 33 developing isolated storms of the Texas HIPLEX summers, 1978 to 1980, read from the plots of `scoggins1983hiplex` (Figs. 6.7 and 6.8): 4.1 m/s from 177° at 850 mb, 5.0 from 226° at 700, 8.6 from 246° at 500, 11.2 from 253° at 400, 16 from 248° at 300 and 21 from 258° at 200 mb. The levels are placed at their standard heights (1.5, 3.1, 5.8, 7.5, 9.5 and 12.2 km), which fit this sounding's 1000 hPa at the ground. The report has no wind below 850 mb; the model keeps the 850 mb wind down to the ground. An average over days hides the shear layers of any one day.
+- **Wind speeds.** The average near 33 developing isolated storms of the Texas HIPLEX summers, 1978 to 1980, read from the plots of `scoggins1983hiplex` (Figs. 6.7 and 6.8): 4.1 m/s from 177° at 850 mb, 5.0 from 226° at 700, 8.6 from 246° at 500, 11.2 from 253° at 400, 16 from 248° at 300 and 21 from 258° at 200 mb. The levels are placed at their standard heights (1.5, 3.1, 5.8, 7.5, 9.5 and 12.2 km), which fit this sounding's 1000 hPa at the ground. The report has no wind below 850 mb; the model keeps the 850 mb wind down to the ground. An average over days hides the shear layers of any one day. The scenarios use the speeds and not the directions: every level blows along the 700 mb direction, so the wind does not turn with height (No preferred side, below). That halves the shear between 1.5 and 5.8 km, from 0.0019 to 0.0010 s⁻¹: part of the measured shear is the turning.
 - **Storm motion.** (3.6, 3.5) m/s, the 700 mb wind: Texas cold cells and clusters moved with it, within 1 m/s (`riggio1983hiplex`).
 - **Cloud base and aloft agree.** The weak, typical and strong storms have 3.2, 4.5 and 8.7 m/s at cloud base; the strongest updrafts of the 1977 flights there had quartiles of 3.6, 5.1 and 9.7 m/s.
-- **Release.** Just below cloud base (990 m), at the updraft's 300 ft/min (1.5 m/s) edge, as in Texas practice (`laroche2017texas`), on the side its air comes from: 825 m east and 130 m south of the axis, flown with the storm. The weak storm has 1.1 m/s there and the narrow one 0.7. The rule names the leading edge. With this wind the inflow does not come from straight ahead, and the same distance along the storm's track delivers 39 % instead of 100 %.
+- **Release.** Just below cloud base (990 m), at the updraft's 300 ft/min (1.5 m/s) edge on the leading side, as in Texas practice (`laroche2017texas`): 834 m ahead of the axis (600 m east, 580 m north), flown with the storm. The weak storm has 1.1 m/s there and the narrow one 0.7. With this wind the leading side is also the side the air comes from. On a real sounding it need not be.
 
-**Why the best release is to the right of the track.** The storm moves toward the north-east (46°). The air at cloud base comes from the south, so seen from the storm it arrives from the east (99°), 53° to the right of the track, at 3.8 m/s. Above 3 km the wind blows the plume back toward the east. A flare on the east side drifts west across the updraft while it rises and east again higher up; at the mirrored point on the other side of the track 0.2 % arrives. The asymmetry comes only from the turning of the wind: with the same storm-relative speeds along the track, the map is the same on both sides of it, within the noise of 300 particles.
+**No preferred side.** Until #61 the scenarios used the averaged directions too. That wind turns with height, so the air at cloud base arrived 53° to the right of the track, and the release map favoured the right. That was one averaged wind, not a property of storms:
+
+- **The model has no side of its own.** At cloud base, for the typical storm, 38 % of the map's delivery lies left of the track and 38 % right. With the averaged directions it was 2 and 86 %, and with their turning reversed 86 and 2 % (squares on the track line are not counted).
+- **The side changes from day to day.** `scripts/inflow_side.py` on the summer evenings of 2026 (June to August, 00 UTC) at seven radiosonde stations in and near Texas, where the engine's CAPE is at least 1000 J/kg, with the storm moving with the 700 mb wind as Texas cells did (`riggio1983hiplex`):
+
+| Side of the track the cloud-base air comes from | Share of 326 soundings |
+|---|---|
+| Right (20 to 160°) | 41 % |
+| Left (20 to 160°) | 39 % |
+| Ahead (within 20°) | 10 % |
+| Behind (within 20°) | 9 % |
+
+By station the right has 19 % (Amarillo) to 56 % (Santa Teresa, 9 soundings) and the left 21 % (Fort Worth) to 69 % (Amarillo). One summer, and these are stormy environments, not observed storms.
+
+What generalizes is to light the flare on the side the low-level air comes from, seen from the moving storm. The page marks it on the top view and the release map ("inflow"), from each run's own wind and motion. In the scenarios it is ahead of the storm, because the storm moves with the 700 mb wind and the wind is weaker below. That is a property of this simplified wind too: the inflow came from ahead on only 10 % of the evenings.
 
 **What the examples say** (20 000 particles, ice flare, share of the flare that reaches the seeding band by 30 min, and the median time of what arrives):
 
 | Scenario | Taken in | Reaches the band | Median time | Reaches it from a stationary drone |
 |---|---|---|---|---|
-| Typical | 100 % | 100 % | 13.8 min | 45 % |
-| Weak | 100 % | 95 % | 18.9 min | 29 % |
-| Strong | 100 % | 100 % | 8.5 min | 67 % |
-| Narrow | 100 % | 96 % | 14.9 min | 28 % |
-| Growing | 100 % | 47 % | 19.4 min | 1 % |
-| Dying | 100 % | 2 % | – | – |
-| New cell, flare left under the dying one | 100 % | 2 % | – | – |
-| With a downdraft | 100 % | 100 % | 13.6 min | – |
-| Elevated, flare below the updraft's base | 0 % | 0 % | – | – |
+| Typical | 100 % | 88 % | 19.0 min | 92 % |
+| Weak | 100 % | 53 % | 23.4 min | 77 % |
+| Strong | 100 % | 100 % | 10.9 min | 100 % |
+| Narrow | 99 % | 59 % | 21.5 min | 77 % |
+| Growing | 100 % | 78 % | 22.2 min | 80 % |
+| Dying | 100 % | 0 % | – | 1 % |
+| New cell, flare left under the dying one | 100 % | 0 % | – | 1 % |
+| With a downdraft | 100 % | 92 % | 18.0 min | 90 % |
+| Elevated, flare below the updraft's base | 2 % | 0 % | – | 0 % |
 
-**What still depends on the wind.** Until #60 the wind blew through the updraft untouched, and the typical, weak, narrow and growing storms delivered 94, 21, 47 and 1 %. The wind below 3 km caused those losses: it carried the plume out on the far side before a slow or narrow updraft had lifted it. Now the updraft keeps about half of it out near cloud base (The wind around the updraft, above). What still crosses costs a badly placed flare dearly: lit under the axis instead of on the side the air comes from, the weak storm delivers 30 % and the growing one 1 %. In the CM1 run with this wind every flare lit within one radius of the axis at cloud base was lifted, but its updraft was stronger (6.7 m/s at cloud base, 30 m/s and more aloft). So the shares of the weak and growing storms may still be too low.
+**What decides these shares.** The air at cloud base reaches the storm at only 0.9 m/s, so a flare flown at the updraft's edge drifts in slowly and part of it is still on its way up at 30 min. A stationary drone lets the storm pass over it at 5 m/s and the flare burns through the core, so it delivers more in the slow, narrow and typical storms. Lit under the axis and flown with the storm, the typical storm delivers all of it. Until #61, with the turning wind and the flare on the inflow side, following gave 100, 95, 100, 96 and 47 % for the first five and holding 45, 29, 67, 28 and 1 %: holding was worse because the storm did not pass over the flare.
+
+**Before the shielding (#60)** the wind blew through the updraft untouched, and slow or narrow updrafts lost the plume out of the far side. In the CM1 run with the averaged wind every flare lit within one radius of the axis at cloud base was lifted, but its updraft was stronger (6.7 m/s at cloud base, 30 m/s and more aloft). So the shares of the weak and growing storms may be too low.
 
 ## Storm life cycle (`storm.lifecycle`, examples `v1-wk82-lifecycle` and `sweep-v1-wk82-lifecycle`)
 

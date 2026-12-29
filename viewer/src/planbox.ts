@@ -8,6 +8,8 @@ export type PlanStorm = {
   radiusKm: number;
   /** Storm motion over the ground, m/s east and north. */
   motion: [number, number];
+  /** Unit vector from the updraft toward the side its low-level air comes from. */
+  inflow?: [number, number];
   downdraft?: { offsetKm: [number, number]; radiusKm: number };
   /** A second updraft cell, storm-relative. */
   newCell?: { offsetKm: [number, number]; radiusKm: number };
@@ -64,9 +66,10 @@ export class PlanBox {
   setStorm(s: PlanStorm, releaseKm: [number, number]) {
     this.storm = s;
     this.release = releaseKm;
-    const nc = s.newCell ? Math.max(Math.abs(s.newCell.offsetKm[0]), Math.abs(s.newCell.offsetKm[1])) + s.newCell.radiusKm + 1 : 0;
+    const reach = (f?: { offsetKm: [number, number]; radiusKm: number }, margin = 1) =>
+      f ? Math.max(Math.abs(f.offsetKm[0]), Math.abs(f.offsetKm[1])) + f.radiusKm + margin : 0;
     const end = this.droneAt(s.drone.burnS);
-    this.half = Math.max(s.radiusKm + 3, ...[...releaseKm, ...end].map((v) => Math.abs(v) + 2), nc, 6);
+    this.half = Math.max(s.radiusKm + 3, ...[...releaseKm, ...end].map((v) => Math.abs(v) + 2), reach(s.newCell), reach(s.downdraft, 2), 6);
     this.pos = new Float32Array(0);
     this.t = 0;
     this.dirty = true;
@@ -170,7 +173,7 @@ export class PlanBox {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = rgb(p.secondary);
-        ctx.fillText("downdraft", g.px(d.offsetKm[0]) - d.radiusKm * g.s, g.py(d.offsetKm[1]) + d.radiusKm * g.s + 12);
+        ctx.fillText("downdraft", Math.min(g.px(d.offsetKm[0]) - d.radiusKm * g.s, g.w - ctx.measureText("downdraft").width - 4), g.py(d.offsetKm[1]) + d.radiusKm * g.s + 12);
       }
       if (s.radiusKm > 0) {
         ctx.strokeStyle = rgb(p.primary);
@@ -191,7 +194,7 @@ export class PlanBox {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = rgb(p.primary);
-        ctx.fillText("new cell", g.px(n.offsetKm[0]) - n.radiusKm * g.s, g.py(n.offsetKm[1]) + n.radiusKm * g.s + 12);
+        ctx.fillText("new cell", g.px(n.offsetKm[0]) - n.radiusKm * g.s, g.py(n.offsetKm[1]) - n.radiusKm * g.s - 4);
       }
       const [lo, hi] = this.range;
       const n = Math.min(this.pos.length / 3, this.values.length);
@@ -199,6 +202,29 @@ export class PlanBox {
         const v = this.values[i];
         ctx.fillStyle = Number.isFinite(v) ? rgb(rampAt((v - lo) / (hi - lo || 1)), 0.8) : rgb(p["ink-muted"], 0.8);
         ctx.fillRect(g.px(this.pos[3 * i] / 1000) - 1, g.py(this.pos[3 * i + 1] / 1000) - 1, 2, 2);
+      }
+      // The side the low-level air comes from: an arrow at the edge of the view, toward the updraft.
+      if (s.inflow) {
+        const [ux, uy] = s.inflow;
+        const R = Math.min(g.w, g.h) / 2 / Math.max(Math.abs(ux), Math.abs(uy));
+        const at = (d: number): [number, number] => [g.w / 2 + ux * d, g.h / 2 - uy * d];
+        const [tx, ty] = at(R - 16), [hx, hy] = at(R - 38);
+        const ang = Math.atan2(hy - ty, hx - tx);
+        ctx.strokeStyle = rgb(p.ink, 0.8);
+        ctx.fillStyle = rgb(p.ink, 0.8);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx - 7 * Math.cos(ang - 0.4), hy - 7 * Math.sin(ang - 0.4));
+        ctx.lineTo(hx - 7 * Math.cos(ang + 0.4), hy - 7 * Math.sin(ang + 0.4));
+        ctx.closePath();
+        ctx.fill();
+        const lw = ctx.measureText("inflow").width;
+        ctx.fillText("inflow", Math.min(Math.max(tx - lw / 2, 4), g.w - lw - 4), Math.min(Math.max(ty + (uy > 0 ? -5 : 13), 11), g.h - 6));
       }
       // Which way the storm moves.
       const sp = Math.hypot(s.motion[0], s.motion[1]);
