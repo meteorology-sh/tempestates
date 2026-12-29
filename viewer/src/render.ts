@@ -3,7 +3,8 @@
 // seeding-window edges). Scene units are km: x east, y north, z up (drawn as the vertical
 // axis). Particles and storm lines are storm-relative; `setOffset` moves them together
 // over the fixed ground grid, which draws the ground frame. The release marker sits where
-// the release starts, relative to the storm centre at t = 0, and can be dragged.
+// the release starts, relative to the storm centre at t = 0, and can be dragged. When the
+// drone moves in the frame shown, a line gives its track over the burn and a ring its place.
 //
 // Every colour comes from the brand palette in theme.css (see palette.ts): the ground
 // grid, the updraft, the seeding window, the prescribed downdraft and the release marker
@@ -122,6 +123,9 @@ export class Renderer {
   private stormVerts: number[] = [];
   private stormLines: LineSet[] = [];
   private release: [number, number, number] | null = null;
+  /** The drone's velocity in the frame shown, km/s, and the burn time, s. */
+  private drone: { velocity: [number, number]; burnS: number } = { velocity: [0, 0], burnS: 0 };
+  private t = 0;
   // The camera of the last draw, for picking.
   private cam: { vp: Mat4; eye: number[]; target: number[]; w: number; h: number } | null = null;
   /** Brand colours for the storm lines and the release marker, read once at construction. */
@@ -267,6 +271,15 @@ export class Renderer {
     this.upload();
   }
 
+  /** The drone's velocity in the frame shown, km/s, for the burn, and the model time, s. */
+  setDrone(velocity: [number, number], burnS: number, t: number) {
+    const now = Math.min(t, burnS);
+    if (velocity[0] === this.drone.velocity[0] && velocity[1] === this.drone.velocity[1] && burnS === this.drone.burnS && (now === this.t || Math.hypot(...velocity) === 0)) return;
+    this.drone = { velocity, burnS };
+    this.t = now;
+    this.upload();
+  }
+
   /** Reference geometry: ground grid, updraft axis, rings at cloud base, top, and window edges. */
   setStorm(g: StormGeometry) {
     const v: number[] = [];
@@ -361,6 +374,23 @@ export class Renderer {
         seg([x + rr * Math.cos(a0), y + rr * Math.sin(a0), z], [x + rr * Math.cos(a1), y + rr * Math.sin(a1), z]);
       }
       this.lines.push({ first, count: v.length / 3 - first, color: this.storm.release, moves: false });
+      const { velocity: [vx, vy], burnS } = this.drone;
+      if (Math.hypot(vx, vy) * burnS > 0.05) {
+        const track = v.length / 3;
+        seg([x, y, z], [x + vx * burnS, y + vy * burnS, z]);
+        const [r, g, b] = this.storm.release;
+        this.lines.push({ first: track, count: v.length / 3 - track, color: [r, g, b, 0.5], moves: false });
+        if (this.t > 0 && this.t < burnS) {
+          const ring = v.length / 3;
+          const cx = x + vx * this.t, cy = y + vy * this.t;
+          for (let k = 0; k < n; k++) {
+            const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+            seg([cx + 0.25 * Math.cos(a0), cy + 0.25 * Math.sin(a0), z], [cx + 0.25 * Math.cos(a1), cy + 0.25 * Math.sin(a1), z]);
+          }
+          seg([cx, cy, 0], [cx, cy, z]);
+          this.lines.push({ first: ring, count: v.length / 3 - ring, color: this.storm.release, moves: false });
+        }
+      }
     }
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lBuf);

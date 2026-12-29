@@ -4,7 +4,7 @@
 
 import { palette, rampAt, rampCss, rgb } from "./palette";
 import type { JobKind } from "./simprotocol";
-import { updraftFloor } from "./scenarios";
+import { relWords, updraftFloor } from "./scenarios";
 
 /** Grid: 13 × 13 points 1 km apart around the updraft, at three heights. */
 export const MAP_HALF_M = 6000;
@@ -35,7 +35,6 @@ function showsFor(cfg: any): Show[] {
   ];
 }
 
-const km = (m: number) => `${(Math.abs(m) / 1000).toFixed(1).replace(/\.0$/, "")} km`;
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 /** A height from the updraft floor, in words; within 25 m (half the map's rounding) is "at". */
 const fromFloor = (dz: number) =>
@@ -46,18 +45,6 @@ const signedM = (dz: number) => (Math.abs(dz) < 25 ? "0 m" : `${dz < 0 ? "−" :
  * 1 km from the updraft (szumowski1997rainband), and the map's spacing is 1 km. */
 const MISS_M = 1000;
 const fmtVal = (s: Show, v: number | null) => (v == null ? "—" : s.unit === "%" ? `${Math.round(v * 100)} %` : `${Math.round(v / 60)} min`);
-
-/** A point relative to the updraft, in words along the storm's motion ("1 km ahead, 2 km
- * left of the updraft"). */
-export function relWords(x: number, y: number, motion: [number, number]): string {
-  const [u, v] = motion;
-  const sp = Math.hypot(u, v);
-  if (Math.hypot(x, y) < 50) return "at the updraft";
-  const part = (d: number, pos: string, neg: string) => (Math.abs(d) < 50 ? "" : `${km(d)} ${d > 0 ? pos : neg}`);
-  if (sp < 0.05) return `${[part(x, "east", "west"), part(y, "north", "south")].filter(Boolean).join(", ")} of the updraft`;
-  const ahead = (x * u + y * v) / sp, left = (-x * v + y * u) / sp;
-  return `${[part(ahead, "ahead", "behind"), part(left, "left", "right")].filter(Boolean).join(", ")} of the updraft`;
-}
 
 /** The sweep spec of the map for a run configuration. Heights run from 200 m to cloud base
  * (or the updraft base, when it is higher). Base storm only: one run per point, the storm
