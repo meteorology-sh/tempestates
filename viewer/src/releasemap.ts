@@ -6,9 +6,10 @@ import { palette, rampAt, rampCss, rgb } from "./palette";
 import type { JobKind } from "./simprotocol";
 import { relWords, updraftFloor } from "./scenarios";
 
-/** Grid: 13 × 13 points 1 km apart around the updraft, at three heights. */
-export const MAP_HALF_M = 6000;
+/** Grid: 13 × 13 points around the updraft, at three heights: 1 km apart, or 500 m around an
+ * updraft of up to 1 km radius that is the storm's only draft. */
 export const MAP_COUNT = 13;
+export const mapHalfM = (cfg: any) => (cfg.storm.updraft_radius <= 1000 && !cfg.storm.new_cell && !cfg.storm.downdraft ? 3000 : 6000);
 export const MAP_PARTICLES = 400;
 const LOWEST_M = 200;
 
@@ -42,7 +43,7 @@ const fromFloor = (dz: number) =>
 /** A height from the updraft floor as a signed number of metres. */
 const signedM = (dz: number) => (Math.abs(dz) < 25 ? "0 m" : `${dz < 0 ? "−" : "+"}${Math.round(Math.abs(dz)).toLocaleString("en-US")} m`);
 /** How far off a release can land, for the worst-case figure: the radar core sits about
- * 1 km from the updraft (szumowski1997rainband), and the map's spacing is 1 km. */
+ * 1 km from the updraft (szumowski1997rainband), at least the map's spacing. */
 const MISS_M = 1000;
 const fmtVal = (s: Show, v: number | null) => (v == null ? "—" : s.unit === "%" ? `${Math.round(v * 100)} %` : `${Math.round(v / 60)} min`);
 
@@ -54,10 +55,11 @@ export function mapSpec(cfg: any, cloudBaseM: number): any {
   base.particles = MAP_PARTICLES;
   const top = Math.max(Number.isFinite(cloudBaseM) && cloudBaseM > 0 ? cloudBaseM : 1000, cfg.storm.base ?? 0);
   const stop = Math.max(LOWEST_M + 100, Math.round(top / 50) * 50);
+  const half = mapHalfM(cfg);
   return {
     base,
-    x: { start: -MAP_HALF_M, stop: MAP_HALF_M, count: MAP_COUNT },
-    y: { start: -MAP_HALF_M, stop: MAP_HALF_M, count: MAP_COUNT },
+    x: { start: -half, stop: half, count: MAP_COUNT },
+    y: { start: -half, stop: half, count: MAP_COUNT },
     z: { start: LOWEST_M, stop, count: 3 },
     members: 1,
   };
@@ -305,7 +307,7 @@ export class ReleaseMap {
   }
 
   /** The lowest share of the main measure within MISS_M of a square, at its height: the
-   * square itself and the squares 1 km east, west, north and south. */
+   * square itself and the squares up to 1 km away. */
   private worst(ix: number, iy: number, iz: number): number | null {
     const m = this.map!;
     const s = this.shows()[0];
@@ -421,8 +423,10 @@ export class ReleaseMap {
       if (!s.higherIsBetter) t = 1 - t;
       return rgb(rampAt(t));
     };
-    const kmX = (xm: number) => x0 + ((xm + MAP_HALF_M) / (2 * MAP_HALF_M)) * (n - 1) * c + c / 2;
-    const kmY = (ym: number) => y0 + ((MAP_HALF_M - ym) / (2 * MAP_HALF_M)) * (n - 1) * c + c / 2;
+    // The half-width of the grid and its spacing, m.
+    const halfM = m.x[n - 1], stepM = m.x[1] - m.x[0];
+    const kmX = (xm: number) => x0 + ((xm + halfM) / stepM) * c + c / 2;
+    const kmY = (ym: number) => y0 + ((halfM - ym) / stepM) * c + c / 2;
     // Cells.
     for (let iy = 0; iy < n; iy++)
       for (let ix = 0; ix < n; ix++) {
@@ -447,7 +451,7 @@ export class ReleaseMap {
     ctx.rect(x0, y0, n * c, n * c);
     ctx.clip();
     const st = this.cfg.storm;
-    const scale = ((n - 1) * c) / (2 * MAP_HALF_M);
+    const scale = c / stepM;
     // Marks sit on any colour: a dark outline under each line, a dark box under each label.
     const label = (t: string, x: number, y: number, colourRgb = rgb(p.ink)) => {
       ctx.font = font(10);
@@ -478,7 +482,7 @@ export class ReleaseMap {
     const [u, v] = st.motion ?? [0, 0];
     const sp = Math.hypot(u, v);
     if (sp > 0.05) {
-      const L = 2000 * scale;
+      const L = 2 * c;
       const ax = kmX(0), ay = kmY(0), bx = ax + (u / sp) * L, by = ay - (v / sp) * L;
       ctx.strokeStyle = rgb(p.ink);
       ctx.lineWidth = 1.5;
@@ -523,7 +527,7 @@ export class ReleaseMap {
       label("best", x0 + b.ix * c + c * 0.8, y0 + (n - 1 - b.iy) * c + c * 0.25);
     }
     const [fx, fy] = this.cfg.source.position;
-    if (Math.abs(fx) <= MAP_HALF_M + 500 && Math.abs(fy) <= MAP_HALF_M + 500) {
+    if (Math.abs(fx) <= halfM + stepM / 2 && Math.abs(fy) <= halfM + stepM / 2) {
       const tx = kmX(fx), ty = kmY(fy);
       ctx.fillStyle = rgb(p.ink);
       ctx.strokeStyle = rgb(p.ground);
@@ -542,18 +546,17 @@ export class ReleaseMap {
     ctx.font = font(10);
     ctx.fillStyle = rgb(p["ink-muted"]);
     ctx.textAlign = "center";
-    for (let k = -6; k <= 6; k += 2) ctx.fillText(`${k}`, kmX(k * 1000), y0 + n * c + 14);
+    for (let k = -half; k <= half; k += 2) ctx.fillText(`${(k * stepM) / 1000}`, kmX(k * stepM), y0 + n * c + 14);
     ctx.fillText("km east of the updraft", x0 + (n * c) / 2, y0 + n * c + 28);
     ctx.textAlign = "right";
-    for (let k = -6; k <= 6; k += 2) ctx.fillText(`${k}`, x0 - 6, kmY(k * 1000) + 3);
+    for (let k = -half; k <= half; k += 2) ctx.fillText(`${(k * stepM) / 1000}`, x0 - 6, kmY(k * stepM) + 3);
     ctx.save();
     ctx.translate(x0 - 26, y0 + (n * c) / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = "center";
     ctx.fillText("km north of the updraft", 0, 0);
     ctx.restore();
-    // Side view through the selected square, centred under it: one column per kilometre,
-    // the same columns as the top view, and the heights of the map.
+    // Side view through the selected square, centred under it: the same columns as the top view, and the heights of the map.
     const row = this.selected?.iy ?? half;
     const colX = (ix: number) => x0 + ix * c;
     const sx0 = Math.max(48, colX(left)), sx1 = Math.min(w - 4, colX(right + 1));
@@ -597,7 +600,7 @@ export class ReleaseMap {
     ctx.font = font(10);
     ctx.fillStyle = rgb(p["ink-muted"]);
     ctx.textAlign = "center";
-    for (let k = -half; k <= half; k += 2) ctx.fillText(`${k > 0 ? "+" : k < 0 ? "−" : ""}${Math.abs(k)}`, colX(selIx + k) + c / 2, sy0 + sh + 14);
+    for (let k = -half; k <= half; k += 2) ctx.fillText(`${k > 0 ? "+" : k < 0 ? "−" : ""}${(Math.abs(k) * stepM) / 1000}`, colX(selIx + k) + c / 2, sy0 + sh + 14);
     ctx.restore();
     ctx.textAlign = "center";
     ctx.fillText("km east of the selected square", (sx0 + sx1) / 2, sy0 + sh + 28);
