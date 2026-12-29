@@ -64,11 +64,16 @@
                 id="updraft-profile"
                 class="updraft-chart"
                 aria-label="Updraft speed by height at the time on the clock"
-                title="Green line: the speed at the centre of the updraft now. Dot: the speed where the middle of the plume is, with its path so far. The dot leaves the line when the wind carries the plume away from the centre."
+                title="Green line: the speed at the centre of the updraft now, with the pulses on their way up. Thin line: the most that a pulse brings. Dot: the speed where the middle of the plume is, with its path so far. The dot leaves the line when the wind carries the plume away from the centre."
               ></canvas>
             </div>
             <div class="strip-panel strip-chart">
-              <canvas id="updraft-chart" class="updraft-chart" aria-label="Peak updraft speed over the run"></canvas>
+              <canvas
+                id="updraft-chart"
+                class="updraft-chart"
+                aria-label="Updraft speed over the run, at the height where the updraft is first at its full speed"
+                title="The speed at the centre of the updraft, at the height where it is first at its full speed. Each rise and fall is one pulse going by."
+              ></canvas>
             </div>
           </div>
 

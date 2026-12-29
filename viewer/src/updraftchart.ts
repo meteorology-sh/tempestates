@@ -1,9 +1,11 @@
-// Two charts of the updraft speed on the axis, for A (and B). Over the run: the peak speed
-// (w_max times the life-cycle factor, the same trapezoid as
-// sim_core::config::Lifecycle::strength), with its value at the time on the clock. By height,
-// at the time on the clock: the measured profile of sim_core::flow::UpdraftProfile, with its
-// value at the peak and at cloud base, where the flare is lit. In both, a dot moves with the
-// clock and leaves a trace: the peak speed over the run, and the plume through the updraft.
+// Two charts of the updraft speed on the axis, for A (and B). Over the run: the speed at the
+// height where the updraft first has its full peak (w_max, times the life-cycle factor, the
+// same trapezoid as sim_core::config::Lifecycle::strength, times the pulse passing there),
+// with its value at the time on the clock. By height, at the time on the clock: the measured
+// profile of sim_core::flow::UpdraftProfile with the pulses running up it, over a thin line
+// for the most that a pulse brings, and its value at that same height and at cloud base,
+// where the flare is lit. In both, a dot moves with the clock and leaves a trace: the updraft
+// over the run, and the plume through the updraft.
 // Each axis carries its own title; side by side, the storms are named over their top views,
 // in the colours of the lines.
 
@@ -18,7 +20,7 @@ function strength(l: { lifetime_s: number; growth_end: number; decay_start: numb
   return (1 - a) / (1 - l.decay_start);
 }
 
-/** Peak updraft speed at model time `t` s, m/s. */
+/** Peak updraft speed at model time `t` s, m/s: that of a pulse at its strongest. */
 export function wPeak(cfg: any, t: number): number {
   const s = cfg.storm;
   return s.lifecycle ? s.w_max * strength(s.lifecycle, s.lifecycle.age_at_start_s + t) : s.w_max;
@@ -26,8 +28,9 @@ export function wPeak(cfg: any, t: number): number {
 
 /** Updraft speed by height on the axis, as a share of its peak: sim_core::flow::UpdraftProfile
  * (its constants and its rules, in the same order). Null when the cloud base is not known or
- * there is no updraft. `lo` and `hi` bound the heights that have the full peak. */
-export function updraftProfile(cfg: any, cloudBaseM?: number): { at: (z: number) => number; lo: number; hi: number } | null {
+ * there is no updraft. `half` is the height with half the peak, where pulses set out; `lo` and
+ * `hi` bound the heights that have the full peak. */
+export function updraftProfile(cfg: any, cloudBaseM?: number): { at: (z: number) => number; half: number; lo: number; hi: number } | null {
   const s = cfg.storm, base: number = s.base ?? 0, top: number = s.top;
   if (!(s.w_max > 0) || cloudBaseM == null) return null;
   const half = Math.min(Math.max(cloudBaseM, Math.min(base + 500, 0.5 * (base + top))), top);
@@ -42,7 +45,25 @@ export function updraftProfile(cfg: any, cloudBaseM?: number): { at: (z: number)
     if (z < hi) return 1;
     return smooth((top - z) / (top - hi));
   };
-  return { at, lo, hi };
+  return { at, half, lo, hi };
+}
+
+/** Strength of the updraft's pulses, `lull` to 1, by height and model time, for an updraft with
+ * peak speed `wMax`: sim_core::flow::PulseTrain (its constants and its rules). 1 for an even
+ * updraft. */
+export function pulseTrain(cfg: any, cloudBaseM?: number): (z: number, t: number, wMax: number) => number {
+  const p = cfg.storm.pulses, shape = updraftProfile(cfg, cloudBaseM);
+  if (!p || !shape) return () => 1;
+  const STEP = 50, RISE_SHARE = 0.5;
+  // How long a pulse takes from cloud base, times the peak speed, m.
+  const delay = [0];
+  for (let z = shape.half + STEP / 2; z < cfg.storm.top + STEP; z += STEP)
+    delay.push(delay.at(-1)! + STEP / (RISE_SHARE * Math.max(shape.at(z), 0.5)));
+  return (z, t, wMax) => {
+    const x = Math.max((z - shape.half) / STEP, 0), i = Math.min(Math.floor(x), delay.length - 2);
+    const d = delay[i] + (x - i) * (delay[i + 1] - delay[i]);
+    return p.lull + (1 - p.lull) * Math.sin(Math.PI * (p.phase + (t - d / wMax) / p.period_s)) ** 2;
+  };
 }
 
 /** The share of the peak speed that the updraft has at cloud base, or null when the cloud
@@ -122,7 +143,8 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, fill: string, 
   ctx.stroke();
 }
 
-/** Peak speed over the run, one line per run, with the value at the time on the clock. */
+/** Speed over the run at the height where the updraft first has its full peak, one line per
+ * run, with the value at the time on the clock. */
 export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tNow: number): void {
   const c = begin(canvas);
   if (!c) return;
@@ -150,7 +172,8 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
   // Every 5 min, or 10 min where there is no room.
   const mStep = px(300) - px(0) < 22 ? 10 : 5;
   for (let m = 0; m * 60 <= tMax; m += mStep) tickX(ctx, `${m}`, px(m * 60), h, B);
-  axisTitles(c, { L, R, T, B }, "Time (min)", "Peak updraft (m/s)");
+  const height = updraftProfile(live[0].cfg, live[0].cloudBaseM)?.lo;
+  axisTitles(c, { L, R, T, B }, "Time (min)", height == null ? "Updraft (m/s)" : `Updraft ${Math.round(height / 1000)} km up (m/s)`);
 
   // One line per run: A solid, B dashed; a new cell as a thinner line in the run's colour,
   // labelled part-way along.
@@ -174,27 +197,37 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
     curve(cfg, f, Math.min(tNow, cfg.duration));
     ctx.restore();
   };
+  /** The updraft of a run, and of its new cell, by time. */
+  const speeds = live.map((r) => {
+    const pulse = pulseTrain(r.cfg, r.cloudBaseM), z = updraftProfile(r.cfg, r.cloudBaseM)?.lo ?? 0;
+    const s = r.cfg.storm;
+    return {
+      main: (cfg: any, t: number) => wPeak(cfg, t) * pulse(z, t, s.w_max),
+      fresh: (cfg: any, t: number) => wPeakNewCell(cfg, t) * pulse(z, t, s.new_cell?.w_max),
+    };
+  });
   live.forEach((r, k) => {
     const colour = rgb(k === 0 ? p.accent : p.secondary);
+    const { main, fresh } = speeds[k];
     ctx.strokeStyle = colour;
     ctx.setLineDash(k === 0 ? [] : [5, 4]);
     ctx.lineWidth = 2;
-    curve(r.cfg, wPeak);
-    if (tNow > 0) trace(r.cfg, wPeak);
+    curve(r.cfg, main);
+    if (tNow > 0) trace(r.cfg, main);
     if (r.cfg.storm.new_cell) {
       ctx.lineWidth = 1;
-      curve(r.cfg, wPeakNewCell);
-      if (tNow > 0) trace(r.cfg, wPeakNewCell);
-      dot(ctx, px(tNow), py(wPeakNewCell(r.cfg, tNow)), colour, rgb(p.ink));
+      curve(r.cfg, fresh);
+      if (tNow > 0) trace(r.cfg, fresh);
+      dot(ctx, px(tNow), py(fresh(r.cfg, tNow)), colour, rgb(p.ink));
       ctx.fillStyle = colour;
       // Labelled on its way up, under the line.
       const tl = 0.2 * r.cfg.duration;
-      ctx.fillText("new cell", px(tl) + 8, py(wPeakNewCell(r.cfg, tl)) + 10);
+      ctx.fillText("new cell", px(tl) + 8, py(fresh(r.cfg, tl)) + 10);
     }
     ctx.setLineDash([]);
   });
 
-  // The time on the clock, and each run's peak speed then.
+  // The time on the clock, and each run's speed then.
   ctx.strokeStyle = rgb(p.ink, 0.25);
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -203,7 +236,7 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
   ctx.stroke();
   let last = Infinity;
   live
-    .map((r, k) => ({ k, v: wPeak(r.cfg, tNow) }))
+    .map((r, k) => ({ k, v: speeds[k].main(r.cfg, tNow) }))
     .sort((a, b) => a.v - b.v)
     .forEach(({ k, v }) => {
       dot(ctx, px(tNow), py(v), rgb(k === 0 ? p.accent : p.secondary), rgb(p.ink));
@@ -222,7 +255,8 @@ export function drawUpdraftChart(canvas: HTMLCanvasElement, runs: ChartRun[], tN
 
 /** Speed by height on the axis at the time on the clock, one curve per run (a new cell, which
  * has the same base and top, as a thinner one). The speed axis
- * is fixed over the run, so a growing or dying cell's curve swells or shrinks. */
+ * is fixed over the run, so a growing or dying cell's curve swells or shrinks. Pulses run up
+ * the curve, inside a thin line for the most that a pulse brings. */
 export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], tNow: number): void {
   const c = begin(canvas);
   if (!c) return;
@@ -305,33 +339,43 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
     ctx.strokeStyle = colour;
     ctx.lineWidth = 2;
     ctx.setLineDash(k === 0 ? [] : [5, 4]);
-    const zPeak = (shape.lo + shape.hi) / 2;
-    const curve = (top: number) => {
+    const zPeak = shape.lo, pulse = pulseTrain(r.cfg, r.cloudBaseM);
+    const curve = (speed: (z: number) => number) => {
       ctx.beginPath();
-      for (let i = 0; i <= 120; i++) {
-        const z = base + ((s.top - base) * i) / 120;
-        ctx.lineTo(px(top * shape.at(z)), py(z));
+      for (let i = 0; i <= 200; i++) {
+        const z = base + ((s.top - base) * i) / 200;
+        ctx.lineTo(px(speed(z)), py(z));
       }
       ctx.stroke();
     };
-    curve(peak);
-    if (s.new_cell) {
-      const fresh = wPeakNewCell(r.cfg, tNow);
+    if (s.pulses && peak > 0) {
+      ctx.save();
       ctx.lineWidth = 1;
-      curve(fresh);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.45;
+      curve((z) => peak * shape.at(z));
+      ctx.restore();
+    }
+    curve((z) => peak * shape.at(z) * pulse(z, tNow, s.w_max));
+    if (s.new_cell) {
+      const freshPeak = wPeakNewCell(r.cfg, tNow), fresh = freshPeak * pulse(zPeak, tNow, s.new_cell.w_max);
+      ctx.lineWidth = 1;
+      curve((z) => freshPeak * shape.at(z) * pulse(z, tNow, s.new_cell.w_max));
       ctx.setLineDash([]);
       mark(px(fresh), py(zPeak), colour);
       label(`new cell ${ms(fresh)}`, px(fresh), py(zPeak) + 22);
     }
     ctx.setLineDash([]);
     const name = two ? `${NAMES[k]} ` : "";
-    mark(px(peak), py(zPeak), colour);
-    // A above its peak, B below: they can be close.
-    label(`${name}${ms(peak)}`, px(peak), py(zPeak) + (k === 0 ? -8 : 14));
+    const now = peak * pulse(zPeak, tNow, s.w_max);
+    mark(px(now), py(zPeak), colour);
+    // A above its mark, B below: they can be close.
+    label(`${name}${ms(now)}`, px(now), py(zPeak) + (k === 0 ? -8 : 14));
     const share = cloudBaseShare(r.cfg, r.cloudBaseM);
     if (share != null) {
-      mark(px(share * peak), py(r.cloudBaseM!), colour);
-      atBase.push({ x: px(share * peak), y: py(r.cloudBaseM!), text: `${name}${ms(share * peak)}` });
+      const v = share * peak * pulse(r.cloudBaseM!, tNow, s.w_max);
+      mark(px(v), py(r.cloudBaseM!), colour);
+      atBase.push({ x: px(v), y: py(r.cloudBaseM!), text: `${name}${ms(v)}` });
     }
   });
   // One label for both when they share a cloud base.

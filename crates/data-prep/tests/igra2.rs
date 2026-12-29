@@ -175,7 +175,11 @@ fn committed_example_is_reproduced_from_the_sounding() {
     let opts = BuildOptions {
         set: vec![
             ("seed".into(), "20250804".into()),
-            ("storm.w_max".into(), "9.1".into()),
+            ("storm.w_max".into(), "12.0".into()),
+            (
+                "storm.pulses".into(),
+                r#"{"period_s": 480.0, "lull": 0.4, "phase": 0.25}"#.into(),
+            ),
             ("storm.updraft_radius".into(), "1500.0".into()),
             ("source.flare".into(), "\"twma-agi-27\"".into()),
             ("source.mass_g".into(), "27".into()),

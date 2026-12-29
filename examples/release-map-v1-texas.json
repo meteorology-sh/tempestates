@@ -3,7 +3,7 @@
     "seed": 20260101,
     "dt": 2,
     "duration": 1800,
-    "particles": 400,
+    "particles": 100,
     "storm": {
       "center": [
         0,
@@ -15,8 +15,13 @@
       ],
       "top": 12000,
       "updraft_radius": 800,
-      "w_max": 9.1,
-      "ingest_w_threshold": 1
+      "w_max": 12.0,
+      "ingest_w_threshold": 1,
+      "pulses": {
+        "period_s": 480.0,
+        "lull": 0.4,
+        "phase": 0.25
+      }
     },
     "wind": [
       {
@@ -255,5 +260,5 @@
     "stop": 1000,
     "count": 3
   },
-  "members": 1
+  "members": 4
 }

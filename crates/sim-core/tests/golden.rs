@@ -71,9 +71,9 @@ const CASES: &[(&str, &str, &str)] = &[
         "v1_texas_no_updraft.json",
     ),
     (
-        "v1-texas-weak",
-        include_str!("../../../examples/v1-texas-weak.json"),
-        "v1_texas_weak.json",
+        "v1-texas-modest",
+        include_str!("../../../examples/v1-texas-modest.json"),
+        "v1_texas_modest.json",
     ),
     (
         "v1-texas-new-cell",

@@ -6,7 +6,7 @@
 Lights the flare of examples/v1-texas.json just below cloud base in the winds of the real
 evenings of viewer/src/texas-evenings.json (scripts/inflow_side.py), changes one thing at a
 time, and prints the mean share that reaches the seeding band, with the 2nd lowest and 2nd
-highest evening. Sources of the ranges: docs/research/PARAMETERS.md, "Real evenings".
+highest evening. Each evening starts at another moment of the pulse. Sources of the ranges: docs/research/PARAMETERS.md, "Real evenings".
 Build the CLI first: cargo build --release -p sim-cli
 """
 import argparse
@@ -30,6 +30,14 @@ def life(minutes, age):
     return storm(lifecycle={"lifetime_s": 60.0 * minutes, "age_at_start_s": 60.0 * age, "growth_end": 0.4, "decay_start": 0.8})
 
 
+def pulses(**k):
+    return lambda c, e: c["storm"]["pulses"].update(k)
+
+
+def even(c, e):
+    del c["storm"]["pulses"]
+
+
 def mixing(h, v):
     return lambda c, e: c["diffusion"].update(k_h=h, k_v=v)
 
@@ -38,7 +46,7 @@ def downdraft(c, e):
     """The nearest downdraft near Houston (mckeown2026drafts): 1.16 km away, the updraft's size
     and speed. No side is measured; each evening takes the next quarter turn."""
     a = e["k"] * math.pi / 2
-    c["storm"]["downdraft"] = {"offset": [1160 * math.cos(a), 1160 * math.sin(a)], "radius": 800.0, "w_max": 9.1, "top": 8000.0}
+    c["storm"]["downdraft"] = {"offset": [1160 * math.cos(a), 1160 * math.sin(a)], "radius": 800.0, "w_max": 12.0, "top": 6000.0}
 
 
 def at(side, metres, hold=False):
@@ -53,14 +61,17 @@ def at(side, metres, hold=False):
 
 CASES = [
     ("As the scenario, lit under the core", None),
-    ("Peak 6.4 m/s", storm(w_max=6.4)),
-    ("Peak 17.3 m/s", storm(w_max=17.3)),
-    ("Air rises at half the peak speed", storm(w_max=4.55)),
+    ("Even updraft, no pulses", even),
+    ("Peak 8 m/s", storm(w_max=8.0)),
+    ("Peak 20 m/s", storm(w_max=20.0)),
+    ("Pulses fall to 0.2 of the peak", pulses(lull=0.2)),
+    ("Pulses fall to 0.6 of the peak", pulses(lull=0.6)),
+    ("A pulse every 5 min", pulses(period_s=300.0)),
+    ("A pulse every 15 min", pulses(period_s=900.0)),
     ("Radius 0.6 km", storm(updraft_radius=600.0)),
     ("Radius 1.0 km", storm(updraft_radius=1000.0)),
     ("Cell lives 53 min, lit at 13 min", life(53, 13)),
     ("Cell lives 35 min, lit at birth", life(35, 0)),
-    ("A single 4.4 min pulse above 3 m/s", life(5.6, 0)),
     ("Downdraft 1.16 km away", downdraft),
     ("Mixing 1/5", mixing(10.0, 4.0)),
     ("Mixing x 4", mixing(200.0, 80.0)),
@@ -92,6 +103,7 @@ def main():
         c["wind"] = [{"z": CLOUD_BASE + z, "u": u, "v": v} for z, u, v in ev["wind"] if CLOUD_BASE + z >= 0]
         c["source"].update(position=[0.0, 0.0, CLOUD_BASE - 9.0], platform_velocity=[speed, 0.0, 0.0])
         c["particles"] = 1000
+        c["storm"]["pulses"]["phase"] = 0.6180339887 * k % 1
         low = next(w for w in ev["wind"] if w[0] == 0)
         side = (speed - low[1], -low[2])
         n = math.hypot(*side)

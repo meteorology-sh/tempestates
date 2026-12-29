@@ -20,9 +20,9 @@ export type Scenario = {
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-texas": {
     label: "Typical updraft",
-    note: "Speeds and width measured in Texas storms: 9.1 m/s at its strongest, 5 to 10 km up, 4.5 m/s at cloud base, and a radius of 0.8 km. The wind has one direction at every height, so neither side of the storm is favoured.",
+    note: "Speeds and width measured in Texas storms, spring to fall. The updraft comes in pulses, one every 8 min: 12 m/s at the peak of a pulse and 6 m/s at cloud base, falling to 40 % between two pulses. The wind has one direction at every height, so neither side of the storm is favoured.",
     compare: [
-      { id: "v1-texas-weak", why: "weak" },
+      { id: "v1-texas-modest", why: "modest" },
       { id: "v1-texas-strong", why: "strong" },
       { id: "v1-texas-narrow", why: "narrow" },
       { id: "v1-texas-growing", why: "growing cell" },
@@ -31,15 +31,15 @@ export const SCENARIOS: Record<string, Scenario> = {
       { id: "v1-texas-elevated", why: "elevated" },
     ],
   },
-  "v1-texas-weak": {
-    label: "Weak updraft",
-    note: "0.7 times the typical speed, the lower quartile of Texas seeding flights: 6.4 m/s at its strongest and 3.2 m/s at cloud base.",
+  "v1-texas-modest": {
+    label: "Modest updraft",
+    note: "An average cell of a Texas storm rather than its strongest one: pulses of 8 m/s, and 4 m/s at cloud base.",
     compare: [{ id: "v1-texas", why: "typical updraft" }, { id: "v1-texas-strong", why: "strong updraft" }],
   },
   "v1-texas-strong": {
     label: "Strong updraft",
-    note: "1.9 times the typical speed, the upper quartile of Texas seeding flights: 17.3 m/s at its strongest and 8.7 m/s at cloud base.",
-    compare: [{ id: "v1-texas", why: "typical updraft" }, { id: "v1-texas-weak", why: "weak updraft" }],
+    note: "Near the top of what aircraft and radar measure in ordinary Texas storms: pulses of 20 m/s, and 10 m/s at cloud base. Supercells are stronger still.",
+    compare: [{ id: "v1-texas", why: "typical updraft" }, { id: "v1-texas-modest", why: "modest updraft" }],
   },
   "v1-texas-narrow": {
     label: "Narrow updraft",
@@ -49,14 +49,14 @@ export const SCENARIOS: Record<string, Scenario> = {
   "v1-texas-growing": {
     label: "Growing cell",
     note: "The cell is born when the flare is lit: its updraft builds to the typical speed over the first 17 min.",
-    compare: [{ id: "v1-texas", why: "steady updraft" }, { id: "v1-texas-dying", why: "dying cell" }],
+    compare: [{ id: "v1-texas", why: "typical updraft" }, { id: "v1-texas-dying", why: "dying cell" }],
   },
   "v1-texas-dying": {
     label: "Dying cell",
     note: "The cell is 26 min old when the flare is lit: its updraft fades from 9 min and is gone by 17 min.",
     compare: [
       { id: "v1-texas-new-cell", why: "new cell upshear" },
-      { id: "v1-texas", why: "steady updraft" },
+      { id: "v1-texas", why: "typical updraft" },
       { id: "v1-texas-growing", why: "growing cell" },
     ],
   },
@@ -67,7 +67,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   "v1-texas-downdraft": {
     label: "With a downdraft",
-    note: "Adds a downdraft and the outflow it spreads along the ground.",
+    note: "Adds a downdraft as wide and as fast as the updraft, 1.2 km behind it: the median distance that radar measured in Texas storms. Its side is not measured.",
     compare: [{ id: "v1-texas", why: "no downdraft" }],
   },
   "v1-texas-elevated": {
@@ -153,7 +153,7 @@ export function relWords(x: number, y: number, motion: [number, number]): string
 export function droneWords(cfg: any): { short: string; long: string } {
   const how = droneOf(cfg), m = stormMotion(cfg), sp = Math.hypot(m[0], m[1]);
   const burn = cfg.source.burn_duration as number;
-  const mins = `${(burn / 60).toFixed(1).replace(/\.0$/, "")} min`;
+  const mins = minutes(burn);
   const [x, y] = cfg.source.position;
   if (sp < 0.05 && how === "hold") return { short: "stationary, and so is the storm", long: `The storm is not moving, and the drone holds its position for the ${mins} burn.` };
   const track = `${kt(sp)} kt toward ${compass(m[0], m[1])}`;
@@ -176,6 +176,7 @@ export function droneWords(cfg: any): { short: string; long: string } {
 }
 
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+const minutes = (s: number) => `${(s / 60).toFixed(1).replace(/\.0$/, "")} min`;
 const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
 const kt = (ms: number) => Math.round(ms * 1.943844);
 /** Compass point of an offset east and north. */
@@ -241,14 +242,15 @@ export function describe(cfg: any, cloudBaseM?: number): [string, string][] {
     rows.push(["Seeding band", `${`${warm}`.replace("-", "−")} to ${`${cold}`.replace("-", "−")} °C`]);
   }
   const lc = s.lifecycle;
-  const life = lc
-    ? `cell ${Math.round(lc.age_at_start_s / 60)} min old at release, lives ${Math.round(lc.lifetime_s / 60)} min`
-    : "steady";
+  const life = lc ? `cell ${Math.round(lc.age_at_start_s / 60)} min old at release, lives ${Math.round(lc.lifetime_s / 60)} min` : "";
+  const pulses = s.pulses
+    ? `in pulses every ${minutes(s.pulses.period_s)}, ${Math.round(100 * s.pulses.lull)} % of the peak between them`
+    : lc ? "" : "steady";
   const nc = s.new_cell;
   const newCell = nc
     ? `new cell ${km(Math.hypot(nc.offset[0], nc.offset[1]))} ${compass(nc.offset[0], nc.offset[1])}, ${nc.w_max} m/s, ${Math.round(nc.lifecycle.age_at_start_s / 60)} min old at release`
     : "";
-  const extras = [life, s.downdraft ? "with downdraft and outflow" : "", newCell].filter(Boolean).join(", ");
+  const extras = [pulses, life, s.downdraft ? "with downdraft and outflow" : "", newCell].filter(Boolean).join(", ");
   const span = s.base ? `from ${km(s.base)} to ${km(s.top)}` : `up to ${km(s.top)}`;
   const share = cloudBaseShare(cfg, cloudBaseM ?? s.cloud_base);
   const atBase = share == null ? "" : ` (${(share * s.w_max).toFixed(1)} m/s at cloud base)`;

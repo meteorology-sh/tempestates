@@ -26,7 +26,7 @@ pub mod turbulence;
 
 pub use config::{
     Agent, Config, ConfigError, DiffusionParams, DiffusivityLevel, Downdraft, Lifecycle, NewCell,
-    SoundingLevel, SourceParams, StormParams, ThermoParams, WindLevel,
+    Pulses, SoundingLevel, SourceParams, StormParams, ThermoParams, WindLevel,
 };
 pub use dose::{DoseField, DoseSpec};
 pub use droplet::{DropletCase, DropletFormation};

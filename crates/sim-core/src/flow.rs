@@ -8,14 +8,15 @@
 //! keeps part of the storm-relative wind out ([`UpdraftProfile::shielding`]); that part
 //! flows around it at the same height, which adds no divergence. With a
 //! `storm.lifecycle`, the updraft and its inflow are scaled by the life-cycle factor of the
-//! cloud's age, which keeps the field non-divergent. An optional `storm.downdraft` is a second
+//! cloud's age, which keeps the field non-divergent. With `storm.pulses` its strength runs up
+//! the column as a train of pulses, and the inflow and outflow follow each pulse. An optional `storm.downdraft` is a second
 //! Gaussian column with the opposite sign and half a sine wave from the ground to its top;
 //! its low-level divergence is the outflow pool. The superposition stays non-divergent.
 //! There is no storm-generated shear structure or vorticity: what is not prescribed is
 //! absent and must not be read as a result.
 
 use crate::{
-    config::{Config, Lifecycle, NewCell},
+    config::{Config, Lifecycle, NewCell, Pulses},
     thermo::Thermo,
     Vec3,
 };
@@ -121,6 +122,68 @@ impl UpdraftProfile {
     }
 }
 
+/// The pulses of [`Pulses`] on one storm's height profile.
+#[derive(Clone, Debug)]
+struct PulseTrain {
+    period: f64,
+    lull: f64,
+    phase: f64,
+    /// Cloud base, where the pulses set out, m. Below it the whole inflow pulses together.
+    start: f64,
+    /// How long a pulse takes from `start` to `start + i · STEP_M`, times the peak speed of
+    /// the updraft it is in, m.
+    delay: Vec<f64>,
+}
+
+impl PulseTrain {
+    const STEP_M: f64 = 50.0;
+    /// A pulse rises at this share of the speed of the air in its middle
+    /// (`damiani2005horizontal`; `rosenfeld1993westtexas` uses the same for cloud tops).
+    const RISE_SHARE: f64 = 0.5;
+
+    fn new(p: &Pulses, profile: &UpdraftProfile) -> Self {
+        // In the last kilometres under the storm top the profile goes to zero; a pulse there
+        // keeps the speed it has at cloud base.
+        let slowness = |z: f64| {
+            1.0 / (Self::RISE_SHARE * profile.at(z).0.max(UpdraftProfile::CLOUD_BASE_SHARE))
+        };
+        let n = ((profile.top - profile.half) / Self::STEP_M).ceil() as usize + 1;
+        let mut delay = vec![0.0; n + 1];
+        for i in 0..n {
+            let mid = profile.half + (i as f64 + 0.5) * Self::STEP_M;
+            delay[i + 1] = delay[i] + Self::STEP_M * slowness(mid);
+        }
+        Self {
+            period: p.period_s,
+            lull: p.lull,
+            phase: p.phase,
+            start: profile.half,
+            delay,
+        }
+    }
+
+    /// Strength, `lull` to 1, at height `z` and time `t` of an updraft with peak speed `w_max`,
+    /// and its derivative by height, 1/m.
+    fn at(&self, z: f64, t: f64, w_max: f64) -> (f64, f64) {
+        if w_max <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let x = (z - self.start) / Self::STEP_M;
+        let (delay, slope) = if x <= 0.0 {
+            (0.0, 0.0)
+        } else {
+            let i = (x as usize).min(self.delay.len() - 2);
+            let step = self.delay[i + 1] - self.delay[i];
+            (self.delay[i] + (x - i as f64) * step, step / Self::STEP_M)
+        };
+        let angle = core::f64::consts::PI * (self.phase + (t - delay / w_max) / self.period);
+        let (s, c) = (libm::sin(angle), libm::cos(angle));
+        let per_m = -core::f64::consts::PI * slope / (w_max * self.period);
+        let swing = 1.0 - self.lull;
+        (self.lull + swing * s * s, swing * 2.0 * s * c * per_m)
+    }
+}
+
 /// How far out the updraft slows the wind, as a multiple of its radius.
 const SHIELD_SIZE: f64 = 2.0;
 
@@ -176,6 +239,11 @@ pub trait Flow: Sync {
     fn velocity(&self, p: Vec3, t: f64) -> Vec3;
     /// Updraft speed felt at a point, for the ingestion flag.
     fn updraft(&self, p: Vec3, t: f64) -> f64;
+    /// Updraft speed at a point at the peak of a pulse, for telling cloud from clear air: a
+    /// cloud stays between two pulses. Equal to [`Self::updraft`] without pulses.
+    fn updraft_at_pulse_peak(&self, p: Vec3, t: f64) -> f64 {
+        self.updraft(p, t)
+    }
     /// Downward speed of the prescribed downdraft at a point (positive down), for the
     /// downdraft and outflow sinks. Zero without one.
     fn downdraft(&self, _p: Vec3, _t: f64) -> f64 {
@@ -211,6 +279,7 @@ pub struct KinematicStorm {
     w_max: f64,
     wind: Vec<(f64, f64, f64)>,
     lifecycle: Option<Lifecycle>,
+    pulses: Option<PulseTrain>,
     /// (offset, radius, peak downward speed, top).
     downdraft: Option<([f64; 2], f64, f64, f64)>,
     new_cell: Option<NewCell>,
@@ -230,15 +299,21 @@ impl KinematicStorm {
     /// The storm `cfg` describes, for a caller that already knows its cloud base, m.
     pub fn with_cloud_base(cfg: &Config, cloud_base: f64) -> Self {
         let base = cfg.storm.base.unwrap_or(0.0);
+        let profile = UpdraftProfile::new(base, cloud_base, cfg.storm.top);
         Self {
             center: cfg.storm.center,
             motion: cfg.storm.motion,
             top: cfg.storm.top,
-            profile: UpdraftProfile::new(base, cloud_base, cfg.storm.top),
+            profile,
             radius: cfg.storm.updraft_radius,
             w_max: cfg.storm.w_max,
             wind: cfg.wind.iter().map(|l| (l.z, l.u, l.v)).collect(),
             lifecycle: cfg.storm.lifecycle.clone(),
+            pulses: cfg
+                .storm
+                .pulses
+                .as_ref()
+                .map(|p| PulseTrain::new(p, &profile)),
             downdraft: cfg
                 .storm
                 .downdraft
@@ -261,6 +336,33 @@ impl KinematicStorm {
             None => self.w_max,
             Some(l) => self.w_max * l.strength(l.age_at_start_s + t),
         }
+    }
+
+    /// The shape by height, at time `t`, of an updraft with peak speed `w_max` at full
+    /// strength: the profile, times the pulses running up it. With its derivative, 1/m.
+    fn shape(&self, z: f64, t: f64, w_max: f64) -> (f64, f64) {
+        let (s, ds) = self.profile.at(z);
+        match &self.pulses {
+            Some(train) if s > 0.0 => {
+                let (p, dp) = train.at(z, t, w_max);
+                (s * p, ds * p + s * dp)
+            }
+            _ => (s, ds),
+        }
+    }
+
+    /// Updraft speed at a point, each updraft with its own shape by height.
+    fn updraft_with(&self, p: Vec3, t: f64, shape: impl Fn(f64) -> f64) -> f64 {
+        let c = self.center_at(t);
+        let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
+        let g = libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius));
+        let mut w = self.w_peak(t) * g * shape(self.w_max);
+        if let Some(cell) = &self.new_cell {
+            let (nx, ny) = (dx - cell.offset[0], dy - cell.offset[1]);
+            let gn = libm::exp(-(nx * nx + ny * ny) / (cell.updraft_radius * cell.updraft_radius));
+            w += self.w_peak_new_cell(t) * gn * shape(cell.w_max);
+        }
+        w
     }
 
     /// The updraft's shape by height.
@@ -298,12 +400,12 @@ impl Flow for KinematicStorm {
     fn velocity(&self, p: Vec3, t: f64) -> Vec3 {
         let (u, v) = self.env_wind(p[2]);
         let c = self.center_at(t);
-        let shape = self.profile.at(p[2]);
         // The wind relative to the storm: what would blow through its updrafts.
         let rel = [u - self.motion[0], v - self.motion[1]];
         let speed = libm::hypot(rel[0], rel[1]);
         let mut out = [u, v, 0.0];
-        let mut add = |dx: f64, dy: f64, radius: f64, w_peak: f64| {
+        let mut add = |dx: f64, dy: f64, radius: f64, w_peak: f64, w_max: f64| {
+            let shape = self.shape(p[2], t, w_max);
             let up = column(dx, dy, radius, w_peak, shape);
             let share = self.profile.shielding(p[2], w_peak * shape.0, speed);
             let kept = shield(dx, dy, radius, share, rel);
@@ -312,13 +414,14 @@ impl Flow for KinematicStorm {
             out[2] += up[2];
         };
         let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
-        add(dx, dy, self.radius, self.w_peak(t));
+        add(dx, dy, self.radius, self.w_peak(t), self.w_max);
         if let Some(cell) = &self.new_cell {
             add(
                 dx - cell.offset[0],
                 dy - cell.offset[1],
                 cell.updraft_radius,
                 self.w_peak_new_cell(t),
+                cell.w_max,
             );
         }
         if let Some((off, radius, w_d, top)) = self.downdraft {
@@ -351,20 +454,18 @@ impl Flow for KinematicStorm {
     }
 
     fn updraft(&self, p: Vec3, t: f64) -> f64 {
+        if self.profile.at(p[2]).0 == 0.0 {
+            return 0.0;
+        }
+        self.updraft_with(p, t, |w_max| self.shape(p[2], t, w_max).0)
+    }
+
+    fn updraft_at_pulse_peak(&self, p: Vec3, t: f64) -> f64 {
         let vertical = self.profile.at(p[2]).0;
         if vertical == 0.0 {
             return 0.0;
         }
-        let c = self.center_at(t);
-        let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
-        let g = libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius));
-        let mut w = self.w_peak(t) * g * vertical;
-        if let Some(cell) = &self.new_cell {
-            let (nx, ny) = (dx - cell.offset[0], dy - cell.offset[1]);
-            let gn = libm::exp(-(nx * nx + ny * ny) / (cell.updraft_radius * cell.updraft_radius));
-            w += self.w_peak_new_cell(t) * gn * vertical;
-        }
-        w
+        self.updraft_with(p, t, |_| vertical)
     }
 
     fn core_weight(&self, p: Vec3, t: f64) -> f64 {
