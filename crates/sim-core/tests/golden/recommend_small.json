@@ -19,15 +19,15 @@
     }
   },
   "expected": {
-    "mean": 0.6359,
-    "min": 0.0035,
-    "max": 0.9777
+    "mean": 0.4666,
+    "min": 0.0,
+    "max": 0.7354
   },
   "margins": [
     {
       "direction": "ahead",
-      "distance_m": 2250.0,
-      "checked_m": 2200.0,
+      "distance_m": 1300.0,
+      "checked_m": 1250.0,
       "limit": "search_edge"
     },
     {
@@ -42,12 +42,13 @@
     },
     {
       "direction": "right",
-      "distance_m": 2100.0,
-      "checked_m": 2050.0,
+      "distance_m": 1000.0,
+      "checked_m": 950.0,
       "limit": "search_edge"
     },
     {
       "direction": "lower",
+      "distance_m": 494.1176470588234,
       "checked_m": 600.0,
       "limit": "lowest_height"
     },
@@ -61,27 +62,27 @@
     {
       "direction": "ahead",
       "distance_m": 500.0,
-      "share": 0.6593
+      "share": 0.5
     },
     {
       "direction": "ahead",
       "distance_m": 1000.0,
-      "share": 0.6519
+      "share": 0.3778
     },
     {
       "direction": "ahead",
       "distance_m": 2000.0,
-      "share": 0.4315
+      "share": 0.1704
     },
     {
       "direction": "behind",
       "distance_m": 500.0,
-      "share": 0.6667
+      "share": 0.537
     },
     {
       "direction": "behind",
       "distance_m": 1000.0,
-      "share": 0.6667
+      "share": 0.4519
     },
     {
       "direction": "behind",
@@ -90,12 +91,12 @@
     {
       "direction": "left",
       "distance_m": 500.0,
-      "share": 0.6704
+      "share": 0.6111
     },
     {
       "direction": "left",
       "distance_m": 1000.0,
-      "share": 0.6741
+      "share": 0.6
     },
     {
       "direction": "left",
@@ -104,27 +105,27 @@
     {
       "direction": "right",
       "distance_m": 500.0,
-      "share": 0.6204
+      "share": 0.4611
     },
     {
       "direction": "right",
       "distance_m": 1000.0,
-      "share": 0.5741
+      "share": 0.3
     },
     {
       "direction": "right",
       "distance_m": 2000.0,
-      "share": 0.3519
+      "share": 0.0926
     },
     {
       "direction": "lower",
       "distance_m": 152.4,
-      "share": 0.6173
+      "share": 0.5263
     },
     {
       "direction": "lower",
       "distance_m": 304.8,
-      "share": 0.5679
+      "share": 0.4303
     },
     {
       "direction": "lower",
@@ -162,19 +163,19 @@
       ],
       "reachable": true,
       "expected": {
-        "mean": 0.6359,
-        "min": 0.0035,
-        "max": 0.9777
+        "mean": 0.4666,
+        "min": 0.0,
+        "max": 0.7354
       },
       "share_on_point": {
-        "mean": 0.6667,
+        "mean": 0.625,
         "min": 0.0,
-        "max": 1.0
+        "max": 0.9917
       },
       "time_to_half_s": {
-        "median": 680.6516857867977,
-        "min": 626.7470856897155,
-        "max": 734.5562858838798,
+        "median": 841.5634307548203,
+        "min": 769.9344240190528,
+        "max": 913.1924374905877,
         "n": 2,
         "of": 3
       }
@@ -191,14 +192,14 @@
       ],
       "reachable": true,
       "expected": {
-        "mean": 0.0855,
+        "mean": 0.0289,
         "min": 0.0,
-        "max": 0.1346
+        "max": 0.0519
       },
       "share_on_point": {
-        "mean": 0.0028,
+        "mean": 0.0,
         "min": 0.0,
-        "max": 0.0083
+        "max": 0.0
       }
     },
     {
@@ -213,21 +214,14 @@
       ],
       "reachable": true,
       "expected": {
-        "mean": 0.2837,
+        "mean": 0.0578,
         "min": 0.0,
-        "max": 0.5563
+        "max": 0.126
       },
       "share_on_point": {
-        "mean": 0.2667,
+        "mean": 0.0222,
         "min": 0.0,
-        "max": 0.6417
-      },
-      "time_to_half_s": {
-        "median": 722.6951846652523,
-        "min": 722.6951846652523,
-        "max": 722.6951846652523,
-        "n": 1,
-        "of": 3
+        "max": 0.0667
       }
     },
     {
@@ -236,15 +230,15 @@
       "rule": "Texas pilots light a flare at cloud base on the updraft's leading edge, where they meet an updraft of at least 300 ft/min.",
       "source": "laroche2017texas",
       "position": [
-        2165.0,
-        -1728.0,
+        1946.0,
+        -1554.0,
         2770.0
       ],
       "reachable": true,
       "expected": {
-        "mean": 0.0011,
+        "mean": 0.0,
         "min": 0.0,
-        "max": 0.0028
+        "max": 0.0
       },
       "share_on_point": {
         "mean": 0.0,
@@ -264,9 +258,9 @@
       ],
       "reachable": true,
       "expected": {
-        "mean": 0.0235,
+        "mean": 0.0025,
         "min": 0.0,
-        "max": 0.0438
+        "max": 0.0053
       },
       "share_on_point": {
         "mean": 0.0,
@@ -276,11 +270,7 @@
     }
   ],
   "member_best": [
-    [
-      700.0,
-      3280.0,
-      2770.0
-    ],
+    null,
     [
       -236.0,
       2108.0,
@@ -328,107 +318,107 @@
     "level": 1,
     "share": [
       0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0167,
+      0.0,
+      0.0,
+      0.0,
       0.0056,
+      0.1167,
+      0.0278,
+      0.0,
+      0.0,
+      0.0389,
+      0.2444,
+      0.0278,
+      0.0,
+      0.0,
+      0.0,
+      0.0278,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
       0.0,
       0.0,
       0.0,
       0.0111,
-      0.2056,
-      0.0389,
+      0.1389,
+      0.0111,
       0.0,
       0.0,
-      0.2,
-      0.5389,
-      0.3,
-      0.0056,
-      0.0,
-      0.2944,
-      0.4722,
-      0.4333,
+      0.3667,
+      0.6222,
+      0.2556,
       0.0,
       0.0,
-      0.0222,
-      0.2111,
-      0.1333,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.2944,
-      0.5278,
-      0.2944,
-      0.0056,
-      0.0,
-      0.6667,
-      0.6667,
-      0.6444,
-      0.0056,
-      0.0,
-      0.6444,
-      0.6778,
-      0.6,
+      0.3889,
+      0.5889,
+      0.1389,
       0.0,
       0.0
     ],
     "expected": [
-      0.0047,
-      0.0242,
-      0.0079,
-      0.0007,
-      0.0,
-      0.046,
-      0.176,
-      0.0821,
-      0.0097,
-      0.0001,
-      0.1394,
-      0.4111,
-      0.2696,
-      0.0419,
-      0.0006,
-      0.1539,
-      0.4071,
-      0.327,
-      0.0531,
-      0.0001,
-      0.0386,
-      0.1248,
-      0.0998,
-      0.0149,
+      0.0003,
+      0.0018,
+      0.0003,
       0.0,
       0.0,
+      0.0043,
+      0.0214,
+      0.0067,
+      0.0005,
       0.0,
+      0.021,
+      0.0914,
+      0.0335,
+      0.0033,
       0.0,
-      0.0,
-      0.0,
-      0.0255,
-      0.0666,
-      0.0404,
-      0.0056,
-      0.0001,
-      0.1822,
-      0.4229,
-      0.2837,
+      0.0396,
+      0.1463,
       0.0448,
-      0.0007,
-      0.3193,
-      0.6359,
-      0.511,
-      0.0855,
-      0.0007,
-      0.1745,
-      0.3313,
-      0.2695,
-      0.0438,
-      0.0001
+      0.0034,
+      0.0,
+      0.0078,
+      0.0342,
+      0.0089,
+      0.0005,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0032,
+      0.0152,
+      0.0036,
+      0.0002,
+      0.0,
+      0.0491,
+      0.1496,
+      0.0578,
+      0.0055,
+      0.0,
+      0.1981,
+      0.4666,
+      0.2217,
+      0.0289,
+      0.0,
+      0.1161,
+      0.255,
+      0.1048,
+      0.0119,
+      0.0
     ],
     "reachable": [
       true,
@@ -490,9 +480,9 @@
     "location": "2.1 km N of the updraft centre: 1.5 km behind, 1.5 km left (31.9615° N, 102.1916° W if you light it now).",
     "altitude": "9,090 ft above ground (2770 m); 11,960 ft above sea level.",
     "when": "Hover at the point and light the flare when the updraft centre is 2.1 km S of you.",
-    "effect": "With the release up to 1.0 km off the point, about 64 % of the flare reaches the seeding level (−5 to −15 °C) within 20 min (0 % to 98 % over the storm variations). Exactly on the point: 67 %, half of the flare there about 11 min after lighting.",
-    "margin": "At least half of the point's share still arrives with the release off by up to 2.2 km ahead, 1.5 km or more behind, 1.5 km or more left, 2.1 km right, and 1,970 ft or more lower.",
-    "compare": "Expected share with the position error. The plan: 64 %. Get ahead of the cell: 9 %. Under the updraft, at cloud base: 28 %.",
+    "effect": "With the release up to 1.0 km off the point, about 47 % of the flare reaches the seeding level (−5 to −15 °C) within 20 min (0 % to 74 % over the storm variations). Exactly on the point: 62 %, half of the flare there about 14 min after lighting.",
+    "margin": "At least half of the point's share still arrives with the release off by up to 1.3 km ahead, 1.5 km or more behind, 1.5 km or more left, 1.0 km right, and 1,620 ft lower.",
+    "compare": "Expected share with the position error. The plan: 47 %. Get ahead of the cell: 3 %. Under the updraft, at cloud base: 6 %.",
     "confidence": "Medium: in 2 of 3 storm variations the point does nearly as well as their own best; the independent rules' points do worse.",
     "basis": "Model guidance from Midland radiosonde, 2025-08-04 00 UTC. Field trials pending.",
     "why": [

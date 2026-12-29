@@ -19,7 +19,7 @@ export type Scenario = {
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-texas": {
     label: "Typical updraft",
-    note: "Speed and width from flights through Texas storms: 9.1 m/s in the middle of the storm, 2.4 m/s at cloud base.",
+    note: "Speed and width from flights through Texas storms: 9.1 m/s at its strongest, 5 to 10 km up, and 4.5 m/s at cloud base.",
     compare: [
       { id: "v1-texas-weak", why: "weak" },
       { id: "v1-texas-strong", why: "strong" },
@@ -32,12 +32,12 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   "v1-texas-weak": {
     label: "Weak updraft",
-    note: "0.7 times the typical speed, the lower quartile of Texas seeding flights: 6.4 m/s in the middle of the storm, 1.7 m/s at cloud base.",
+    note: "0.7 times the typical speed, the lower quartile of Texas seeding flights: 6.4 m/s at its strongest and 3.2 m/s at cloud base.",
     compare: [{ id: "v1-texas", why: "typical updraft" }, { id: "v1-texas-strong", why: "strong updraft" }],
   },
   "v1-texas-strong": {
     label: "Strong updraft",
-    note: "1.9 times the typical speed, the upper quartile of Texas seeding flights: 17.3 m/s in the middle of the storm, 4.5 m/s at cloud base.",
+    note: "1.9 times the typical speed, the upper quartile of Texas seeding flights: 17.3 m/s at its strongest and 8.7 m/s at cloud base.",
     compare: [{ id: "v1-texas", why: "typical updraft" }, { id: "v1-texas-weak", why: "weak updraft" }],
   },
   "v1-texas-narrow": {

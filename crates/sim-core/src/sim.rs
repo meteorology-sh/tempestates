@@ -651,12 +651,32 @@ fn quantiles(mut v: Vec<f64>) -> Option<Quantiles> {
     })
 }
 
+/// The sounding's parcel, if there is a sounding, and cloud base, m above ground.
+fn environment(cfg: &Config) -> Result<(Option<Thermo>, f64), ConfigError> {
+    let thermo = cfg
+        .thermo
+        .as_ref()
+        .map(|th| Thermo::new_from(th, cfg.storm.base.unwrap_or(0.0)));
+    let cloud_base = match (&thermo, cfg.storm.cloud_base) {
+        (Some(th), _) => th.lcl_m(),
+        (None, Some(cb)) => cb,
+        (None, None) => unreachable!("validated"),
+    };
+    if cloud_base >= cfg.storm.top {
+        return Err(ConfigError(format!(
+            "the sounding's LCL ({cloud_base:.0} m) is not below storm.top"
+        )));
+    }
+    Ok((thermo, cloud_base))
+}
+
 impl Sim<KinematicStorm> {
     /// A run through the prescribed kinematic storm the configuration describes.
     pub fn new(cfg: Config) -> Result<Self, ConfigError> {
         cfg.validate()?;
-        let flow = KinematicStorm::new(&cfg);
-        Self::with_flow(cfg, flow)
+        let (thermo, cloud_base) = environment(&cfg)?;
+        let flow = KinematicStorm::with_cloud_base(&cfg, cloud_base);
+        Self::build(cfg, flow, thermo, cloud_base)
     }
 }
 
@@ -665,25 +685,21 @@ impl<F: Flow> Sim<F> {
     /// ingestion threshold; analytic tests use this with their own flows.
     pub fn with_flow(cfg: Config, flow: F) -> Result<Self, ConfigError> {
         cfg.validate()?;
+        let (thermo, cloud_base) = environment(&cfg)?;
+        Self::build(cfg, flow, thermo, cloud_base)
+    }
+
+    fn build(
+        cfg: Config,
+        flow: F,
+        thermo: Option<Thermo>,
+        cloud_base: f64,
+    ) -> Result<Self, ConfigError> {
         let n = cfg.particles;
         let mut rng = Rng::new(cfg.seed);
         // `rng` draws one uniform per particle for the emission times; the turbulence
         // draws continue the same stream after them.
         let stream = Stream::new(cfg.seed, n as u64);
-        let thermo = cfg
-            .thermo
-            .as_ref()
-            .map(|th| Thermo::new_from(th, cfg.storm.base.unwrap_or(0.0)));
-        let cloud_base = match (&thermo, cfg.storm.cloud_base) {
-            (Some(th), _) => th.lcl_m(),
-            (None, Some(cb)) => cb,
-            (None, None) => unreachable!("validated"),
-        };
-        if cloud_base >= cfg.storm.top {
-            return Err(ConfigError(format!(
-                "the sounding's LCL ({cloud_base:.0} m) is not below storm.top"
-            )));
-        }
         let s = &cfg.source;
         let c0 = flow.center(0.0);
         // Emission times: stratified over the burn so the line source is evenly sampled.

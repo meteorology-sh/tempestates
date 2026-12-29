@@ -1,34 +1,126 @@
 //! Prescribed flow fields (V0; V1 uses the same flow).
 //!
 //! The updraft is axisymmetric about the moving storm centre:
-//! `w = w_max · exp(-(r/R)²) · sin(π(z − base)/(top − base))` between `storm.base` (the
-//! ground unless set) and `top`, zero outside. The horizontal inflow and outflow follow
-//! from mass continuity with constant density (`∂w/∂z + (1/r)∂(r·u_r)/∂r = 0`), so the
-//! field is non-divergent. With a `storm.lifecycle`, the whole updraft field is scaled by
-//! the life-cycle factor of the cloud's age, which keeps it non-divergent. An optional
-//! `storm.downdraft` is a second column of the same form with the opposite sign; its
-//! low-level divergence is the outflow pool. The superposition stays non-divergent.
+//! `w = w_max · exp(-(r/R)²) · s(z)` between `storm.base` (the ground unless set) and
+//! `top`, zero outside, with the measured [`UpdraftProfile`] `s(z)`. The horizontal inflow
+//! and outflow follow from mass continuity with constant density
+//! (`∂w/∂z + (1/r)∂(r·u_r)/∂r = 0`), so the field is non-divergent. With a
+//! `storm.lifecycle`, the whole updraft field is scaled by the life-cycle factor of the
+//! cloud's age, which keeps it non-divergent. An optional `storm.downdraft` is a second
+//! Gaussian column with the opposite sign and half a sine wave from the ground to its top;
+//! its low-level divergence is the outflow pool. The superposition stays non-divergent.
 //! There is no storm-generated shear structure or vorticity: what is not prescribed is
 //! absent and must not be read as a result.
 
 use crate::{
     config::{Config, Lifecycle, NewCell},
+    thermo::Thermo,
     Vec3,
 };
 
-/// Velocity of an axisymmetric column
-/// `w = w_peak · exp(-(r/R)²) · sin(π(z − base)/(top − base))` and its mass-continuity
-/// radial flow, at offset `(dx, dy)` from the column axis.
-fn column(dx: f64, dy: f64, z: f64, radius: f64, base: f64, top: f64, w_peak: f64) -> Vec3 {
+/// Updraft speed by height on the axis, as a share of its peak.
+///
+/// - Cloud base has half the peak, and the full peak is reached 4 km above it, along a
+///   smoothstep. Both numbers fit the mean speeds of 219 updraft cores over coastal Texas
+///   and Louisiana, from 0.65 to 4.8 km above cloud base (`patil2026supersaturation`
+///   Fig. 7d), within 0.1 m/s.
+/// - Above, the peak holds to 2 km below the storm top and falls to zero there: the
+///   strongest updraft is within 2 km of cloud top (`yang2016vertical`).
+/// - Below cloud base it rises from zero at the updraft's base along a parabola: the inflow
+///   weakens evenly with height to a third of its strength at the base. No flight measured
+///   this part; the curvature is the middle of the updraft cores of a cloud-resolving run
+///   on a Texas sounding (`tools/cm1`).
+///
+/// docs/research/PARAMETERS.md, "Updraft by height".
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UpdraftProfile {
+    base: f64,
+    /// Where the share is [`Self::CLOUD_BASE_SHARE`]: cloud base, m.
+    half: f64,
+    /// Depth of the rise above `half`, m.
+    rise: f64,
+    /// Depth of the fall below `top`, m.
+    fall: f64,
+    top: f64,
+}
+
+/// `x²(3 − 2x)` and its derivative, for x in [0, 1].
+fn smoothstep(x: f64) -> (f64, f64) {
+    (x * x * (3.0 - 2.0 * x), 6.0 * x * (1.0 - x))
+}
+
+impl UpdraftProfile {
+    /// Share of the peak speed at cloud base.
+    pub const CLOUD_BASE_SHARE: f64 = 0.5;
+    /// Curvature of the rise below cloud base: 0 is a straight line, 1 has no slope left at
+    /// cloud base.
+    pub const BELOW_BASE_CURVATURE: f64 = 0.5;
+    /// Height above cloud base at which the peak is reached, m.
+    pub const RISE_M: f64 = 4000.0;
+    /// Depth below the storm top over which the updraft ends, m.
+    pub const FALL_M: f64 = 2000.0;
+    /// The updraft takes at least this depth to reach the cloud-base share, m, where cloud
+    /// base is lower than that above the updraft's base. A shallower layer would need a
+    /// stronger inflow than its depth can feed.
+    pub const MIN_INFLOW_DEPTH_M: f64 = 500.0;
+
+    /// Heights above ground, m. A storm too shallow for the rise and the fall gets both
+    /// scaled down in proportion.
+    pub fn new(base: f64, cloud_base: f64, top: f64) -> Self {
+        let inflow_top = (base + Self::MIN_INFLOW_DEPTH_M).min(0.5 * (base + top));
+        let half = cloud_base.max(inflow_top).min(top);
+        let scale = ((top - half) / (Self::RISE_M + Self::FALL_M)).min(1.0);
+        Self {
+            base,
+            half,
+            rise: scale * Self::RISE_M,
+            fall: scale * Self::FALL_M,
+            top,
+        }
+    }
+
+    /// Share of the peak speed at height `z`, and its derivative, 1/m.
+    pub fn at(&self, z: f64) -> (f64, f64) {
+        let a = Self::CLOUD_BASE_SHARE;
+        if z < self.base || z >= self.top {
+            (0.0, 0.0)
+        } else if z < self.half {
+            let c = Self::BELOW_BASE_CURVATURE;
+            let depth = self.half - self.base;
+            let x = (z - self.base) / depth;
+            (
+                a * x * (1.0 + c - c * x),
+                a * (1.0 + c - 2.0 * c * x) / depth,
+            )
+        } else if z < self.half + self.rise {
+            let (s, d) = smoothstep((z - self.half) / self.rise);
+            (a + (1.0 - a) * s, (1.0 - a) * d / self.rise)
+        } else if z < self.top - self.fall {
+            (1.0, 0.0)
+        } else {
+            let (s, d) = smoothstep((self.top - z) / self.fall);
+            (s, -d / self.fall)
+        }
+    }
+}
+
+/// Half a sine wave from the ground to `top`, and its derivative: the downdraft's shape.
+fn half_sine(z: f64, top: f64) -> (f64, f64) {
+    if !(0.0..=top).contains(&z) {
+        return (0.0, 0.0);
+    }
+    let k = core::f64::consts::PI / top;
+    (libm::sin(k * z), k * libm::cos(k * z))
+}
+
+/// Velocity of an axisymmetric column `w = w_peak · exp(-(r/R)²) · s(z)` and its
+/// mass-continuity radial flow, at offset `(dx, dy)` from the column axis; `(s, dsdz)` is
+/// the column's shape at this height.
+fn column(dx: f64, dy: f64, radius: f64, w_peak: f64, (s, dsdz): (f64, f64)) -> Vec3 {
     let r2 = dx * dx + dy * dy;
     let r_over_big_r2 = r2 / (radius * radius);
     let g = libm::exp(-r_over_big_r2);
-    let (mut w, mut dwdz) = (0.0, 0.0);
-    if (base..=top).contains(&z) {
-        let k = core::f64::consts::PI / (top - base);
-        w = w_peak * g * libm::sin(k * (z - base));
-        dwdz = w_peak * k * libm::cos(k * (z - base));
-    }
+    let (w, dwdz) = (w_peak * g * s, w_peak * dsdz);
     // u_r = -(dW/dz) · R²/(2r) · (1 - e^{-r²/R²}); the r -> 0 limit is -(dW/dz) r / 2.
     let radial = if r2 < 1e-12 {
         0.0
@@ -79,8 +171,8 @@ pub trait Flow: Sync {
 pub struct KinematicStorm {
     center: [f64; 2],
     motion: [f64; 2],
-    base: f64,
     top: f64,
+    profile: UpdraftProfile,
     radius: f64,
     w_max: f64,
     wind: Vec<(f64, f64, f64)>,
@@ -91,12 +183,24 @@ pub struct KinematicStorm {
 }
 
 impl KinematicStorm {
+    /// The storm `cfg` describes. With a sounding, cloud base is worked out from it.
     pub fn new(cfg: &Config) -> Self {
+        let base = cfg.storm.base.unwrap_or(0.0);
+        let cloud_base = match &cfg.thermo {
+            Some(th) => Thermo::new_from(th, base).lcl_m(),
+            None => cfg.storm.cloud_base.unwrap_or(base),
+        };
+        Self::with_cloud_base(cfg, cloud_base)
+    }
+
+    /// The storm `cfg` describes, for a caller that already knows its cloud base, m.
+    pub fn with_cloud_base(cfg: &Config, cloud_base: f64) -> Self {
+        let base = cfg.storm.base.unwrap_or(0.0);
         Self {
             center: cfg.storm.center,
             motion: cfg.storm.motion,
-            base: cfg.storm.base.unwrap_or(0.0),
             top: cfg.storm.top,
+            profile: UpdraftProfile::new(base, cloud_base, cfg.storm.top),
             radius: cfg.storm.updraft_radius,
             w_max: cfg.storm.w_max,
             wind: cfg.wind.iter().map(|l| (l.z, l.u, l.v)).collect(),
@@ -123,6 +227,11 @@ impl KinematicStorm {
             None => self.w_max,
             Some(l) => self.w_max * l.strength(l.age_at_start_s + t),
         }
+    }
+
+    /// The updraft's shape by height.
+    pub fn profile(&self) -> &UpdraftProfile {
+        &self.profile
     }
 
     /// Storm centre at time `t`.
@@ -155,25 +264,16 @@ impl Flow for KinematicStorm {
     fn velocity(&self, p: Vec3, t: f64) -> Vec3 {
         let (u, v) = self.env_wind(p[2]);
         let c = self.center_at(t);
-        let up = column(
-            p[0] - c[0],
-            p[1] - c[1],
-            p[2],
-            self.radius,
-            self.base,
-            self.top,
-            self.w_peak(t),
-        );
+        let shape = self.profile.at(p[2]);
+        let up = column(p[0] - c[0], p[1] - c[1], self.radius, self.w_peak(t), shape);
         let mut out = [u + up[0], v + up[1], up[2]];
         if let Some(cell) = &self.new_cell {
             let n = column(
                 p[0] - c[0] - cell.offset[0],
                 p[1] - c[1] - cell.offset[1],
-                p[2],
                 cell.updraft_radius,
-                self.base,
-                self.top,
                 self.w_peak_new_cell(t),
+                shape,
             );
             for k in 0..3 {
                 out[k] += n[k];
@@ -183,11 +283,9 @@ impl Flow for KinematicStorm {
             let d = column(
                 p[0] - c[0] - off[0],
                 p[1] - c[1] - off[1],
-                p[2],
                 radius,
-                0.0,
-                top,
                 -w_d,
+                half_sine(p[2], top),
             );
             for k in 0..3 {
                 out[k] += d[k];
@@ -200,13 +298,10 @@ impl Flow for KinematicStorm {
         let Some((off, radius, w_d, top)) = self.downdraft else {
             return 0.0;
         };
-        if !(0.0..=top).contains(&p[2]) {
-            return 0.0;
-        }
         let c = self.center_at(t);
         let (dx, dy) = (p[0] - c[0] - off[0], p[1] - c[1] - off[1]);
         let g = libm::exp(-(dx * dx + dy * dy) / (radius * radius));
-        w_d * g * libm::sin(core::f64::consts::PI / top * p[2])
+        w_d * g * half_sine(p[2], top).0
     }
 
     fn has_downdraft(&self) -> bool {
@@ -214,14 +309,13 @@ impl Flow for KinematicStorm {
     }
 
     fn updraft(&self, p: Vec3, t: f64) -> f64 {
-        if !(self.base..=self.top).contains(&p[2]) {
+        let vertical = self.profile.at(p[2]).0;
+        if vertical == 0.0 {
             return 0.0;
         }
         let c = self.center_at(t);
         let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
         let g = libm::exp(-(dx * dx + dy * dy) / (self.radius * self.radius));
-        let vertical =
-            libm::sin(core::f64::consts::PI / (self.top - self.base) * (p[2] - self.base));
         let mut w = self.w_peak(t) * g * vertical;
         if let Some(cell) = &self.new_cell {
             let (nx, ny) = (dx - cell.offset[0], dy - cell.offset[1]);

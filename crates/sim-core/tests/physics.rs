@@ -1,7 +1,7 @@
 //! Analytic, conservation, well-mixed, and convergence checks for the transport
 //! (docs/research/VALIDATION.md, layer V0).
 
-use sim_core::{Config, Flow, KinematicStorm, Sim, Vec3, VerticalDiffusivity};
+use sim_core::{Config, Flow, KinematicStorm, Sim, UpdraftProfile, Vec3, VerticalDiffusivity};
 
 const BASELINE: &str = include_str!("../../../examples/v0-baseline.json");
 
@@ -384,9 +384,12 @@ fn w_at_release_is_the_updraft_at_the_source_when_the_burn_starts() {
     cfg.storm.center = [1500.0, -700.0];
     cfg.source.position = [1200.0, 900.0, 800.0];
     cfg.particles = 50;
-    let (s, r, top) = (&cfg.storm, cfg.storm.updraft_radius, cfg.storm.top);
+    let (s, r) = (&cfg.storm, cfg.storm.updraft_radius);
     let d2 = 1200.0_f64.powi(2) + 900.0_f64.powi(2);
-    let want = s.w_max * (-d2 / (r * r)).exp() * (std::f64::consts::PI * 800.0 / top).sin();
+    // Below cloud base (1500 m): a parabola up to half the peak speed.
+    let x = 800.0 / 1500.0;
+    let shape = 0.5 * x * (1.5 - 0.5 * x);
+    let want = s.w_max * (-d2 / (r * r)).exp() * shape;
     let mut sim = Sim::new(cfg).unwrap();
     sim.run();
     let got = sim.summary().w_at_release_m_s;
@@ -394,6 +397,66 @@ fn w_at_release_is_the_updraft_at_the_source_when_the_burn_starts() {
         (got - want).abs() < 1e-9 * want.abs().max(1.0),
         "{got} vs {want}"
     );
+}
+
+#[test]
+fn the_updraft_profile_fits_the_measured_one() {
+    // `patil2026supersaturation` Fig. 7d: mean speed of about 44 updraft cores in each of
+    // five groups, by height above cloud base, read from the plot. The text gives the first
+    // as 3.25 m/s and the last as "up to 6 m/s", which fixes the reading of the axis.
+    let measured = [
+        (650.0, 3.25),
+        (1480.0, 3.91),
+        (2400.0, 5.12),
+        (3240.0, 5.85),
+        (4840.0, 6.00),
+    ];
+    let p = UpdraftProfile::new(0.0, 1000.0, 12_000.0);
+    let share: Vec<f64> = measured.iter().map(|m| p.at(1000.0 + m.0).0).collect();
+    let peak = share
+        .iter()
+        .zip(&measured)
+        .map(|(s, m)| s * m.1)
+        .sum::<f64>()
+        / share.iter().map(|s| s * s).sum::<f64>();
+    for (s, (h, w)) in share.iter().zip(measured) {
+        assert!(
+            (peak * s - w).abs() < 0.15,
+            "{h} m: {} vs {w} m/s",
+            peak * s
+        );
+    }
+    assert!((6.0..6.2).contains(&peak), "{peak}");
+}
+
+#[test]
+fn the_updraft_profile_is_smooth_and_bounded() {
+    // A deep storm; a cloud base just above the updraft's base; a shallow storm; a cloud
+    // base near the storm top.
+    for (base, cloud_base, top) in [
+        (0.0, 1000.0, 12_000.0),
+        (1500.0, 1611.0, 12_000.0),
+        (0.0, 800.0, 3000.0),
+        (0.0, 2900.0, 3000.0),
+        (0.0, 0.0, 600.0),
+    ] {
+        let p = UpdraftProfile::new(base, cloud_base, top);
+        assert_eq!(p.at(base - 1.0), (0.0, 0.0));
+        assert_eq!(p.at(top), (0.0, 0.0));
+        let (mut z, mut peak) = (base, 0.0_f64);
+        while z < top {
+            let ((s, d), (next, _)) = (p.at(z), p.at(z + 0.01));
+            assert!((0.0..=1.0).contains(&s), "{z}: {s}");
+            // The derivative is the slope: the share has no steps, so mass continuity holds.
+            assert!((next - s - 0.01 * d).abs() < 1e-5, "{z}: {s} {next} {d}");
+            peak = peak.max(s);
+            z += 1.0;
+        }
+        assert!(peak > 0.999, "{base} {cloud_base} {top}: {peak}");
+        if cloud_base >= base + UpdraftProfile::MIN_INFLOW_DEPTH_M {
+            assert!((p.at(cloud_base).0 - UpdraftProfile::CLOUD_BASE_SHARE).abs() < 1e-12);
+        }
+    }
 }
 
 #[test]
@@ -419,7 +482,7 @@ fn an_elevated_updraft_starts_at_its_base_and_stays_non_divergent() {
             / (2.0 * h)
     };
     for p in [
-        [500.0, 300.0, 2000.0],
+        [500.0, 300.0, 2200.0],
         [2500.0, -1000.0, 6000.0],
         [10.0, 5.0, 4000.0],
     ] {

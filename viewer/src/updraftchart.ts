@@ -1,8 +1,8 @@
 // Two charts of the updraft speed on the axis, for A (and B). Over the run: the peak speed
 // (w_max times the life-cycle factor, the same trapezoid as
 // sim_core::config::Lifecycle::strength), with its value at the time on the clock. By height,
-// at the time on the clock: sim_core::flow's sine profile, with its value at the peak and at
-// cloud base, where the flare is lit.
+// at the time on the clock: the measured profile of sim_core::flow::UpdraftProfile, with its
+// value at the peak and at cloud base, where the flare is lit.
 
 import { palette, rgb } from "./palette";
 
@@ -21,12 +21,31 @@ export function wPeak(cfg: any, t: number): number {
   return s.lifecycle ? s.w_max * strength(s.lifecycle, s.lifecycle.age_at_start_s + t) : s.w_max;
 }
 
-/** The share of the peak speed that the updraft has at cloud base (sim_core::flow's sine
- * profile), or null when the cloud base is not known or there is no updraft there. */
+/** Updraft speed by height on the axis, as a share of its peak: sim_core::flow::UpdraftProfile
+ * (its constants and its rules, in the same order). Null when the cloud base is not known or
+ * there is no updraft. `lo` and `hi` bound the heights that have the full peak. */
+export function updraftProfile(cfg: any, cloudBaseM?: number): { at: (z: number) => number; lo: number; hi: number } | null {
+  const s = cfg.storm, base: number = s.base ?? 0, top: number = s.top;
+  if (!(s.w_max > 0) || cloudBaseM == null) return null;
+  const half = Math.min(Math.max(cloudBaseM, Math.min(base + 500, 0.5 * (base + top))), top);
+  const scale = Math.min((top - half) / 6000, 1);
+  const lo = half + scale * 4000, hi = top - scale * 2000;
+  const smooth = (x: number) => x * x * (3 - 2 * x);
+  const at = (z: number) => {
+    if (z < base || z >= top) return 0;
+    const x = (z - base) / (half - base);
+    if (x < 1) return 0.5 * x * (1.5 - 0.5 * x);
+    if (z < lo) return 0.5 + 0.5 * smooth((z - half) / (lo - half));
+    if (z < hi) return 1;
+    return smooth((top - z) / (top - hi));
+  };
+  return { at, lo, hi };
+}
+
+/** The share of the peak speed that the updraft has at cloud base, or null when the cloud
+ * base is not known or there is no updraft there. */
 export function cloudBaseShare(cfg: any, cloudBaseM?: number): number | null {
-  const s = cfg.storm, base = s.base ?? 0;
-  if (!(s.w_max > 0) || cloudBaseM == null || !(cloudBaseM > base && cloudBaseM < s.top)) return null;
-  return Math.sin((Math.PI * (cloudBaseM - base)) / (s.top - base));
+  return (cloudBaseM != null && updraftProfile(cfg, cloudBaseM)?.at(cloudBaseM)) || null;
 }
 
 /** Peak updraft speed of the new cell at model time `t` s, m/s (sim_core::KinematicStorm::w_peak_new_cell). */
@@ -233,14 +252,19 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
   const atBase: { x: number; y: number; text: string }[] = [];
   live.forEach((r, k) => {
     const s = r.cfg.storm, base = s.base ?? 0, peak = wPeak(r.cfg, tNow);
-    if (!(s.w_max > 0)) return;
+    const shape = updraftProfile(r.cfg, r.cloudBaseM);
+    if (!shape) return;
     const colour = rgb(k === 0 ? p.accent : p.secondary);
     ctx.strokeStyle = colour;
     ctx.lineWidth = 2;
     ctx.setLineDash(k === 0 ? [] : [5, 4]);
+    const zPeak = (shape.lo + shape.hi) / 2;
     const curve = (top: number) => {
       ctx.beginPath();
-      for (let i = 0; i <= 60; i++) ctx.lineTo(px(top * Math.sin((Math.PI * i) / 60)), py(base + ((s.top - base) * i) / 60));
+      for (let i = 0; i <= 120; i++) {
+        const z = base + ((s.top - base) * i) / 120;
+        ctx.lineTo(px(top * shape.at(z)), py(z));
+      }
       ctx.stroke();
     };
     curve(peak);
@@ -249,12 +273,11 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
       ctx.lineWidth = 1;
       curve(fresh);
       ctx.setLineDash([]);
-      dot(px(fresh), py((base + s.top) / 2), colour);
-      label(`new cell ${ms(fresh)}`, px(fresh), py((base + s.top) / 2) + 22);
+      dot(px(fresh), py(zPeak), colour);
+      label(`new cell ${ms(fresh)}`, px(fresh), py(zPeak) + 22);
     }
     ctx.setLineDash([]);
     const name = two ? `${NAMES[k]} ` : "";
-    const zPeak = (base + s.top) / 2;
     dot(px(peak), py(zPeak), colour);
     // A above its peak, B below: they can be close.
     label(`${name}${ms(peak)}`, px(peak), py(zPeak) + (k === 0 ? -8 : 14));
