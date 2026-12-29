@@ -42,7 +42,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   "v1-texas-narrow": {
     label: "Narrow updraft",
-    note: "Typical speed, but a radius of 1 km instead of 1.5 km: close to the width measured inside West Texas clouds.",
+    note: "Typical speed, but a radius of 1 km instead of 1.5 km: close to the width measured inside Texas clouds.",
     compare: [{ id: "v1-texas", why: "typical updraft" }],
   },
   "v1-texas-growing": {
@@ -147,29 +147,29 @@ export function relWords(x: number, y: number, motion: [number, number]): string
   return `${words}${words.endsWith("behind") ? "" : " of"} the updraft`;
 }
 
-/** The drone's motion in words: `short` for the labels on the views, `long` for the Flare
- * panel, with where the burn ends relative to the updraft. */
+/** The drone's motion in words: `short` for the labels on the views, `long` for the toggle's
+ * tooltip, with where the burn ends relative to the updraft. */
 export function droneWords(cfg: any): { short: string; long: string } {
   const how = droneOf(cfg), m = stormMotion(cfg), sp = Math.hypot(m[0], m[1]);
   const burn = cfg.source.burn_duration as number;
   const mins = `${(burn / 60).toFixed(1).replace(/\.0$/, "")} min`;
   const [x, y] = cfg.source.position;
-  if (sp < 0.05 && how === "hold") return { short: "holds its position; the storm is not moving", long: `The storm is not moving, and the drone holds its position for the ${mins} burn.` };
+  if (sp < 0.05 && how === "hold") return { short: "stationary, and so is the storm", long: `The storm is not moving, and the drone holds its position for the ${mins} burn.` };
   const track = `${kt(sp)} kt toward ${compass(m[0], m[1])}`;
   if (how === "storm")
     return {
-      short: "flies with the storm",
+      short: "following the storm",
       long: `The drone flies ${track}, as the storm does, so the flare burns ${relWords(x, y, m)} for the whole ${mins}. That is ${km1(sp * burn)} over the ground.`,
     };
   const v = droneVelocity(cfg);
   const end = relWords(x + (v[0] - m[0]) * burn, y + (v[1] - m[1]) * burn, m);
   if (how === "hold")
     return {
-      short: "holds its position; the storm moves past",
+      short: "stationary",
       long: `The drone stays over one spot on the ground while the storm moves ${track}. The flare starts ${relWords(x, y, m)} and ends the ${mins} burn ${end}.`,
     };
   return {
-    short: `flies ${kt(Math.hypot(v[0], v[1]))} kt toward ${compass(v[0], v[1])}`,
+    short: `flying ${kt(Math.hypot(v[0], v[1]))} kt toward ${compass(v[0], v[1])}`,
     long: `The drone flies ${kt(Math.hypot(v[0], v[1]))} kt toward ${compass(v[0], v[1])}; the storm moves ${track}. The flare starts ${relWords(x, y, m)} and ends the ${mins} burn ${end}.`,
   };
 }
