@@ -149,18 +149,9 @@ The research view's scenarios. Updraft speed and radius, the wind, and the storm
 **No preferred side.** Until #61 the scenarios used the averaged directions too. That wind turns with height, so the air at cloud base arrived 53° to the right of the track, and the release map favoured the right. That was one averaged wind, not a property of storms:
 
 - **The model has no side of its own.** At cloud base, for the typical storm, 38 % of the map's delivery lies left of the track and 38 % right. With the averaged directions it was 2 and 86 %, and with their turning reversed 86 and 2 % (squares on the track line are not counted).
-- **The side changes from day to day.** `scripts/inflow_side.py` on the summer evenings of 2026 (June to August, 00 UTC) at seven radiosonde stations in and near Texas, where the engine's CAPE is at least 1000 J/kg, with the storm moving with the 700 mb wind as Texas cells did (`riggio1983hiplex`):
+- **The side changes from day to day, and with the season** (Real evenings, below): from the right on 43 % of summer evenings and the left on 34 %, but 61 and 15 % in April and May. Until #62 this section rested on the summer of 2026 alone (41 and 39 %) and said that storms have no preferred side. That holds roughly for summer and not for spring.
 
-| Side of the track the cloud-base air comes from | Share of 326 soundings |
-|---|---|
-| Right (20 to 160°) | 41 % |
-| Left (20 to 160°) | 39 % |
-| Ahead (within 20°) | 10 % |
-| Behind (within 20°) | 9 % |
-
-By station the right has 19 % (Amarillo) to 56 % (Santa Teresa, 9 soundings) and the left 21 % (Fort Worth) to 69 % (Amarillo). One summer, and these are stormy environments, not observed storms.
-
-What generalizes is to light the flare on the side the low-level air comes from, seen from the moving storm. The page marks it on the top view and the release map ("inflow"), from each run's own wind and motion. In the scenarios it is ahead of the storm, because the storm moves with the 700 mb wind and the wind is weaker below. That is a property of this simplified wind too: the inflow came from ahead on only 10 % of the evenings.
+What generalizes is to light the flare on the side the low-level air comes from, seen from the moving storm. The page marks it on the top view and the release map ("inflow"), from each run's own wind and motion. In the scenarios it is ahead of the storm, because the storm moves with the 700 mb wind and the wind is weaker below. That is a property of this simplified wind too: the inflow comes from within 20° of straight ahead on 16 % of summer evenings.
 
 **What the examples say** (20 000 particles, ice flare, share of the flare that reaches the seeding band by 30 min, and the median time of what arrives):
 
@@ -179,6 +170,47 @@ What generalizes is to light the flare on the side the low-level air comes from,
 **What decides these shares.** The air at cloud base reaches the storm at only 0.9 m/s, so a flare flown at the updraft's edge drifts in slowly and part of it is still on its way up at 30 min. A stationary drone lets the storm pass over it at 5 m/s and the flare burns through the core, so it delivers more in the slow, narrow and typical storms. Lit under the axis and flown with the storm, the typical storm delivers all of it. Until #61, with the turning wind and the flare on the inflow side, following gave 100, 95, 100, 96 and 47 % for the first five and holding 45, 29, 67, 28 and 1 %: holding was worse because the storm did not pass over the flare.
 
 **Before the shielding (#60)** the wind blew through the updraft untouched, and slow or narrow updrafts lost the plume out of the far side. In the CM1 run with the averaged wind every flare lit within one radius of the axis at cloud base was lifted, but its updraft was stronger (6.7 m/s at cloud base, 30 m/s and more aloft). So the shares of the weak and growing storms may be too low.
+
+## Real evenings (the release map's "Real summers" and "Real springs")
+
+The scenarios' wind blows in one direction. `viewer/src/texas-evenings.json`, written by `scripts/inflow_side.py --evenings`, holds the winds of real evenings to light the flare in instead.
+
+- **Soundings.** The 00 UTC radiosondes of seven stations in and near Texas, 1996 to 2026 ([IGRA v2](https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive)): Fort Worth, Brownsville, Corpus Christi, Del Rio, Midland, Amarillo and Santa Teresa. Kept where the engine's CAPE is at least 1000 J/kg. These are environments that support storms, not observed storms.
+- **Storm motion.** The 700 mb wind, as Texas cells moved in summer (`riggio1983hiplex`). With the 0–6 km mean wind instead, the shares below move by at most 7 points (June to August, and April and May). Evenings with a motion or an inflow below 1 m/s have no defined side and are left out (about 10 % in summer).
+
+| Side of the track the cloud-base air comes from | Summer (June to September, 9,873) | Spring (April and May, 3,509) |
+|---|---|---|
+| Right (20 to 160°) | 43 % | 61 % |
+| Left (20 to 160°) | 34 % | 15 % |
+| Ahead (within 20°) | 16 % | 21 % |
+| Behind (within 20°) | 7 % | 4 % |
+| Shear from cloud base to 4.5 km above it over 0.003 s⁻¹ | 13 % | 64 % |
+
+With no preferred side the four rows would be 39, 39, 11 and 11 %.
+
+**The map.** 24 evenings per season, evenly spaced along the sorted inflow angle, each turned so that its storm moves the way the page's does, with cloud base at the page's updraft floor. The storm's temperatures, updraft and size stay the scenario's. The map is the mean over the evenings. Against the mean of 108 summer evenings, 24 picked this way differ by 2 points rms and by about 9 in the worst square.
+
+**What changes the answer most.** `scripts/realism.py`: the typical storm's flare lit just below cloud base under the core, flown with the storm, over the 24 summer evenings, one change at a time. Mean share that reaches the seeding band by 30 min, and the 2nd lowest and 2nd highest evening:
+
+| Change | Mean | Range | Basis of the change |
+|---|---|---|---|
+| None (in the scenario's own wind: 100 %) | 48 % | 0 to 100 % | |
+| Peak 6.4 / 17.3 m/s | 28 / 93 % | 0 to 98 / 67 to 100 % | Weak and strong scenarios (`tdwr1977hiplex`) |
+| Air rises at half the peak speed | 8 % | 0 to 48 % | A thermal rises at about half its highest updraft speed (`damiani2005horizontal`, from the authors' earlier study) |
+| A single 4.4 min pulse | 0 % | 0 to 0 % | Median time an updraft near Houston stays above 3 m/s (`mckeown2026drafts`, a preprint) |
+| Radius 0.6 / 1.0 km | 35 / 59 % | 0 to 99 / 0 to 100 % | Texas updrafts, above |
+| Cell of 53 min, lit at 13 min / of 35 min, lit at birth | 43 / 20 % | 0 to 100 / 0 to 93 % | 35 min: cold clusters (`riggio1983hiplex`). 53 min: median echo life of cells near Houston on days with onshore wind (Mise et al. 2026, J. Atmos. Sci.; not in Oracle) |
+| Downdraft 1.16 km away, as large and fast as the updraft | 38 % | 0 to 99 % | Median distance (`mckeown2026drafts`); no side is measured |
+| Mixing ÷ 5 / × 4 | 51 / 38 % | 0 to 100 / 0 to 89 % | Unsourced range |
+| Lit 1 km out: inflow side / ahead / away from the inflow | 48 / 13 / 1 % | 0 to 99 / 0 to 53 / 0 to 2 % | |
+| Stationary drone: under the core / 1 km ahead | 22 / 29 % | 0 to 71 / 0 to 86 % | |
+
+- **Knowing the inflow side matters as much as anything about the storm.** One kilometre out on that side costs nothing; one kilometre straight ahead costs three quarters of the delivery.
+- **A stationary drone does worse on real evenings** (22 to 29 % against 48 %). In the scenarios' one-direction wind it did as well or better, because the storm passed straight over it.
+- **The steady updraft is the weakest assumption left.** The peak speeds were measured at one moment, and the model moves the air at that speed for 30 min. Real updrafts come as short pulses, and the air in them rises more slowly than their peak. In `huston1991seeded` a tracer released at cloud base took 8 to 11 min to reach −4 °C, about twice what a steady model gave; the authors explain it by material that overshot and came back down. The half-speed row is a bound, not a result: it also halves the speed that shields the updraft from the wind. How pulses follow each other is not measured in any source in Oracle.
+- **Spring is outside what the model can say.** On 64 % of those evenings the shear exceeds the 0.003 s⁻¹ at which updrafts lean (`damiani2005horizontal`); the model's stays upright and loses the plume to the wind. Its 18 % under the core in spring is probably too low.
+
+**Considered and left out.** Entraining CAPE ([Peters et al. 2023](https://arxiv.org/abs/2301.04712)) derives updraft width and speed from the storm-relative inflow. It is meant for moderate to strong shear and the authors call it less accurate for weak, strongly entraining convection, which is what these scenarios are. Dilution by outside air (9 to 18 %, `lebel2023wake`) lowers the concentration in the core more than the share that arrives.
 
 ## Storm life cycle (`storm.lifecycle`, examples `v1-wk82-lifecycle` and `sweep-v1-wk82-lifecycle`)
 

@@ -21,6 +21,7 @@ import v1Maf20250804Hrrr from "../../examples/v1-maf-20250804-hrrr.json?raw";
 import { Orbit, Renderer } from "./render";
 import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
+import { isSeason, type MapWind } from "./evenings";
 import { ReleaseMap } from "./releasemap";
 import { PlanBox } from "./planbox";
 import { SCENARIOS, describe, droneOf, droneVelocity, droneWords, flareOf, inflowSide, renderTable, updraftFloor, withDrone, withFlare, type DroneMotion, type FlareKind } from "./scenarios";
@@ -1027,6 +1028,7 @@ async function main() {
     scrubLabel(requested);
   }
   transportLabel();
+  if (isSeason(params.get("wind"))) releaseMap.setWind(params.get("wind") as MapWind);
   if (params.get("view") === "map") setMode("map");
 
   // Benchmark: skip to the end of the burn untimed, then play `?steps=N` steps per update

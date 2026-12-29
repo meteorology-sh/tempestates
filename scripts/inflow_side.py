@@ -1,22 +1,37 @@
 #!/usr/bin/env python3
 """From which side of a storm does its low-level air come, over many soundings?
 
-    python3 scripts/inflow_side.py <USM000NNNNN-data.txt> [more files] [--months 6,7,8] [--hour 0] [--min-cape 1000]
+    python3 scripts/inflow_side.py <USM000NNNNN-data.txt> [more files] [--months 6,7,8] [--hour 0] [--from-year 1996] [--min-cape 1000]
+    python3 scripts/inflow_side.py <files> --evenings viewer/src/texas-evenings.json
 
-Reads IGRA v2 radiosonde files (data-prep's input; the files are at
-https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/access/data-y2d/) and
+Reads IGRA v2 radiosonde files (data-prep's input; the full records are at
+https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/access/data-por/) and
 keeps the soundings whose engine CAPE is at least --min-cape. The storm is taken to move with
 the 700 hPa wind, as Texas cells did (riggio1983hiplex). The inflow is the wind at the
 engine's cloud base minus that motion. Prints the share of soundings by the side of the track
-it comes from. Build data-prep first: cargo build --release -p data-prep
+it comes from.
+
+--evenings writes the release map's "real evenings": for spring (April, May) and summer (June
+to September), how often the inflow comes from each of 16 directions around the track, how often
+the wind shear from cloud base to 4.5 km above it exceeds LEAN_SHEAR, and SAMPLE evenings picked evenly along the sorted inflow angle. Their winds are given along and
+to the left of the storm's motion, at heights from cloud base, so the page can put them
+around any storm. Build data-prep first: cargo build --release -p data-prep
 """
 import argparse
+import json
 import math
 import os
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MISSING = -8000
+SEASONS = {"spring": (4, 5), "summer": (6, 7, 8, 9)}
+DIRECTIONS = 16
+SAMPLE = 24
+# Shear above which updrafts lean, 1/s (damiani2005horizontal); the engine's stays upright.
+LEAN_SHEAR = 0.003
+# Heights of the evenings' winds, m from cloud base.
+HEIGHTS = [-1500, -1000, -500, 0, 500, 1000, 1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000]
 
 
 def soundings(path):
@@ -47,53 +62,120 @@ def wind(levels, column, at):
     return None
 
 
+def evenings(path, hour, months, from_year, min_cape):
+    """The storm-supporting soundings of a file: time, angle of the inflow side from the track
+    (degrees, positive to the left), storm motion, wind at a height above cloud base."""
+    prep = os.path.join(ROOT, "target", "release", "data-prep")
+    listed = subprocess.run([prep, "igra2-list", path, "--hour", hour, "--months", months], capture_output=True, text=True, check=True).stdout
+    base = {}
+    for row in (line.split() for line in listed.splitlines()[1:]):
+        try:
+            if float(row[5]) >= min_cape and int(row[0][:4]) >= from_year:
+                base[row[0]] = float(row[4])
+        except (IndexError, ValueError):
+            pass
+    for t, levels in soundings(path):
+        ground = next((v[1] for v in levels if v[1] > MISSING), None)
+        if t not in base or ground is None:
+            continue
+        floor = ground + base[t]
+        low, move = wind(levels, 1, floor), wind(levels, 0, 70000)
+        if not low or not move:
+            continue
+        # From the updraft toward the side the air comes from.
+        side = (move[0] - low[0], move[1] - low[1])
+        if math.hypot(*move) < 1 or math.hypot(*side) < 1:
+            continue
+        angle = math.degrees(math.atan2(move[0] * side[1] - move[1] * side[0], move[0] * side[0] + move[1] * side[1]))
+        yield t, angle, move, lambda z, levels=levels, floor=floor: wind(levels, 1, floor + z)
+
+
+def write_evenings(files, out, hour, from_year, min_cape):
+    doc = {
+        "source": "IGRA v2 radiosondes, 00 UTC; scripts/inflow_side.py",
+        "stations": sorted(os.path.basename(p).split("-")[0] for p in files),
+        "min_cape_j_kg": min_cape,
+        "years": [9999, 0],
+        "seasons": {},
+    }
+    for season, months in SEASONS.items():
+        rows = []
+        for path in files:
+            station = os.path.basename(path).split("-")[0]
+            for t, angle, move, at in evenings(path, hour, ",".join(map(str, months)), from_year, min_cape):
+                rows.append((angle, station, t, move, at))
+                doc["years"] = [min(doc["years"][0], int(t[:4])), max(doc["years"][1], int(t[:4]))]
+        rows.sort(key=lambda r: r[:3])
+        rose = [0] * DIRECTIONS
+        ends = [(r[4](0), r[4](4500)) for r in rows]
+        shear = [math.dist(a, b) / 4500 for a, b in ends if a and b]
+        for r in rows:
+            rose[round(r[0] / 360 * DIRECTIONS) % DIRECTIONS] += 1
+        picked = []
+        for k in range(SAMPLE):
+            i = int((k + 0.5) * len(rows) / SAMPLE)
+            # The nearest sounding in angle that reaches high enough.
+            for i in sorted(range(max(0, i - 50), min(len(rows), i + 50)), key=lambda j: abs(j - i)):
+                angle, station, t, move, at = rows[i]
+                levels = [(z, at(z)) for z in HEIGHTS]
+                if all(w for z, w in levels if 0 <= z <= 10000):
+                    break
+            else:
+                raise SystemExit(f"{season}: no complete sounding near rank {i}")
+            speed = math.hypot(*move)
+            e = (move[0] / speed, move[1] / speed)
+            picked.append(
+                {
+                    "station": station,
+                    "time": t,
+                    "motion_m_s": round(speed, 2),
+                    # height from cloud base, wind along the storm's motion, wind to its left
+                    "wind": [[z, round(w[0] * e[0] + w[1] * e[1], 2), round(-w[0] * e[1] + w[1] * e[0], 2)] for z, w in levels if w],
+                }
+            )
+        # rose[k]: soundings whose inflow comes from k / 16 of a turn to the left of the track.
+        doc["seasons"][season] = {"months": list(months), "soundings": len(rows), "sides": sides([r[0] for r in rows]), "rose": rose, "leaning": round(sum(s > LEAN_SHEAR for s in shear) / len(shear), 3), "evenings": picked}
+        report(season, [r[0] for r in rows])
+    with open(out, "w") as f:
+        f.write(json.dumps(doc, separators=(",", ":")).replace('{"station"', '\n{"station"') + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+")
     ap.add_argument("--months", default="6,7,8")
     ap.add_argument("--hour", default="0")
+    ap.add_argument("--from-year", type=int, default=1996)
     ap.add_argument("--min-cape", type=float, default=1000.0)
+    ap.add_argument("--evenings", metavar="OUT")
     a = ap.parse_args()
-    prep = os.path.join(ROOT, "target", "release", "data-prep")
+    if a.evenings:
+        return write_evenings(sorted(a.files), a.evenings, a.hour, a.from_year, a.min_cape)
     every = []
     for path in a.files:
-        listed = subprocess.run([prep, "igra2-list", path, "--hour", a.hour, "--months", a.months], capture_output=True, text=True, check=True).stdout
-        base = {}
-        for row in (line.split() for line in listed.splitlines()[1:]):
-            try:
-                if float(row[5]) >= a.min_cape:
-                    base[row[0]] = float(row[4])
-            except (IndexError, ValueError):
-                pass
-        angles = []
-        for t, levels in soundings(path):
-            ground = next((v[1] for v in levels if v[1] > MISSING), None)
-            if t not in base or ground is None:
-                continue
-            low, move = wind(levels, 1, ground + base[t]), wind(levels, 0, 70000)
-            if not low or not move:
-                continue
-            # From the updraft toward the side the air comes from.
-            side = (move[0] - low[0], move[1] - low[1])
-            if math.hypot(*move) < 1 or math.hypot(*side) < 1:
-                continue
-            # Degrees to the left of the track; negative to the right.
-            angles.append(math.degrees(math.atan2(move[0] * side[1] - move[1] * side[0], move[0] * side[0] + move[1] * side[1])))
+        angles = [e[1] for e in evenings(path, a.hour, a.months, a.from_year, a.min_cape)]
         every += angles
         report(os.path.basename(path).split("-")[0], angles)
     report("all", every)
 
 
-def report(name, angles):
+def sides(angles):
+    """Share of the angles on each side of the track; ahead and behind are within 20 degrees."""
     n = len(angles)
-    if not n:
+    count = {
+        "right": sum(-160 < d < -20 for d in angles),
+        "left": sum(20 < d < 160 for d in angles),
+        "ahead": sum(abs(d) <= 20 for d in angles),
+        "behind": sum(abs(d) >= 160 for d in angles),
+    }
+    return {k: round(v / n, 3) for k, v in count.items()}
+
+
+def report(name, angles):
+    if not angles:
         print(f"{name:12} no soundings")
         return
-    share = lambda keep: f"{100 * sum(map(keep, angles)) / n:3.0f} %"
-    print(
-        f"{name:12} {n:4} soundings  right {share(lambda d: -160 < d < -20)}  left {share(lambda d: 20 < d < 160)}"
-        f"  ahead {share(lambda d: abs(d) <= 20)}  behind {share(lambda d: abs(d) >= 160)}"
-    )
+    print(f"{name:12} {len(angles):4} soundings  " + "  ".join(f"{k} {100 * v:3.0f} %" for k, v in sides(angles).items()))
 
 
 if __name__ == "__main__":

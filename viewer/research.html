@@ -282,8 +282,20 @@
             </section>
 
             <section class="panel p-4">
-              <p class="t-subheading text-secondary">Height from the updraft floor</p>
-              <div id="map-heights" role="tablist" class="tabs tabs-box tabs-sm mt-2" aria-label="Release height"></div>
+              <p class="t-subheading text-secondary">Wind</p>
+              <div id="map-wind" role="tablist" class="tabs tabs-box tabs-sm mt-2" aria-label="Wind">
+                <button data-wind="own" class="tab" role="tab">This storm</button>
+                <button data-wind="summer" class="tab" role="tab">Real summers</button>
+                <button data-wind="spring" class="tab" role="tab">Real springs</button>
+              </div>
+              <p id="map-wind-note" class="mt-2 text-xs text-ink-muted"></p>
+            </section>
+
+            <section class="panel p-4">
+              <div id="map-height-box">
+                <p class="t-subheading text-secondary">Height from the updraft floor</p>
+                <div id="map-heights" role="tablist" class="tabs tabs-box tabs-sm mt-2" aria-label="Release height"></div>
+              </div>
               <label class="mt-3 block">
                 <span class="t-label text-ink-faint">Colour</span>
                 <select id="map-show" class="select select-sm mt-1 w-full" aria-label="Colour"></select>

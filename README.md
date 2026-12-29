@@ -77,7 +77,7 @@ The time slider seeks: going back re-runs from t = 0, so the state at a time is 
 
 **URL parameters** open the operator page with `?case=maf-20250804&run=1&advanced=1`, and a research view (`research.html`) directly:
 - `research.html?example=v1-texas&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-texas-dying` to show a second run beside it (same camera, one colour scale), and `&flare=salt` for the salt flare.
-- `research.html?view=map&example=v1-texas-weak`: the **Release map** of a storm: every release point around the updraft, for the chosen flare.
+- `research.html?view=map&example=v1-texas-weak`: the **Release map** of a storm: every release point around the updraft, for the chosen flare. Add `&wind=summer` or `&wind=spring` for the average over real Texas evenings.
 - `research.html?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/research/BUDGET.md`).
 
 ### Command line
@@ -166,7 +166,7 @@ tools/cm1/setup.sh ~/cm1-build                                         # fetch, 
 | `crates/data-prep` | Offline: observed IGRA v2 radiosonde soundings and HRRR model columns into configurations and operator cases, with checks. Fixtures: one Midland sounding and two HRRR columns |
 | `viewer/` | Vite + TypeScript front end: the operator page (`index.html`) and the research view (`research.html`: 3D plume (WebGL2), response-map views (plan, slice, spread, side by side), and the dose-field view). The engine runs in a Web Worker |
 | `examples/` | Operator cases (`cases/`), run, sweep, and dose configurations (JSON), the example maps, and the example dose field |
-| `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor, the inflow side over many soundings |
+| `scripts/` | WebAssembly builds, native/WASM golden checks, the browser check, benchmarks, the Weisman–Klemp sounding generator, the HRRR column extractor, the inflow side over many soundings, the ranking of what changes delivery |
 | `tools/cm1/` | Cloud-resolving check: CM1 r21.1 with parcels released on the response-map lattice, ranked as tempestates ranks, and compared with tempestates matched to the CM1 storm (needs `gfortran`; see its README). Summaries of the Midland runs in `results/` |
 | `docs/` | See below |
 
