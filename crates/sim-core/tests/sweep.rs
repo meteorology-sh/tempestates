@@ -1,7 +1,7 @@
 //! Release-position response map (WP 4): grid, members, statistics, and the severe screen.
 
 use sim_core::{
-    sweep::{Axis, Perturbations, SevereScreen, METRICS},
+    sweep::{Axis, Perturbations, SevereScreen, WindCase, METRICS},
     Config, SweepJob, SweepSpec,
 };
 
@@ -31,6 +31,7 @@ fn tiny(base: &str) -> SweepSpec {
             count: 1,
         },
         members: 2,
+        winds: vec![],
         perturb: Perturbations::default(),
         severe_screen: None,
         cloud_age_s: None,
@@ -458,4 +459,37 @@ fn a_map_computed_in_steps_equals_the_whole_sweep() {
         assert_eq!(job.progress(), 1.0);
         assert_eq!(job.map().unwrap(), &whole, "step {step}");
     }
+}
+
+#[test]
+fn each_member_runs_in_its_own_wind() {
+    let mut spec = tiny(V1);
+    let level = |z, u, v| sim_core::config::WindLevel { z, u, v };
+    let case = |u: f64, motion| WindCase {
+        wind: vec![level(0.0, u, 1.0), level(8000.0, 3.0 * u, -2.0)],
+        motion,
+    };
+    spec.winds = vec![case(2.0, [3.0, 1.0]), case(-4.0, [-5.0, 2.0])];
+    // A drone that follows the storm follows each case's storm.
+    let [u, v] = spec.base.storm.motion;
+    spec.base.source.platform_velocity = [u, v, 0.0];
+    for m in 0..2 {
+        let c = spec.member_config(m);
+        assert_eq!(c.wind, spec.winds[m].wind);
+        assert_eq!(c.storm.motion, spec.winds[m].motion);
+        let [mu, mv] = spec.winds[m].motion;
+        assert_eq!(c.source.platform_velocity, [mu, mv, 0.0]);
+        assert_eq!(c.storm.w_max, spec.base.storm.w_max);
+    }
+    // A stationary drone stays stationary.
+    spec.base.source.platform_velocity = [0.0; 3];
+    assert_eq!(spec.member_config(1).source.platform_velocity, [0.0; 3]);
+    // The map's runs use those winds, and the spec survives a round trip.
+    let again = SweepSpec::from_json(&serde_json::to_string(&spec).unwrap()).unwrap();
+    assert_eq!(again, spec);
+    assert_eq!(spec.run_config(1, 1).wind, spec.winds[1].wind);
+    assert!(spec.run_all().unwrap().spread.contains("spec.winds"));
+    // A wind that no member would use is an error, not a silent omission.
+    spec.members = 1;
+    assert!(spec.validate().is_err());
 }

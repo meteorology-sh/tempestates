@@ -5,12 +5,15 @@
 import { palette, rampAt, rampCss, rgb } from "./palette";
 import type { JobKind } from "./simprotocol";
 import { inflowSide, relWords, updraftFloor } from "./scenarios";
+import { eveningCount, inflowRose, isSeason, seasonWords, windCases, type MapWind } from "./evenings";
 
 /** Grid: 13 × 13 points around the updraft, at three heights: 1 km apart, or 500 m around an
  * updraft of up to 1 km radius that is the storm's only draft. */
 export const MAP_COUNT = 13;
 export const mapHalfM = (cfg: any) => (cfg.storm.updraft_radius <= 1000 && !cfg.storm.new_cell && !cfg.storm.downdraft ? 3000 : 6000);
 export const MAP_PARTICLES = 400;
+/** Particles per evening, and one height: the average over evenings needs fewer of each. */
+const EVENING_PARTICLES = 100;
 const LOWEST_M = 200;
 
 export interface MapResult {
@@ -18,6 +21,8 @@ export interface MapResult {
   y: number[];
   z: number[];
   metrics: Record<string, { mean: (number | null)[]; min: (number | null)[]; max: (number | null)[] }>;
+  /** Every member's value of the delivery objectives: name, point, member. */
+  member_values?: Record<string, (number | null)[][]>;
 }
 
 type Show = { id: string; metric: string; label: string; desc: string; unit: "%" | "min"; higherIsBetter: boolean };
@@ -49,13 +54,26 @@ const fmtVal = (s: Show, v: number | null) => (v == null ? "—" : s.unit === "%
 
 /** The sweep spec of the map for a run configuration. Heights run from 200 m to cloud base
  * (or the updraft base, when it is higher). Base storm only: one run per point, the storm
- * the plume view shows. */
-export function mapSpec(cfg: any, cloudBaseM: number): any {
+ * the plume view shows. With a season, the flare is lit at the updraft floor in the wind of
+ * each of its evenings instead, one member per evening. */
+export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): any {
   const base = structuredClone(cfg);
   base.particles = MAP_PARTICLES;
   const top = Math.max(Number.isFinite(cloudBaseM) && cloudBaseM > 0 ? cloudBaseM : 1000, cfg.storm.base ?? 0);
   const stop = Math.max(LOWEST_M + 100, Math.round(top / 50) * 50);
   const half = mapHalfM(cfg);
+  if (isSeason(wind)) {
+    base.particles = EVENING_PARTICLES;
+    const floor = updraftFloor(cfg, cloudBaseM);
+    return {
+      base,
+      x: { start: -half, stop: half, count: MAP_COUNT },
+      y: { start: -half, stop: half, count: MAP_COUNT },
+      z: { start: Math.max(LOWEST_M, floor - 10), stop: Math.max(LOWEST_M, floor - 10), count: 1 },
+      members: eveningCount(wind),
+      winds: windCases(wind, base.storm.motion, floor),
+    };
+  }
   return {
     base,
     x: { start: -half, stop: half, count: MAP_COUNT },
@@ -87,6 +105,7 @@ export class ReleaseMap {
   private visible = false;
   private iz = 0;
   private show = "share";
+  private wind: MapWind = "own";
   private selected: Cell | null = null;
   private hover: Cell | null = null;
   private layout: { x0: number; y0: number; c: number; sy0: number; sh: number; left: number; right: number } | null = null;
@@ -123,7 +142,32 @@ export class ReleaseMap {
       const f = this.flareCell();
       if (f) this.select(f.ix, f.iy, f.iz);
     });
+    for (const b of document.querySelectorAll<HTMLElement>("#map-wind [data-wind]"))
+      b.addEventListener("click", () => this.setWind(b.dataset.wind as MapWind));
+    this.windControls();
     new ResizeObserver(() => this.draw()).observe(canvas);
+  }
+
+  /** The storm's own wind, or the average over a season's real evenings. */
+  setWind(w: MapWind) {
+    if (w === this.wind) return;
+    if (this.computing) {
+      this.deps.cancelJobs();
+      this.computing = false;
+    }
+    this.wind = w;
+    this.windControls();
+    void this.update();
+  }
+
+  private windControls() {
+    for (const b of document.querySelectorAll<HTMLElement>("#map-wind [data-wind]")) {
+      const on = b.dataset.wind === this.wind;
+      b.classList.toggle("tab-active", on);
+      b.setAttribute("aria-selected", String(on));
+    }
+    this.$("map-wind-note").textContent = isSeason(this.wind) ? `${seasonWords(this.wind)} Plume 3D keeps the storm's own wind.` : "One direction at every height in the Texas storms; the day's wind in a real sounding.";
+    this.$("map-height-box").hidden = isSeason(this.wind);
   }
 
   /** The map's result, for checks. */
@@ -133,7 +177,7 @@ export class ReleaseMap {
 
   get spec(): any {
     const cur = this.deps.current();
-    return cur ? mapSpec(cur.cfg, cur.cloudBase) : null;
+    return cur ? mapSpec(cur.cfg, cur.cloudBase, this.wind) : null;
   }
 
   setVisible(on: boolean) {
@@ -153,7 +197,7 @@ export class ReleaseMap {
     if (!this.visible) return;
     const cur = this.deps.current();
     if (!cur) return;
-    const spec = mapSpec(cur.cfg, cur.cloudBase);
+    const spec = mapSpec(cur.cfg, cur.cloudBase, this.wind);
     // The release point does not change the map; the rest of the configuration does.
     const keyCfg = structuredClone(spec);
     keyCfg.base.source.position = [0, 0, 0];
@@ -169,6 +213,7 @@ export class ReleaseMap {
     const hit = this.cache.get(key);
     if (hit) return this.setMap(hit);
     this.map = null;
+    this.iz = 0;
     this.computing = true;
     this.progress(0);
     try {
@@ -214,12 +259,13 @@ export class ReleaseMap {
     const bar = this.$<HTMLProgressElement>("map-progress");
     bar.hidden = false;
     bar.value = share;
-    this.$("map-status").textContent = `Lighting the flare at ${MAP_COUNT * MAP_COUNT * 3} points: ${Math.round(share * 100)} %`;
+    this.$("map-status").textContent = `Lighting the flare at ${isSeason(this.wind) ? `${MAP_COUNT * MAP_COUNT} points on ${eveningCount(this.wind)} evenings` : `${MAP_COUNT * MAP_COUNT * 3} points`}: ${Math.round(share * 100)} %`;
     this.draw();
   }
 
   private shows(): Show[] {
-    return this.cfg ? showsFor(this.cfg) : [];
+    // A time averaged over the evenings that have one would hide the others.
+    return this.cfg ? showsFor(this.cfg).filter((s) => !isSeason(this.wind) || s.unit === "%") : [];
   }
 
   private current(): Show {
@@ -350,7 +396,9 @@ export class ReleaseMap {
     const [main, second] = shows;
     set(1, fmtVal(main, this.value(main.metric, c.ix, c.iy, this.iz)), main.desc);
     const v2 = this.value(second.metric, c.ix, c.iy, this.iz);
-    set(2, fmtVal(second, v2), v2 == null && second.unit === "min" ? "less than half gets there" : second.desc);
+    const each = isSeason(this.wind) ? m.member_values?.[main.metric]?.[this.idx(c.ix, c.iy, this.iz)] : undefined;
+    if (each) set(2, `${each.filter((v) => (v ?? 0) >= 0.5).length} of ${each.length}`, "evenings when at least half does");
+    else set(2, fmtVal(second, v2), v2 == null && second.unit === "min" ? "less than half gets there" : second.desc);
     set(3, fmtVal(main, this.worst(c.ix, c.iy, this.iz)), "worst case if you miss by 1 km");
   }
 
@@ -370,7 +418,7 @@ export class ReleaseMap {
     // Top view rows run north up; the side view's columns line up with the top view's.
     const iy = m.y.length - 1 - Math.floor((py - L.y0) / L.c);
     if (iy >= 0 && iy < m.y.length && py >= L.y0) return { ix, iy };
-    if (py >= L.sy0 && py < L.sy0 + L.sh && ix >= L.left && ix <= L.right) {
+    if (L.sh > 0 && py >= L.sy0 && py < L.sy0 + L.sh && ix >= L.left && ix <= L.right) {
       const iz = m.z.length - 1 - Math.floor(((py - L.sy0) / L.sh) * m.z.length);
       return { ix, iy: this.selected?.iy ?? Math.floor(m.y.length / 2), iz };
     }
@@ -397,7 +445,7 @@ export class ReleaseMap {
     const m = this.map;
     const n = MAP_COUNT;
     // Top view (n × n), and under it the side view (3 rows) on the same eastings.
-    const sideRows = 3;
+    const sideRows = m && m.z.length === 1 ? 0 : 3;
     const c = Math.max(8, Math.floor(Math.min((w - 140) / n, (h - 150) / (n + sideRows * 1.4 + 2.2))));
     const x0 = Math.round((w - n * c) / 2), y0 = 34;
     const sy0 = y0 + n * c + Math.round(2.2 * c), sh = Math.round(sideRows * 1.4 * c);
@@ -503,11 +551,30 @@ export class ReleaseMap {
       const L = 1.4 * c, cx = x0 + n * c - 10 - L / 2, cy = y0 + n * c - 10 - L / 2;
       const [dx, dy] = [(u / sp) * (L / 2), -(v / sp) * (L / 2)];
       arrow(cx - dx, cy - dy, cx + dx, cy + dy);
-      const text = `storm moves ${Math.round(sp * 1.943844)} kt`;
+      const text = isSeason(this.wind) ? "storm" : `storm moves ${Math.round(sp * 1.943844)} kt`;
       ctx.font = font(10);
       label(text, cx - L / 2 - 8 - ctx.measureText(text).width, y0 + n * c - 8);
     }
-    const inflow = inflowSide(this.cfg, this.floor);
+    if (isSeason(this.wind)) {
+      // A ring: how often the low-level air comes from each direction.
+      const rose = inflowRose(this.wind, st.motion ?? [0, 0]);
+      const top = Math.max(...rose.map((r) => r.share));
+      const cx = x0 + (n * c) / 2, cy = y0 + (n * c) / 2, width = 0.5 * c, R = (n * c) / 2 - width / 2 - 3;
+      ctx.lineWidth = width;
+      const arc = (from: number, to: number, colourRgb: string) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, from, to);
+        ctx.strokeStyle = colourRgb;
+        ctx.stroke();
+      };
+      arc(0, 2 * Math.PI, rgb(p.ground));
+      for (const r of rose) arc(-r.angle - r.width / 2 + 0.008, -r.angle + r.width / 2 - 0.008, rgb(p.secondary, 0.12 + 0.88 * (r.share / top)));
+      const most = rose.reduce((a, b) => (b.share > a.share ? b : a));
+      const text = "inflow most often from here";
+      ctx.font = font(10);
+      label(text, cx + (R - width) * Math.cos(most.angle) - (Math.cos(most.angle) > 0 ? ctx.measureText(text).width : 0), cy - (R - width) * Math.sin(most.angle) + 4);
+    }
+    const inflow = isSeason(this.wind) ? null : inflowSide(this.cfg, this.floor);
     if (inflow) {
       const [ix, iy] = inflow.from;
       const R = ((n * c) / 2 - 6) / Math.max(Math.abs(ix), Math.abs(iy));
@@ -571,6 +638,10 @@ export class ReleaseMap {
     ctx.textAlign = "center";
     ctx.fillText("km north of the updraft", 0, 0);
     ctx.restore();
+    if (!sideRows) {
+      ctx.textAlign = "left";
+      return;
+    }
     // Side view through the selected square, centred under it: the same columns as the top view, and the heights of the map.
     const row = this.selected?.iy ?? half;
     const colX = (ix: number) => x0 + ix * c;

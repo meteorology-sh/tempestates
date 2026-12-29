@@ -36,6 +36,7 @@ fn thread_count_does_not_change_the_map() {
             count: 2,
         },
         members: 3,
+        winds: vec![],
         perturb: Perturbations {
             w_max: Some([0.8, 1.2]),
             ..Perturbations::default()

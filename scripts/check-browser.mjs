@@ -418,6 +418,20 @@ for (const [example, golden] of cases) {
     // Back to the best square for the open check below.
     await evalJs(`document.getElementById('map-pick-best').click()`);
   }
+  // Real evenings: one member per evening, each storm moving the way the page's does; the
+  // storm's own map is still there afterwards. The 24-evening map itself is not computed here.
+  let evenings = null;
+  if (sameMap) {
+    evenings = await evalJs(`(() => {
+      const M = window.__map; M.setWind('summer');
+      const s = M.spec, [u, v] = s.base.storm.motion, note = document.getElementById('map-wind-note').textContent;
+      const track = s.winds.every((w) => Math.abs(w.motion[0] * v - w.motion[1] * u) < 0.05 * Math.hypot(...w.motion) * Math.hypot(u, v) && w.motion[0] * u + w.motion[1] * v > 0);
+      M.setWind('own');
+      return JSON.stringify({ members: s.members, winds: s.winds.length, heights: s.z.count, track, note, back: !!M.result && !M.spec.winds });
+    })()`);
+    evenings = evenings && JSON.parse(evenings);
+  }
+  const eveningsOk = !!evenings && evenings.members === 24 && evenings.winds === 24 && evenings.heights === 1 && evenings.track && evenings.back && /soundings with storm-supporting air/.test(evenings.note);
   const n = file.x.length;
   const pk = picked?.sel ? picked.sel.ix + n * (picked.sel.iy + file.y.length * picked.sel.iz) : -1;
   const pickedOk = !!picked && picked.sel?.ix === 10 && picked.sel?.iy === n - 6 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, (at the updraft floor|[0-9,]+ m (below|above) the updraft floor)/.test(picked.where);
@@ -438,8 +452,8 @@ for (const [example, golden] of cases) {
     if (v != null && (bi < 0 || v > reach[bi] + 1e-12 || (Math.abs(v - reach[bi]) <= 1e-12 && d(i) < d(bi)))) bi = i;
   });
   const bestPos = [file.x[bi % nx], file.y[Math.floor(bi / nx) % ny], file.z[Math.floor(bi / (nx * ny))]];
-  const ok = !!sameSpec && !!sameMap && pickedOk && opened === JSON.stringify(bestPos);
-  console.log(`${ok ? "ok  " : "FAIL"} release map on ${threads} thread(s): spec ${sameSpec ? "matches" : "differs"}, map ${sameMap ? "matches the native file" : "differs"}, click picked ${picked ? `${JSON.stringify(picked.sel)} "${picked.where}" ${picked.v}` : "nothing"}, best point ${JSON.stringify(bestPos)} opened at ${opened}`);
+  const ok = !!sameSpec && !!sameMap && pickedOk && eveningsOk && opened === JSON.stringify(bestPos);
+  console.log(`${ok ? "ok  " : "FAIL"} release map on ${threads} thread(s): spec ${sameSpec ? "matches" : "differs"}, map ${sameMap ? "matches the native file" : "differs"}, click picked ${picked ? `${JSON.stringify(picked.sel)} "${picked.where}" ${picked.v}` : "nothing"}, real evenings ${eveningsOk ? "ok" : JSON.stringify(evenings)}, best point ${JSON.stringify(bestPos)} opened at ${opened}`);
   if (!ok) {
     failures++;
     if (thrown) console.log(`     page error: ${thrown}`);

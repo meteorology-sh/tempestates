@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    config::{Agent, Config, ConfigError},
+    config::{Agent, Config, ConfigError, WindLevel},
     rng::Rng,
     sim::{Sim, Summary},
     Vec3,
@@ -248,6 +248,15 @@ pub struct SevereScreen {
     pub max_bulk_shear_0_6km_m_s: Option<f64>,
 }
 
+/// The wind of one real day and the storm motion that goes with it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WindCase {
+    pub wind: Vec<WindLevel>,
+    /// Storm motion (east, north), m/s.
+    pub motion: [f64; 2],
+}
+
 /// A sweep description. JSON in; a spec reproduces its map exactly.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -261,6 +270,12 @@ pub struct SweepSpec {
     pub z: Axis,
     /// Ensemble members per point.
     pub members: usize,
+    /// Winds to average over. Member `m` replaces the base's wind and storm motion with
+    /// case `m mod n`; the rest of the storm stays the base's. A drone that follows the
+    /// base storm (same horizontal velocity) follows each case's storm. Empty: the base's
+    /// wind in every member.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub winds: Vec<WindCase>,
     #[serde(default, skip_serializing_if = "Perturbations::is_empty")]
     pub perturb: Perturbations,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -493,6 +508,9 @@ impl SweepSpec {
         } else {
             "The storm is steady: every point of this map shares one release time and cloud age.".into()
         });
+        if !self.winds.is_empty() {
+            notes.push(format!("Member m runs in wind m mod {} of spec.winds, with that case's storm motion. The environment fields are the base's.", self.winds.len()));
+        }
         let flare = self
             .base
             .source
@@ -544,6 +562,9 @@ impl SweepSpec {
                 return bad("cloud_age_s needs base.storm.lifecycle");
             }
         }
+        if !self.winds.is_empty() && self.members < self.winds.len() {
+            return bad("members must be at least the number of winds");
+        }
         self.perturb.validate()?;
         // Every member configuration must itself be valid (for example a perturbed
         // updraft radius must stay positive).
@@ -584,17 +605,32 @@ impl SweepSpec {
         ]
     }
 
-    /// The base configuration with member `m`'s perturbations applied (the release
-    /// offset is added in [`Self::run_config`]).
+    /// The base configuration in member `m`'s wind.
+    fn member_base(&self, m: usize) -> Config {
+        let mut cfg = self.base.clone();
+        if !self.winds.is_empty() {
+            let case = &self.winds[m % self.winds.len()];
+            let v = &mut cfg.source.platform_velocity;
+            if [v[0], v[1]] == cfg.storm.motion {
+                [v[0], v[1]] = case.motion;
+            }
+            cfg.storm.motion = case.motion;
+            cfg.wind = case.wind.clone();
+        }
+        cfg
+    }
+
+    /// The base configuration with member `m`'s wind and perturbations applied (the
+    /// release offset is added in [`Self::run_config`]).
     pub fn member_config(&self, m: usize) -> Config {
-        perturb_member(&self.base, &self.perturb, m).0
+        perturb_member(&self.member_base(m), &self.perturb, m).0
     }
 
     /// The configuration of the run at point `i`, member `m`. `source.position` is
     /// relative to the storm centre at t = 0 (the engine adds the centre), so it is the
     /// grid point itself.
     pub fn run_config(&self, i: usize, m: usize) -> Config {
-        let (mut cfg, d) = perturb_member(&self.base, &self.perturb, m);
+        let (mut cfg, d) = perturb_member(&self.member_base(m), &self.perturb, m);
         let [px, py, pz] = self.point(i);
         let o = d.release_offset_m;
         cfg.source.position = [px + o[0], py + o[1], (pz + o[2]).max(0.0)];
@@ -722,10 +758,15 @@ impl SweepSpec {
             metrics.insert(format!("near_best.{name}"), f);
             member_values.insert(name.to_string(), values);
         }
-        let spread = if self.perturb.is_empty() {
-            "particle sampling only (members differ only in seed)"
-        } else {
-            "particle sampling and the storm/wind/diffusion perturbations in spec.perturb"
+        let spread = match (self.winds.is_empty(), self.perturb.is_empty()) {
+            (true, true) => "particle sampling only (members differ only in seed)",
+            (true, false) => {
+                "particle sampling and the storm/wind/diffusion perturbations in spec.perturb"
+            }
+            (false, true) => "particle sampling and the winds in spec.winds",
+            (false, false) => {
+                "particle sampling, the winds in spec.winds and the perturbations in spec.perturb"
+            }
         };
         Ok(ResponseMap {
             format: MAP_FORMAT.to_string(),
