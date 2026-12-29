@@ -41,6 +41,7 @@ Namelist `&param8` sets the trigger without rebuilding: `var1`..`var4` the warm 
 | `namelist.input` | The run configuration (template; `make_inputs.py` fills in the parcel count and storm motion). |
 | `analyze.py` | Reads CM1's GrADS output and ranks the lattice. |
 | `compare.py` | Ranks the same lattice in tempestates with the storm matched to CM1, and compares. |
+| `profile.py` | Updraft speed by height in the CM1 storm's cores: the shape below cloud base (used by `sim_core::flow::UpdraftProfile`) and the cloud-base speed as a share of the peak. |
 
 ## Choices
 

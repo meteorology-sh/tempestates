@@ -108,7 +108,9 @@ def main():
 
     ex = json.load(open(a.example))
     base = copy.deepcopy(ex)
-    w_max = w_base / math.sin(math.pi * zb / top)
+    # The profile of sim_core::flow::UpdraftProfile has half its peak at cloud base,
+    # which is the lattice's top level.
+    w_max = w_base / 0.5
     base["storm"].update(
         {"center": [0.0, 0.0], "w_max": round(w_max, 3), "updraft_radius": round(radius, 1), "top": round(top, 1), "motion": [round(m, 3) for m in motion]}
     )

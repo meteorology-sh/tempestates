@@ -31,7 +31,7 @@ pub use config::{
 pub use dose::{DoseField, DoseSpec};
 pub use droplet::{DropletCase, DropletFormation};
 pub use flares::{FlareType, FLARES};
-pub use flow::{Flow, KinematicStorm};
+pub use flow::{Flow, KinematicStorm, UpdraftProfile};
 pub use recommend::{Case, Recommendation};
 pub use sim::{
     Aerosol, AgiSummary, Attribute, BackgroundRatio, CcnIncrement, DoseParticle, Fate, IceNuclei,

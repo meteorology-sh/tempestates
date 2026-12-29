@@ -6,25 +6,25 @@
   "emitted": 20000,
   "mass_g": 27.0,
   "mean_position": [
-    8094.255292450005,
-    -19774.868253462137,
-    3410.9628926488226
+    8044.496171155648,
+    -19938.785168023176,
+    3389.0296152915494
   ],
   "mean_storm_relative": [
-    -1463.744707549995,
-    -12142.868253462137,
-    3410.9628926488226
+    -1513.503828844352,
+    -12306.785168023176,
+    3389.0296152915494
   ],
   "cloud_base_m": 3171.4019191728075,
-  "w_at_release_m_s": 1.5260471869387935,
-  "frac_above_cloud_base": 0.8142,
+  "w_at_release_m_s": 1.5429721594706016,
+  "frac_above_cloud_base": 0.7937,
   "frac_ingested": 1.0,
-  "max_height_m": 4478.507484951422,
+  "max_height_m": 4445.072102056953,
   "bulk_shear_0_6km_m_s": 20.847987167071626,
   "fate": {
     "in_updraft": 0.0,
-    "detrained_aloft": 0.8142,
-    "detrained_below_base": 0.1858,
+    "detrained_aloft": 0.7937,
+    "detrained_below_base": 0.2063,
     "missed_below_base": 0.0,
     "missed_aloft": 0.0
   },
@@ -85,8 +85,8 @@
     "downdraft": null,
     "outflow": null,
     "anvil": 0.0,
-    "detrained_mid_level": 0.8142,
-    "detrained_below_base": 0.1858,
+    "detrained_mid_level": 0.7937,
+    "detrained_below_base": 0.2063,
     "flank": 0.0,
     "not_ingested_below_base": 0.0,
     "anvil_base_m": 6900.0,

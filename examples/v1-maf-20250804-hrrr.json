@@ -9,7 +9,7 @@
     "motion": [5.31, -4.24],
     "top": 13800.0,
     "updraft_radius": 1500.0,
-    "w_max": 8.6
+    "w_max": 9.1
   },
   "wind": [
     { "z": 10.0, "u": -0.71, "v": 4.68 },
@@ -54,7 +54,7 @@
     "flare": "twma-agi-27",
     "mass_g": 27,
     "platform_velocity": [5.31, -4.24, 0.0],
-    "position": [1344.0, -1073.0, 3170.0]
+    "position": [1219.0, -973.0, 3170.0]
   },
   "thermo": {
     "sounding": [

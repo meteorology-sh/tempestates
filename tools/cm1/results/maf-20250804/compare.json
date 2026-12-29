@@ -27,7 +27,7 @@
    ],
    "top": 15375.0,
    "updraft_radius": 2843.0,
-   "w_max": 28.794
+   "w_max": 30.883
   },
   "levels": [
    {
@@ -40,7 +40,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 171.8011,
+     "t_half_s": 179.78577,
      "offset_m": [
       0.0,
       0.0
@@ -48,12 +48,12 @@
     },
     "best_distance_m": 1802.7756377319947,
     "n_deliver_cm1": 261,
-    "n_deliver_tempestates": 554,
-    "n_deliver_both": 255,
-    "spearman_t_half_where_both": 0.769659988988408,
+    "n_deliver_tempestates": 418,
+    "n_deliver_both": 240,
+    "spearman_t_half_where_both": 0.762180965201552,
     "n_near_best_cm1": 10,
-    "n_near_best_tempestates": 20,
-    "near_best_overlap": 7
+    "n_near_best_tempestates": 15,
+    "near_best_overlap": 6
    },
    {
     "level_m": 2570.0,
@@ -65,7 +65,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 157.30443,
+     "t_half_s": 165.76,
      "offset_m": [
       0.0,
       0.0
@@ -73,12 +73,12 @@
     },
     "best_distance_m": 1802.7756377319947,
     "n_deliver_cm1": 271,
-    "n_deliver_tempestates": 559,
-    "n_deliver_both": 270,
-    "spearman_t_half_where_both": 0.7141810599856602,
+    "n_deliver_tempestates": 403,
+    "n_deliver_both": 223,
+    "spearman_t_half_where_both": 0.7464578768113299,
     "n_near_best_cm1": 17,
-    "n_near_best_tempestates": 19,
-    "near_best_overlap": 11
+    "n_near_best_tempestates": 16,
+    "near_best_overlap": 9
    },
    {
     "level_m": 2770.0,
@@ -90,7 +90,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 143.85777,
+     "t_half_s": 152.37802,
      "offset_m": [
       0.0,
       0.0
@@ -98,12 +98,12 @@
     },
     "best_distance_m": 1118.033988749895,
     "n_deliver_cm1": 317,
-    "n_deliver_tempestates": 588,
-    "n_deliver_both": 274,
-    "spearman_t_half_where_both": 0.7957152838627709,
+    "n_deliver_tempestates": 427,
+    "n_deliver_both": 215,
+    "spearman_t_half_where_both": 0.8452607540517534,
     "n_near_best_cm1": 2,
-    "n_near_best_tempestates": 17,
-    "near_best_overlap": 2
+    "n_near_best_tempestates": 16,
+    "near_best_overlap": 1
    }
   ]
  },
@@ -135,7 +135,7 @@
    ],
    "top": 15375.0,
    "updraft_radius": 3518.4,
-   "w_max": 21.732
+   "w_max": 23.308
   },
   "levels": [
    {
@@ -148,7 +148,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 226.80518,
+     "t_half_s": 237.16296,
      "offset_m": [
       0.0,
       0.0
@@ -156,11 +156,11 @@
     },
     "best_distance_m": 2061.5528128088304,
     "n_deliver_cm1": 287,
-    "n_deliver_tempestates": 676,
-    "n_deliver_both": 285,
-    "spearman_t_half_where_both": 0.8267048443747843,
+    "n_deliver_tempestates": 579,
+    "n_deliver_both": 277,
+    "spearman_t_half_where_both": 0.7940847999326539,
     "n_near_best_cm1": 1,
-    "n_near_best_tempestates": 28,
+    "n_near_best_tempestates": 26,
     "near_best_overlap": 0
    },
    {
@@ -173,7 +173,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 207.47469,
+     "t_half_s": 218.26248,
      "offset_m": [
       0.0,
       0.0
@@ -181,11 +181,11 @@
     },
     "best_distance_m": 2500.0,
     "n_deliver_cm1": 309,
-    "n_deliver_tempestates": 736,
-    "n_deliver_both": 309,
-    "spearman_t_half_where_both": 0.8454941178961453,
+    "n_deliver_tempestates": 591,
+    "n_deliver_both": 292,
+    "spearman_t_half_where_both": 0.8063231555668057,
     "n_near_best_cm1": 43,
-    "n_near_best_tempestates": 29,
+    "n_near_best_tempestates": 25,
     "near_best_overlap": 4
    },
    {
@@ -198,7 +198,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 189.18555,
+     "t_half_s": 200.43741,
      "offset_m": [
       0.0,
       0.0
@@ -206,11 +206,11 @@
     },
     "best_distance_m": 1581.1388300841897,
     "n_deliver_cm1": 331,
-    "n_deliver_tempestates": 795,
-    "n_deliver_both": 330,
-    "spearman_t_half_where_both": 0.8106112415931891,
+    "n_deliver_tempestates": 553,
+    "n_deliver_both": 293,
+    "spearman_t_half_where_both": 0.7336330890496878,
     "n_near_best_cm1": 19,
-    "n_near_best_tempestates": 28,
+    "n_near_best_tempestates": 25,
     "near_best_overlap": 7
    }
   ]
@@ -243,7 +243,7 @@
    ],
    "top": 15375.0,
    "updraft_radius": 2756.4,
-   "w_max": 14.227
+   "w_max": 15.258
   },
   "levels": [
    {
@@ -256,7 +256,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 348.1324,
+     "t_half_s": 365.57477,
      "offset_m": [
       0.0,
       500.0
@@ -264,11 +264,11 @@
     },
     "best_distance_m": 3640.0549446402592,
     "n_deliver_cm1": 205,
-    "n_deliver_tempestates": 179,
-    "n_deliver_both": 15,
-    "spearman_t_half_where_both": -0.5758460475596701,
+    "n_deliver_tempestates": 137,
+    "n_deliver_both": 9,
+    "spearman_t_half_where_both": -0.7395219099980959,
     "n_near_best_cm1": 9,
-    "n_near_best_tempestates": 18,
+    "n_near_best_tempestates": 11,
     "near_best_overlap": 0
    },
    {
@@ -281,7 +281,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 318.3782,
+     "t_half_s": 337.55756,
      "offset_m": [
       0.0,
       500.0
@@ -289,11 +289,11 @@
     },
     "best_distance_m": 4500.0,
     "n_deliver_cm1": 215,
-    "n_deliver_tempestates": 224,
-    "n_deliver_both": 17,
-    "spearman_t_half_where_both": -0.660938727483358,
+    "n_deliver_tempestates": 172,
+    "n_deliver_both": 12,
+    "spearman_t_half_where_both": -0.4938464078741438,
     "n_near_best_cm1": 37,
-    "n_near_best_tempestates": 15,
+    "n_near_best_tempestates": 14,
     "near_best_overlap": 0
    },
    {
@@ -306,7 +306,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 291.017,
+     "t_half_s": 310.59863,
      "offset_m": [
       0.0,
       500.0
@@ -314,11 +314,11 @@
     },
     "best_distance_m": 3000.0,
     "n_deliver_cm1": 227,
-    "n_deliver_tempestates": 286,
-    "n_deliver_both": 23,
-    "spearman_t_half_where_both": -0.14518022975226633,
+    "n_deliver_tempestates": 228,
+    "n_deliver_both": 17,
+    "spearman_t_half_where_both": -0.36322453903280705,
     "n_near_best_cm1": 12,
-    "n_near_best_tempestates": 16,
+    "n_near_best_tempestates": 15,
     "near_best_overlap": 0
    }
   ]
@@ -351,7 +351,7 @@
    ],
    "top": 15375.0,
    "updraft_radius": 3518.4,
-   "w_max": 21.732
+   "w_max": 23.308
   },
   "levels": [
    {
@@ -364,7 +364,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 227.04616,
+     "t_half_s": 237.41519,
      "offset_m": [
       0.0,
       500.0
@@ -372,11 +372,11 @@
     },
     "best_distance_m": 2549.5097567963926,
     "n_deliver_cm1": 287,
-    "n_deliver_tempestates": 572,
-    "n_deliver_both": 174,
-    "spearman_t_half_where_both": 0.6480886736099581,
+    "n_deliver_tempestates": 413,
+    "n_deliver_both": 115,
+    "spearman_t_half_where_both": 0.36491254700663794,
     "n_near_best_cm1": 1,
-    "n_near_best_tempestates": 27,
+    "n_near_best_tempestates": 22,
     "near_best_overlap": 0
    },
    {
@@ -389,7 +389,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 207.73724,
+     "t_half_s": 218.78102,
      "offset_m": [
       0.0,
       500.0
@@ -397,11 +397,11 @@
     },
     "best_distance_m": 3000.0,
     "n_deliver_cm1": 309,
-    "n_deliver_tempestates": 597,
-    "n_deliver_both": 176,
-    "spearman_t_half_where_both": 0.537489069074873,
+    "n_deliver_tempestates": 454,
+    "n_deliver_both": 143,
+    "spearman_t_half_where_both": 0.3844745716307809,
     "n_near_best_cm1": 43,
-    "n_near_best_tempestates": 25,
+    "n_near_best_tempestates": 23,
     "near_best_overlap": 1
    },
    {
@@ -414,7 +414,7 @@
      ]
     },
     "tempestates_best": {
-     "t_half_s": 190.04971,
+     "t_half_s": 201.29478,
      "offset_m": [
       0.0,
       500.0
@@ -422,11 +422,11 @@
     },
     "best_distance_m": 2061.5528128088304,
     "n_deliver_cm1": 331,
-    "n_deliver_tempestates": 582,
-    "n_deliver_both": 204,
-    "spearman_t_half_where_both": 0.4888770147599979,
+    "n_deliver_tempestates": 454,
+    "n_deliver_both": 180,
+    "spearman_t_half_where_both": 0.3685896631118577,
     "n_near_best_cm1": 19,
-    "n_near_best_tempestates": 27,
+    "n_near_best_tempestates": 24,
     "near_best_overlap": 4
    }
   ]
