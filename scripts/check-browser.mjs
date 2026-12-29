@@ -316,7 +316,8 @@ for (const [example, golden] of cases) {
 
 // The drone tabs: Holds its position stops the drone over the ground and plays the run from
 // the start; Flies with the storm brings back the example's configuration. The toolbar keeps
-// its width from the start of a run to its end, and the views say what the drone does.
+// its width from the start of a run to its end, and the views say what the drone does (the
+// configuration changes on the click, the texts when the new run has loaded, so wait for them).
 {
   const example = "v1-texas-growing";
   const motion = JSON.parse(readFileSync(path.join(root, `examples/${example}.json`), "utf8")).storm.motion;
@@ -337,11 +338,11 @@ for (const [example, golden] of cases) {
   await seekEnd();
   const end = first && (await until((p) => p.clock.includes("finished")));
   await evalJs(`document.getElementById('drone-hold').click()`);
-  const hold = end && (await until((p) => fromStart(p) && clockTime(p) > 0 && p.velocity.every((v) => v === 0)));
+  const hold = end && (await until((p) => fromStart(p) && clockTime(p) > 0 && p.velocity.every((v) => v === 0) && p.says.every((t) => /holds its position|stays over one spot/.test(t))));
   await evalJs(`document.getElementById('drone-storm').click()`);
-  const back = hold && (await until((p) => fromStart(p) && clockTime(p) > 0 && p.velocity[0] === motion[0] && p.velocity[1] === motion[1]));
+  const back = hold && (await until((p) => fromStart(p) && clockTime(p) > 0 && p.velocity[0] === motion[0] && p.velocity[1] === motion[1] && p.says.join() === first.says.join()));
   const width = !!end && first.bar === end.bar && first.slider === end.slider;
-  const says = !!back && first.says.every((t) => /flies/.test(t)) && hold.says.every((t) => /holds its position|stays over one spot/.test(t)) && back.says.join() === first.says.join();
+  const says = !!first && first.says.every((t) => /flies/.test(t));
   const ok = !!back && width && says;
   console.log(`${ok ? "ok  " : "FAIL"} ${example}: the drone holds its position or flies with the storm, and the toolbar keeps its width (${first ? `${first.bar} px at "${first.clock}"` : "?"}, ${end ? `${end.bar} px at "${end.clock}"` : thrown || "timed out"}; hold: ${hold ? `"${hold.says[1]}"` : "?"}; back: ${back ? "yes" : "no"})`);
   if (!ok) {
