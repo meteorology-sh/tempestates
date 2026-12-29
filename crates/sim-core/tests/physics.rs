@@ -600,3 +600,53 @@ fn the_updraft_attribute_is_the_speed_at_each_particle() {
     }
     assert!(w.iter().any(|&wi| wi > 3.0));
 }
+
+#[test]
+fn the_updraft_keeps_part_of_the_wind_out_and_the_rest_parts_around_it() {
+    let mut cfg = Config::from_json(include_str!("../../../examples/v1-texas.json")).unwrap();
+    let [mx, my] = cfg.storm.motion;
+    let (radius, w_max) = (cfg.storm.updraft_radius, cfg.storm.w_max);
+    let flow = KinematicStorm::new(&cfg);
+    // The wind relative to the storm, averaged over opposite points: that removes the
+    // inflow, which is the same on every side.
+    let rel = |x: f64, y: f64, z: f64| {
+        let (a, b) = (
+            flow.velocity([x, y, z], 0.0),
+            flow.velocity([-x, -y, z], 0.0),
+        );
+        [0.5 * (a[0] + b[0]) - mx, 0.5 * (a[1] + b[1]) - my]
+    };
+    for z in [1000.0, 2200.0, 6000.0, 9000.0] {
+        let (u, v) = flow.env_wind(z);
+        let wind = [u - mx, v - my];
+        let speed = wind[0].hypot(wind[1]);
+        let w = w_max * flow.profile().at(z).0;
+        // w / (w + wind) stays out of the core.
+        let through = 1.0 - w / (w + speed);
+        let axis = rel(0.0, 0.0, z);
+        for k in 0..2 {
+            assert!((axis[k] - through * wind[k]).abs() < 1e-9, "{z} m");
+        }
+        // It passes the flanks faster than the wind outside, and is gone far away.
+        let r = 2.5 * radius / speed;
+        let flank = rel(-r * wind[1], r * wind[0], z);
+        let along = (flank[0] * wind[0] + flank[1] * wind[1]) / speed;
+        assert!(along > speed, "{z} m: {along} vs {speed}");
+        let far = rel(20.0 * radius, 0.0, z);
+        for k in 0..2 {
+            assert!((far[k] - wind[k]).abs() < 1e-6, "{z} m");
+        }
+    }
+    // Air well below cloud base (999 m) is still on its way in: the wind there is untouched.
+    let (u, v) = flow.env_wind(450.0);
+    let low = rel(0.0, 0.0, 450.0);
+    assert!((low[0] + mx - u).abs() < 1e-9 && (low[1] + my - v).abs() < 1e-9);
+    // The faster the updraft, the less gets through; without one, all of it does.
+    let p = flow.profile();
+    assert!(p.shielding(3000.0, 10.0, 5.0) > p.shielding(3000.0, 3.0, 5.0));
+    assert!(p.shielding(3000.0, 10.0, 5.0) > p.shielding(3000.0, 10.0, 15.0));
+    cfg.storm.w_max = 0.0;
+    let calm = KinematicStorm::new(&cfg);
+    let (u, v) = calm.env_wind(3000.0);
+    assert_eq!(calm.velocity([300.0, 200.0, 3000.0], 0.0), [u, v, 0.0]);
+}

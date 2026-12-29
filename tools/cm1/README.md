@@ -29,6 +29,14 @@ python3 tools/cm1/compare.py /path/to/pass2 0 examples/v1-maf-20250804.json /pat
 
 `compare.py` builds a tempestates sweep on the same lattice with its prescribed updraft matched to CM1 at that release time (cloud-base updraft speed, equivalent radius, cloud top, motion), runs it, and compares the two rankings point for point.
 
+To measure how much of the wind blows through an updraft, a run writes its winds and `w` once a minute. Scalars can be left out: the flow does not depend on them. `--set` changes any namelist variable.
+
+```sh
+tools/cm1/run.sh ~/cm1-build /path/to/run examples/v1-maf-20250804.json --half-width 8000 --centres 1800:-8250:250,2400:-11750:-1750,3000:-11250:-2750 \
+  --set tapfrq=60 --set output_u=1 --set output_v=1 --set output_q=0 --set output_dbz=0
+python3 tools/cm1/shielding.py /path/to/run 2770
+```
+
 Namelist `&param8` sets the trigger without rebuilding: `var1`..`var4` the warm bubble's centre height, horizontal and vertical radius (m), and perturbation (K) for `iinit = 1`; `var5`..`var8` the nudging's horizontal radius, target `w`, centre height, and vertical radius for `iinit = 12`. Zero keeps CM1's default.
 
 ## Files
@@ -40,7 +48,8 @@ Namelist `&param8` sets the trigger without rebuilding: `var1`..`var4` the warm 
 | `make_inputs.py` | Writes `input_sounding` (CM1 `isnd = 7`), `parcels.txt`, `namelist.input`, and `lattice.json` from a tempestates example. |
 | `namelist.input` | The run configuration (template; `make_inputs.py` fills in the parcel count and storm motion). |
 | `analyze.py` | Reads CM1's GrADS output and ranks the lattice. |
-| `compare.py` | Ranks the same lattice in tempestates with the storm matched to CM1, and compares. |
+| `compare.py` | Ranks the same lattice in tempestates with the storm matched to CM1, and compares: times, best points, and where flares are lifted from by distance and side. |
+| `shielding.py` | How much of the storm-relative wind crosses the updraft cores, by height and by updraft over wind (used by `sim_core::flow::UpdraftProfile::shielding`). |
 | `profile.py` | Updraft speed by height in the CM1 storm's cores: the shape below cloud base (used by `sim_core::flow::UpdraftProfile`) and the cloud-base speed as a share of the peak. |
 
 ## Choices
@@ -59,6 +68,6 @@ Namelist `&param8` sets the trigger without rebuilding: `var1`..`var4` the warm 
 | Half delivery | The second-fastest of a point's three parcels | As `time_to_half_in_window_s`. |
 | Reference point | The strongest updraft at the release level at the release time | Where a pilot flying cloud base finds the best updraft. |
 
-Results for the Midland sounding are in `docs/research/VALIDATION.md` (Cloud-resolving check) and `results/maf-20250804/`.
+Results are in `docs/research/VALIDATION.md` (Cloud-resolving check), `results/maf-20250804/` (Midland; `compare-narrow.json` is the single cell of the 3 km trigger) and `results/v1-texas/` (the sounding and wind of the Texas scenarios). In the last two, `before_60` is the engine whose wind blew through the updraft. Those two runs used `--set var5=3000`, a 250 m lattice, one parcel per point, and releases at 10 and 15 min.
 
 Each parcel follows the resolved wind only; CM1 parcels have no subgrid dispersion. A point's three parcels sample the storm's evolution over the burn, not plume spread.

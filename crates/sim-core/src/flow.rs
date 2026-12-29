@@ -4,9 +4,11 @@
 //! `w = w_max · exp(-(r/R)²) · s(z)` between `storm.base` (the ground unless set) and
 //! `top`, zero outside, with the measured [`UpdraftProfile`] `s(z)`. The horizontal inflow
 //! and outflow follow from mass continuity with constant density
-//! (`∂w/∂z + (1/r)∂(r·u_r)/∂r = 0`), so the field is non-divergent. With a
-//! `storm.lifecycle`, the whole updraft field is scaled by the life-cycle factor of the
-//! cloud's age, which keeps it non-divergent. An optional `storm.downdraft` is a second
+//! (`∂w/∂z + (1/r)∂(r·u_r)/∂r = 0`), so the field is non-divergent. In cloud the updraft
+//! keeps part of the storm-relative wind out ([`UpdraftProfile::shielding`]); that part
+//! flows around it at the same height, which adds no divergence. With a
+//! `storm.lifecycle`, the updraft and its inflow are scaled by the life-cycle factor of the
+//! cloud's age, which keeps the field non-divergent. An optional `storm.downdraft` is a second
 //! Gaussian column with the opposite sign and half a sine wave from the ground to its top;
 //! its low-level divergence is the outflow pool. The superposition stays non-divergent.
 //! There is no storm-generated shear structure or vorticity: what is not prescribed is
@@ -52,6 +54,9 @@ fn smoothstep(x: f64) -> (f64, f64) {
 impl UpdraftProfile {
     /// Share of the peak speed at cloud base.
     pub const CLOUD_BASE_SHARE: f64 = 0.5;
+    /// The shielding sets in over this depth below cloud base, m. Lower down the air under
+    /// the updraft is still outside air on its way in.
+    pub const SHIELD_ONSET_M: f64 = 500.0;
     /// Curvature of the rise below cloud base: 0 is a straight line, 1 has no slope left at
     /// cloud base.
     pub const BELOW_BASE_CURVATURE: f64 = 0.5;
@@ -79,6 +84,18 @@ impl UpdraftProfile {
         }
     }
 
+    /// Share of the wind across the updraft that stays out of its core at height `z`:
+    /// `w / (w + wind)` in cloud, with the axis rising at `w` and the wind blowing past at
+    /// `wind`, both in m/s. A rule fitted to two cloud-resolving storms
+    /// (`tools/cm1/shielding.py`; docs/research/PARAMETERS.md, "The wind around the updraft").
+    pub fn shielding(&self, z: f64, w: f64, wind: f64) -> f64 {
+        if w <= 0.0 {
+            return 0.0;
+        }
+        let x = 1.0 + (z - self.half) / Self::SHIELD_ONSET_M;
+        smoothstep(x.clamp(0.0, 1.0)).0 * w / (w + wind)
+    }
+
     /// Share of the peak speed at height `z`, and its derivative, 1/m.
     pub fn at(&self, z: f64) -> (f64, f64) {
         let a = Self::CLOUD_BASE_SHARE;
@@ -103,6 +120,9 @@ impl UpdraftProfile {
         }
     }
 }
+
+/// How far out the updraft slows the wind, as a multiple of its radius.
+const SHIELD_SIZE: f64 = 2.0;
 
 /// Half a sine wave from the ground to `top`, and its derivative: the downdraft's shape.
 fn half_sine(z: f64, top: f64) -> (f64, f64) {
@@ -137,6 +157,19 @@ fn column(dx: f64, dy: f64, radius: f64, w_peak: f64, (s, dsdz): (f64, f64)) -> 
     [radial * dx, radial * dy, w]
 }
 
+/// What an updraft of the given radius adds to the wind that would otherwise blow through it.
+///
+/// `rel` is that wind relative to the updraft, and `share` is how much of it is kept out on
+/// the axis. The flow is the stream function `m · (1 - share · exp(-(r/S)²))`, where `m` is
+/// that of the undisturbed wind: the wind parts around the column, faster along its flanks,
+/// and the field stays non-divergent at every height.
+fn shield(dx: f64, dy: f64, radius: f64, share: f64, rel: [f64; 2]) -> [f64; 2] {
+    let s2 = (SHIELD_SIZE * radius) * (SHIELD_SIZE * radius);
+    let g = share * libm::exp(-(dx * dx + dy * dy) / s2);
+    let turn = 2.0 * g * (rel[0] * dy - rel[1] * dx) / s2;
+    [turn * dy - g * rel[0], -turn * dx - g * rel[1]]
+}
+
 /// Velocity of the air at a point and time (ground frame).
 /// `Sync` so a step can evaluate it from several threads.
 pub trait Flow: Sync {
@@ -166,7 +199,8 @@ pub trait Flow: Sync {
     }
 }
 
-/// Kinematic storm: environmental wind plus a mass-conserving updraft.
+/// Kinematic storm: environmental wind, kept partly out of the updraft ([`shield`]), plus a
+/// mass-conserving updraft.
 #[derive(Clone, Debug)]
 pub struct KinematicStorm {
     center: [f64; 2],
@@ -265,19 +299,27 @@ impl Flow for KinematicStorm {
         let (u, v) = self.env_wind(p[2]);
         let c = self.center_at(t);
         let shape = self.profile.at(p[2]);
-        let up = column(p[0] - c[0], p[1] - c[1], self.radius, self.w_peak(t), shape);
-        let mut out = [u + up[0], v + up[1], up[2]];
+        // The wind relative to the storm: what would blow through its updrafts.
+        let rel = [u - self.motion[0], v - self.motion[1]];
+        let speed = libm::hypot(rel[0], rel[1]);
+        let mut out = [u, v, 0.0];
+        let mut add = |dx: f64, dy: f64, radius: f64, w_peak: f64| {
+            let up = column(dx, dy, radius, w_peak, shape);
+            let share = self.profile.shielding(p[2], w_peak * shape.0, speed);
+            let kept = shield(dx, dy, radius, share, rel);
+            out[0] += up[0] + kept[0];
+            out[1] += up[1] + kept[1];
+            out[2] += up[2];
+        };
+        let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
+        add(dx, dy, self.radius, self.w_peak(t));
         if let Some(cell) = &self.new_cell {
-            let n = column(
-                p[0] - c[0] - cell.offset[0],
-                p[1] - c[1] - cell.offset[1],
+            add(
+                dx - cell.offset[0],
+                dy - cell.offset[1],
                 cell.updraft_radius,
                 self.w_peak_new_cell(t),
-                shape,
             );
-            for k in 0..3 {
-                out[k] += n[k];
-            }
         }
         if let Some((off, radius, w_d, top)) = self.downdraft {
             let d = column(

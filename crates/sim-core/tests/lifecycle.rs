@@ -62,8 +62,8 @@ fn bad_lifecycles_are_refused() {
     }
 }
 
-/// The whole field is scaled, so the updraft and the inflow scale together and the flow
-/// stays non-divergent at every stage.
+/// The updraft and the inflow scale together, and the flow stays non-divergent at every
+/// stage.
 #[test]
 fn the_flow_scales_and_stays_non_divergent() {
     let mut cfg = Config::from_json(V1).unwrap();
@@ -72,10 +72,14 @@ fn the_flow_scales_and_stays_non_divergent() {
     let growing = KinematicStorm::new(&cfg);
     let p = [1500.0, -700.0, 2500.0];
     let (a, b) = (steady.velocity(p, 0.0), growing.velocity(p, 0.0));
-    let (ua, va) = steady.env_wind(p[2]);
     assert!((b[2] - 0.25 * a[2]).abs() < 1e-12);
-    assert!(((b[0] - ua) - 0.25 * (a[0] - ua)).abs() < 1e-12);
-    assert!(((b[1] - va) - 0.25 * (a[1] - va)).abs() < 1e-12);
+    // Opposite points have opposite inflow and the same wind, so half their difference is
+    // the inflow alone.
+    let q = [-p[0], -p[1], p[2]];
+    let (a2, b2) = (steady.velocity(q, 0.0), growing.velocity(q, 0.0));
+    for k in 0..2 {
+        assert!(((b[k] - b2[k]) - 0.25 * (a[k] - a2[k])).abs() < 1e-12);
+    }
     assert!((growing.updraft(p, 0.0) - 0.25 * steady.updraft(p, 0.0)).abs() < 1e-12);
     let h = 1.0;
     for t in [0.0, 300.0, 600.0] {

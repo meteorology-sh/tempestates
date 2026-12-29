@@ -1,0 +1,1154 @@
+{
+ "10min": {
+  "now": {
+   "release_s": 600.0,
+   "centre_m": [
+    0.0,
+    0.0
+   ],
+   "cm1_storm": {
+    "w_cloud_base_m_s": 6.768524646759033,
+    "equivalent_radius_m": 2352.582112962334,
+    "cloud_top_m": 12000.0,
+    "motion_m_s": [
+     3.6026376575513974,
+     3.4993134112797795
+    ],
+    "area_w_gt_1_km2": 33.25
+   },
+   "tempestates_storm": {
+    "center": [
+     0.0,
+     0.0
+    ],
+    "motion": [
+     3.603,
+     3.499
+    ],
+    "top": 12000.0,
+    "updraft_radius": 2352.6,
+    "w_max": 13.537,
+    "ingest_w_threshold": 1.0
+   },
+   "levels": [
+    {
+     "by_distance": [
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "wind side",
+       "points": 34,
+       "cm1": 0.82,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "far side",
+       "points": 35,
+       "cm1": 0.94,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "wind side",
+       "points": 104,
+       "cm1": 0.95,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "far side",
+       "points": 104,
+       "cm1": 0.45,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "wind side",
+       "points": 172,
+       "cm1": 0.85,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "far side",
+       "points": 172,
+       "cm1": 0.02,
+       "tempestates": 0.6
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "wind side",
+       "points": 241,
+       "cm1": 0.49,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "far side",
+       "points": 225,
+       "cm1": 0.0,
+       "tempestates": 0.06
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "wind side",
+       "points": 176,
+       "cm1": 0.1,
+       "tempestates": 0.98
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "far side",
+       "points": 106,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      }
+     ],
+     "level_m": 490.0,
+     "cm1_best": {
+      "t_half_s": 420.0,
+      "offset_m": [
+       250.0,
+       -500.0
+      ]
+     },
+     "tempestates_best": {
+      "t_half_s": 549.3723,
+      "offset_m": [
+       0.0,
+       0.0
+      ]
+     },
+     "best_distance_m": 559.0169943749474,
+     "n_deliver_cm1": 490,
+     "n_deliver_tempestates": 979,
+     "n_deliver_both": 490,
+     "spearman_t_half_where_both": 0.8685909438050053,
+     "n_near_best_cm1": 16,
+     "n_near_best_tempestates": 68,
+     "near_best_overlap": 16
+    },
+    {
+     "by_distance": [
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "wind side",
+       "points": 34,
+       "cm1": 0.91,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "far side",
+       "points": 35,
+       "cm1": 0.86,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "wind side",
+       "points": 104,
+       "cm1": 0.92,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "far side",
+       "points": 104,
+       "cm1": 0.94,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "wind side",
+       "points": 172,
+       "cm1": 0.97,
+       "tempestates": 0.95
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "far side",
+       "points": 172,
+       "cm1": 0.31,
+       "tempestates": 0.28
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "wind side",
+       "points": 241,
+       "cm1": 0.73,
+       "tempestates": 0.6
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "far side",
+       "points": 225,
+       "cm1": 0.24,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "wind side",
+       "points": 176,
+       "cm1": 0.66,
+       "tempestates": 0.25
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "far side",
+       "points": 106,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      }
+     ],
+     "level_m": 990.0,
+     "cm1_best": {
+      "t_half_s": 300.0,
+      "offset_m": [
+       0.0,
+       -750.0
+      ]
+     },
+     "tempestates_best": {
+      "t_half_s": 454.96307,
+      "offset_m": [
+       -250.0,
+       250.0
+      ]
+     },
+     "best_distance_m": 1030.7764064044152,
+     "n_deliver_cm1": 821,
+     "n_deliver_tempestates": 678,
+     "n_deliver_both": 621,
+     "spearman_t_half_where_both": 0.8940797297738644,
+     "n_near_best_cm1": 34,
+     "n_near_best_tempestates": 43,
+     "near_best_overlap": 24
+    }
+   ]
+  },
+  "before_60": {
+   "release_s": 600.0,
+   "centre_m": [
+    0.0,
+    0.0
+   ],
+   "cm1_storm": {
+    "w_cloud_base_m_s": 6.768524646759033,
+    "equivalent_radius_m": 2352.582112962334,
+    "cloud_top_m": 12000.0,
+    "motion_m_s": [
+     3.6026376575513974,
+     3.4993134112797795
+    ],
+    "area_w_gt_1_km2": 33.25
+   },
+   "tempestates_storm": {
+    "center": [
+     0.0,
+     0.0
+    ],
+    "motion": [
+     3.603,
+     3.499
+    ],
+    "top": 12000.0,
+    "updraft_radius": 2352.6,
+    "w_max": 13.537,
+    "ingest_w_threshold": 1.0
+   },
+   "levels": [
+    {
+     "by_distance": [
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "wind side",
+       "points": 34,
+       "cm1": 0.82,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "far side",
+       "points": 35,
+       "cm1": 0.94,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "wind side",
+       "points": 104,
+       "cm1": 0.95,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "far side",
+       "points": 104,
+       "cm1": 0.45,
+       "tempestates": 0.78
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "wind side",
+       "points": 172,
+       "cm1": 0.85,
+       "tempestates": 0.99
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "far side",
+       "points": 172,
+       "cm1": 0.02,
+       "tempestates": 0.12
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "wind side",
+       "points": 241,
+       "cm1": 0.49,
+       "tempestates": 0.86
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "far side",
+       "points": 225,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "wind side",
+       "points": 176,
+       "cm1": 0.1,
+       "tempestates": 0.93
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "far side",
+       "points": 106,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      }
+     ],
+     "level_m": 490.0,
+     "cm1_best": {
+      "t_half_s": 420.0,
+      "offset_m": [
+       250.0,
+       -500.0
+      ]
+     },
+     "tempestates_best": {
+      "t_half_s": 558.59454,
+      "offset_m": [
+       750.0,
+       0.0
+      ]
+     },
+     "best_distance_m": 707.1067811865476,
+     "n_deliver_cm1": 490,
+     "n_deliver_tempestates": 816,
+     "n_deliver_both": 490,
+     "spearman_t_half_where_both": 0.950560234420722,
+     "n_near_best_cm1": 16,
+     "n_near_best_tempestates": 67,
+     "near_best_overlap": 16
+    },
+    {
+     "by_distance": [
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "wind side",
+       "points": 34,
+       "cm1": 0.91,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "far side",
+       "points": 35,
+       "cm1": 0.86,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "wind side",
+       "points": 104,
+       "cm1": 0.92,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "far side",
+       "points": 104,
+       "cm1": 0.94,
+       "tempestates": 0.77
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "wind side",
+       "points": 172,
+       "cm1": 0.97,
+       "tempestates": 0.91
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "far side",
+       "points": 172,
+       "cm1": 0.31,
+       "tempestates": 0.05
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "wind side",
+       "points": 241,
+       "cm1": 0.73,
+       "tempestates": 0.64
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "far side",
+       "points": 225,
+       "cm1": 0.24,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "wind side",
+       "points": 176,
+       "cm1": 0.66,
+       "tempestates": 0.42
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "far side",
+       "points": 106,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      }
+     ],
+     "level_m": 990.0,
+     "cm1_best": {
+      "t_half_s": 300.0,
+      "offset_m": [
+       0.0,
+       -750.0
+      ]
+     },
+     "tempestates_best": {
+      "t_half_s": 458.25595,
+      "offset_m": [
+       250.0,
+       250.0
+      ]
+     },
+     "best_distance_m": 1030.7764064044152,
+     "n_deliver_cm1": 821,
+     "n_deliver_tempestates": 647,
+     "n_deliver_both": 601,
+     "spearman_t_half_where_both": 0.9381004258880127,
+     "n_near_best_cm1": 34,
+     "n_near_best_tempestates": 46,
+     "near_best_overlap": 31
+    }
+   ]
+  }
+ },
+ "15min": {
+  "now": {
+   "release_s": 900.0,
+   "centre_m": [
+    0.0,
+    0.0
+   ],
+   "cm1_storm": {
+    "w_cloud_base_m_s": 6.744904518127441,
+    "equivalent_radius_m": 1594.70814822601,
+    "cloud_top_m": 14250.0,
+    "motion_m_s": [
+     3.4347161060904723,
+     3.4903560045470483
+    ],
+    "area_w_gt_1_km2": 15.25
+   },
+   "tempestates_storm": {
+    "center": [
+     0.0,
+     0.0
+    ],
+    "motion": [
+     3.435,
+     3.49
+    ],
+    "top": 14250.0,
+    "updraft_radius": 1594.7,
+    "w_max": 13.49,
+    "ingest_w_threshold": 1.0
+   },
+   "levels": [
+    {
+     "by_distance": [
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "wind side",
+       "points": 18,
+       "cm1": 1.0,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "far side",
+       "points": 19,
+       "cm1": 0.95,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "wind side",
+       "points": 46,
+       "cm1": 0.98,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "far side",
+       "points": 46,
+       "cm1": 0.41,
+       "tempestates": 0.89
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "wind side",
+       "points": 82,
+       "cm1": 0.79,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "far side",
+       "points": 82,
+       "cm1": 0.0,
+       "tempestates": 0.16
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "wind side",
+       "points": 108,
+       "cm1": 0.35,
+       "tempestates": 0.82
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "far side",
+       "points": 108,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "wind side",
+       "points": 319,
+       "cm1": 0.0,
+       "tempestates": 0.6
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "far side",
+       "points": 289,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      }
+     ],
+     "level_m": 490.0,
+     "cm1_best": {
+      "t_half_s": 480.0,
+      "offset_m": [
+       0.0,
+       -750.0
+      ]
+     },
+     "tempestates_best": {
+      "t_half_s": 557.25397,
+      "offset_m": [
+       250.0,
+       250.0
+      ]
+     },
+     "best_distance_m": 1030.7764064044152,
+     "n_deliver_cm1": 203,
+     "n_deliver_tempestates": 555,
+     "n_deliver_both": 203,
+     "spearman_t_half_where_both": 0.8397150637453553,
+     "n_near_best_cm1": 36,
+     "n_near_best_tempestates": 33,
+     "near_best_overlap": 21
+    },
+    {
+     "by_distance": [
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "wind side",
+       "points": 18,
+       "cm1": 1.0,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "far side",
+       "points": 19,
+       "cm1": 1.0,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "wind side",
+       "points": 46,
+       "cm1": 1.0,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "far side",
+       "points": 46,
+       "cm1": 1.0,
+       "tempestates": 0.96
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "wind side",
+       "points": 82,
+       "cm1": 1.0,
+       "tempestates": 0.87
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "far side",
+       "points": 82,
+       "cm1": 0.61,
+       "tempestates": 0.07
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "wind side",
+       "points": 108,
+       "cm1": 0.86,
+       "tempestates": 0.54
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "far side",
+       "points": 108,
+       "cm1": 0.08,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "wind side",
+       "points": 319,
+       "cm1": 0.49,
+       "tempestates": 0.28
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "far side",
+       "points": 289,
+       "cm1": 0.02,
+       "tempestates": 0.0
+      }
+     ],
+     "level_m": 990.0,
+     "cm1_best": {
+      "t_half_s": 360.0,
+      "offset_m": [
+       250.0,
+       -1250.0
+      ]
+     },
+     "tempestates_best": {
+      "t_half_s": 459.87546,
+      "offset_m": [
+       0.0,
+       250.0
+      ]
+     },
+     "best_distance_m": 1520.690632574555,
+     "n_deliver_cm1": 648,
+     "n_deliver_tempestates": 358,
+     "n_deliver_both": 306,
+     "spearman_t_half_where_both": 0.87632775607054,
+     "n_near_best_cm1": 60,
+     "n_near_best_tempestates": 22,
+     "near_best_overlap": 22
+    }
+   ]
+  },
+  "before_60": {
+   "release_s": 900.0,
+   "centre_m": [
+    0.0,
+    0.0
+   ],
+   "cm1_storm": {
+    "w_cloud_base_m_s": 6.744904518127441,
+    "equivalent_radius_m": 1594.70814822601,
+    "cloud_top_m": 14250.0,
+    "motion_m_s": [
+     3.4347161060904723,
+     3.4903560045470483
+    ],
+    "area_w_gt_1_km2": 15.25
+   },
+   "tempestates_storm": {
+    "center": [
+     0.0,
+     0.0
+    ],
+    "motion": [
+     3.435,
+     3.49
+    ],
+    "top": 14250.0,
+    "updraft_radius": 1594.7,
+    "w_max": 13.49,
+    "ingest_w_threshold": 1.0
+   },
+   "levels": [
+    {
+     "by_distance": [
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "wind side",
+       "points": 18,
+       "cm1": 1.0,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "far side",
+       "points": 19,
+       "cm1": 0.95,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "wind side",
+       "points": 46,
+       "cm1": 0.98,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "far side",
+       "points": 46,
+       "cm1": 0.41,
+       "tempestates": 0.22
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "wind side",
+       "points": 82,
+       "cm1": 0.79,
+       "tempestates": 0.82
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "far side",
+       "points": 82,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "wind side",
+       "points": 108,
+       "cm1": 0.35,
+       "tempestates": 0.67
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "far side",
+       "points": 108,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "wind side",
+       "points": 319,
+       "cm1": 0.0,
+       "tempestates": 0.51
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "far side",
+       "points": 289,
+       "cm1": 0.0,
+       "tempestates": 0.0
+      }
+     ],
+     "level_m": 490.0,
+     "cm1_best": {
+      "t_half_s": 480.0,
+      "offset_m": [
+       0.0,
+       -750.0
+      ]
+     },
+     "tempestates_best": {
+      "t_half_s": 573.95746,
+      "offset_m": [
+       500.0,
+       250.0
+      ]
+     },
+     "best_distance_m": 1118.033988749895,
+     "n_deliver_cm1": 203,
+     "n_deliver_tempestates": 438,
+     "n_deliver_both": 188,
+     "spearman_t_half_where_both": 0.8165483379492923,
+     "n_near_best_cm1": 36,
+     "n_near_best_tempestates": 31,
+     "near_best_overlap": 26
+    },
+    {
+     "by_distance": [
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "wind side",
+       "points": 18,
+       "cm1": 1.0,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0,
+        0.5
+       ],
+       "side": "far side",
+       "points": 19,
+       "cm1": 1.0,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "wind side",
+       "points": 46,
+       "cm1": 1.0,
+       "tempestates": 1.0
+      },
+      {
+       "r_over_R": [
+        0.5,
+        1
+       ],
+       "side": "far side",
+       "points": 46,
+       "cm1": 1.0,
+       "tempestates": 0.46
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "wind side",
+       "points": 82,
+       "cm1": 1.0,
+       "tempestates": 0.79
+      },
+      {
+       "r_over_R": [
+        1,
+        1.5
+       ],
+       "side": "far side",
+       "points": 82,
+       "cm1": 0.61,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "wind side",
+       "points": 108,
+       "cm1": 0.86,
+       "tempestates": 0.57
+      },
+      {
+       "r_over_R": [
+        1.5,
+        2
+       ],
+       "side": "far side",
+       "points": 108,
+       "cm1": 0.08,
+       "tempestates": 0.0
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "wind side",
+       "points": 319,
+       "cm1": 0.49,
+       "tempestates": 0.38
+      },
+      {
+       "r_over_R": [
+        2,
+        3
+       ],
+       "side": "far side",
+       "points": 289,
+       "cm1": 0.02,
+       "tempestates": 0.0
+      }
+     ],
+     "level_m": 990.0,
+     "cm1_best": {
+      "t_half_s": 360.0,
+      "offset_m": [
+       250.0,
+       -1250.0
+      ]
+     },
+     "tempestates_best": {
+      "t_half_s": 465.54855,
+      "offset_m": [
+       250.0,
+       250.0
+      ]
+     },
+     "best_distance_m": 1500.0,
+     "n_deliver_cm1": 648,
+     "n_deliver_tempestates": 374,
+     "n_deliver_both": 289,
+     "spearman_t_half_where_both": 0.8050014395996754,
+     "n_near_best_cm1": 60,
+     "n_near_best_tempestates": 22,
+     "near_best_overlap": 22
+    }
+   ]
+  }
+ }
+}

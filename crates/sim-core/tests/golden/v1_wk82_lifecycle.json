@@ -6,27 +6,27 @@
   "emitted": 10000,
   "mass_g": 200.0,
   "mean_position": [
-    9946.275770344471,
-    4185.99302691785,
-    2737.1958386699566
+    11827.719248847132,
+    4591.252443029064,
+    5334.365510766117
   ],
   "mean_storm_relative": [
-    -4453.724229655529,
-    -1214.0069730821497,
-    2737.1958386699566
+    -2572.280751152868,
+    -808.7475569709359,
+    5334.365510766117
   ],
   "cloud_base_m": 999.3428914422044,
   "w_at_release_m_s": 0.7606787225682247,
-  "frac_above_cloud_base": 0.9666,
-  "frac_ingested": 0.7482,
-  "max_height_m": 11686.57485462273,
+  "frac_above_cloud_base": 0.9918,
+  "frac_ingested": 0.8631,
+  "max_height_m": 11955.81650692047,
   "bulk_shear_0_6km_m_s": 8.171767114754175,
   "fate": {
-    "in_updraft": 0.2247,
-    "detrained_aloft": 0.5188,
-    "detrained_below_base": 0.0047,
-    "missed_below_base": 0.0287,
-    "missed_aloft": 0.2231
+    "in_updraft": 0.5413,
+    "detrained_aloft": 0.3217,
+    "detrained_below_base": 0.0001,
+    "missed_below_base": 0.0081,
+    "missed_aloft": 0.1288
   },
   "v1": {
     "lcl_m": 999.3428914422044,
@@ -43,28 +43,28 @@
       5454.910984208922,
       7447.165748876888
     ],
-    "frac_reached_window": 0.1332,
+    "frac_reached_window": 0.4493,
     "time_to_window_s": {
-      "p10": 1203.4134743073964,
-      "p50": 1412.2323662895603,
-      "p90": 1617.8686406356755
+      "p10": 1031.709256270585,
+      "p50": 1244.5228601007789,
+      "p90": 1492.8622489381507
     },
     "time_in_window_s": {
-      "p10": 112.0,
-      "p50": 184.0,
-      "p90": 280.0
+      "p10": 144.0,
+      "p50": 178.0,
+      "p90": 272.0
     },
     "agi": {
       "activated_in_window": {
-        "o24": 0.10705754684659598,
-        "m25": 0.002327229944635979
+        "o24": 0.3955380523520976,
+        "m25": 0.008766973947573338
       },
       "activated_total": {
-        "o24": 0.1072653368209332,
-        "m25": 0.0043874864331648325
+        "o24": 0.39594572045231036,
+        "m25": 0.01960626845108378
       },
-      "frac_in_window_extrapolated": 0.8641141141141141,
-      "frac_total_extrapolated": 0.8923900118906064,
+      "frac_in_window_extrapolated": 0.9345648787002003,
+      "frac_total_extrapolated": 0.9412,
       "measured_range_c": [
         -8.3,
         -5.1
@@ -76,31 +76,31 @@
           -10.5,
           -4.0
         ],
-        "total": 705152165526180.4,
-        "per_gram_emitted": 3525760827630.3994,
-        "frac_held_at_cold_limit": 0.9055634105916845,
-        "frac_mass_warmer_than_measured": 0.02909999999999567,
+        "total": 2558470688120256.5,
+        "per_gram_emitted": 12792353440599.459,
+        "frac_held_at_cold_limit": 0.9462691955946321,
+        "frac_mass_warmer_than_measured": 0.04039999999999382,
         "cell_m": 500.0,
-        "peak_per_litre": 299.632,
-        "particles_in_peak_cell": 61,
+        "peak_per_litre": 476.464,
+        "particles_in_peak_cell": 97,
         "peak_cell_center_m": [
+          -1750.0,
           -750.0,
-          -250.0,
-          7250.0
+          6750.0
         ],
-        "mean_per_litre": 89.77826117860802
+        "mean_per_litre": 212.30035276691578
       }
     }
   },
   "sinks": {
-    "in_updraft": 0.2247,
+    "in_updraft": 0.5413,
     "downdraft": null,
     "outflow": null,
-    "anvil": 0.0172,
-    "detrained_mid_level": 0.5016,
-    "detrained_below_base": 0.0047,
-    "flank": 0.2231,
-    "not_ingested_below_base": 0.0287,
+    "anvil": 0.0892,
+    "detrained_mid_level": 0.2325,
+    "detrained_below_base": 0.0001,
+    "flank": 0.1288,
+    "not_ingested_below_base": 0.0081,
     "anvil_base_m": 6000.0,
     "ever_in_downdraft": null
   },
@@ -109,12 +109,12 @@
     "age_at_start_s": 640.0,
     "age_now_s": 2440.0,
     "strength_now": 0.23809523809523842,
-    "frac_ingested_first_half_life": 0.5154,
-    "share_of_ingested_in_first_half_life": 0.6888532477947072,
+    "frac_ingested_first_half_life": 0.5933,
+    "share_of_ingested_in_first_half_life": 0.6874058625883444,
     "age_at_ingestion_s": {
-      "p10": 782.0,
-      "p50": 1064.0,
-      "p90": 1608.0
+      "p10": 778.0,
+      "p50": 1078.0,
+      "p90": 1586.0
     }
   }
 }
