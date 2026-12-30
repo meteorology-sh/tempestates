@@ -50,22 +50,30 @@ The consequence is that near-source concentrations are too low, so the CCN incre
 
 ## Spread inside a cloud
 
-`crates/sim-core/tests/in_cloud_spread.rs` compares the default `k_h` of 50 m²/s with plumes in real cumuli. No value was fitted.
+`crates/sim-core/tests/in_cloud_spread.rs` holds the Texas storms' `k_h_cloud` of 170 m²/s against plumes in real cumuli. The value is the constant that best fits the first source.
 
-| Plume | Age | What was measured | `k_h` it implies (m²/s) |
-|---|---|---|---|
-| `stith1986transport`, pass 4-1 | 168 s | Peak SF6 1080 ppt | 6 |
-| Pass 9-1 | 573 s | 56 ppt | 32 |
-| Pass 6-1 | 200 s | 134 ppt | 38 |
-| Pass 2-1 | 132 s | 93 ppt | 60 |
-| Pass 10-1 | 335 s | 50 ppt | 97 |
-| Weil et al. (1993), High Plains cumuli, in `rosenfeld2010hygroscopic` | 260 s | An updraft 1 km across is filled | 53 to 120 |
+**Mean of 30 Montana cumuli** (`weil1993dispersion` Fig. 9), rms spread of seeded ice about the plume's middle:
 
-- **How it follows.** For the passes, `σ² = Q / (2πC)` for a straight line of tracer and `K = σ² / 2t`. A plume crossed off its middle gives too high a value, and a circling release, whose lines overlap, too low a one. For the last row the plume's edge is taken at three or two standard deviations.
-- **Width.** Lit under the core of the typical storm, the smoke is 0.29 km wide at half its peak after 132 s and 0.36 km after 168 s. Measured: 0.3 km (pass 2-1) and under 0.2 km (pass 4-1, in air with little turbulence).
-- **Result: the default stays.** It is in the middle of the range. The plume in Plume 3D looks wider than the measured ones at midlevels because it is older there: 1 km above cloud base it is 7 to 8 min old in the typical storm (median) and 4 min in the strong one, against 2 to 3.
-- **What the range does.** The typical flare's average over the season's 36 storms is 43, 41, 39 and 35 % with 10, 25, 50 and 100 m²/s.
-- **Limits.** The clouds were in North Dakota and on the High Plains, smaller than a Texas seeding target. For Texas, `rosenfeld2010hygroscopic` finds the dilution of its own tracer comparable with Weil's. A constant `K` stands in for a spread that is faster at first and slower later. Weil et al. is known here only through the papers that cite it.
+| Age | Measured | `K` it implies, `σ² / 2t` | Model, 170 m²/s | With 50 m²/s |
+|---|---|---|---|---|
+| 2.4 min | 165 m | 93 m²/s | 222 m | 121 m |
+| 5.2 min | 310 m | 154 | 325 m | 176 m |
+| 8.4 min | 480 m | 228 | 416 m | 225 m |
+| 12.2 min | 615 m | 257 | 501 m | 270 m |
+
+**Single plumes of SF6.** `K` from the peak concentration, for a straight line of tracer: `σ² = Q / (2πC)`. A plume crossed off its middle gives too high a value, and a circling release, whose lines overlap, too low a one.
+
+| Source | Ages | `K` it implies (m²/s) |
+|---|---|---|
+| `stith1995buoyancy`, one Illinois cumulus followed upward | 2.9, 6.0, 11.4, 14.5, 17.8 min | 25, 130, 190, 270, 330 |
+| `stith1986transport`, five North Dakota cumuli (passes 4-1, 9-1, 6-1, 2-1, 10-1) | 2.8, 9.6, 3.3, 2.2, 5.6 min | 6, 32, 38, 60, 97 |
+
+- **Result.** Most smoke needs 5 to 12 min to reach the seeding band, and there the clouds of Weil and Stith (1995) imply 130 to 270 m²/s. The five North Dakota plumes imply less; they were mostly young, in small, short-lived clouds. For Texas, `rosenfeld2010hygroscopic` finds the dilution of its own tracer comparable with Weil's.
+- **Until #71** the scenarios had 50 m²/s everywhere, an input without a source. An earlier version of this section called that the middle of the evidence. It knew Weil et al. only through a paper that cites them, and took one of its times (260 s to fill an updraft) with the edge at two or three standard deviations; the paper uses two.
+- **One constant is too wide at first.** Real spread grows slowly at the start, then faster. Lit under the core of the typical storm, the smoke is 0.51 km wide at half its peak after 132 s and 0.62 km after 168 s. Measured: 0.3 km (pass 2-1) and under 0.2 km (pass 4-1). After 12 min the model is too narrow.
+- **No pile-up at the edge.** The mixing falls off sideways, so the transport adds the drift `dK/dx`. Smoke spread evenly through a cloud stays even (chi² 7 with 8 degrees of freedom; 136 without the drift).
+- **What it changes.** The typical flare's average over the season's 36 storms goes from 39 to 34 %. The nine simulated evenings do not tell the two apart (Texas evenings, below).
+- **Limits.** The clouds were smaller and weaker than a Texas seeding target, so the mixing there may be stronger still. Vertical mixing (`k_v`) is unchanged: no source gives it.
 
 ## Flare types and aerosol number (WP 5)
 
@@ -362,6 +370,7 @@ CM1 agrees that the inflow side is the better one, and more so with distance. te
 |---|---|---|
 | None: the app's storm with the evening's strength and width | 21 % | 7 |
 | The same with the pulses of #69: every 5 min, falling to 50 % | 21 % | 7 |
+| That with the mixing of #71 as well: 170 m²/s in the cloud | 21 % | 7 |
 | No pulses | 28 % | 10 |
 | A pulse every 5 min, falling to 65 % | 23 % | 7 |
 | The updraft lives 24 min / 15 min | 5 / 2 % | 16 / 20 |

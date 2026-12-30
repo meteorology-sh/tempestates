@@ -102,6 +102,7 @@
     ],
     "diffusion": {
       "k_h": 50,
+      "k_h_cloud": 170,
       "k_v": 20
     },
     "source": {

@@ -38,8 +38,8 @@ def even(c, e):
     del c["storm"]["pulses"]
 
 
-def mixing(h, v):
-    return lambda c, e: c["diffusion"].update(k_h=h, k_v=v)
+def mixing(**k):
+    return lambda c, e: c["diffusion"].update(k)
 
 
 def downdraft(c, e):
@@ -73,8 +73,8 @@ CASES = [
     ("Cell lives 53 min, lit at 13 min", life(53, 13)),
     ("Cell lives 35 min, lit at birth", life(35, 0)),
     ("Downdraft 1.16 km away", downdraft),
-    ("Mixing 1/5", mixing(10.0, 4.0)),
-    ("Mixing x 4", mixing(200.0, 80.0)),
+    ("Mixing in cloud 50 m2/s, as outside", mixing(k_h_cloud=50.0)),
+    ("Mixing in cloud 500 m2/s", mixing(k_h_cloud=500.0)),
     ("Lit 0.5 km out, inflow side", at("inflow", 500)),
     ("Lit 1 km out, inflow side", at("inflow", 1000)),
     ("Lit 1 km out, ahead of the storm", at("track", 1000)),

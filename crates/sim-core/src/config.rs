@@ -174,8 +174,13 @@ pub struct DiffusivityLevel {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiffusionParams {
-    /// Horizontal, m²/s (constant).
+    /// Horizontal, m²/s, outside the cloud (everywhere when `k_h_cloud` is absent).
     pub k_h: f64,
+    /// Horizontal, m²/s, in the middle of the cloud, from cloud base up. It falls off to `k_h`
+    /// with [`crate::flow::Flow::cloud_weight`]. The transport adds the drift dK/dx so that
+    /// particles do not collect at the cloud's edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub k_h_cloud: Option<f64>,
     /// Vertical, m²/s, used when `k_v_profile` is absent.
     pub k_v: f64,
     /// Optional height-dependent vertical diffusivity, piecewise linear in z, strictly
@@ -433,6 +438,9 @@ impl Config {
         let d = &self.diffusion;
         if !(finite(&[d.k_h, d.k_v]) && d.k_h >= 0.0 && d.k_v >= 0.0) {
             return bad("diffusivities must be finite and non-negative");
+        }
+        if d.k_h_cloud.is_some_and(|k| !(k.is_finite() && k >= 0.0)) {
+            return bad("k_h_cloud must be finite and non-negative");
         }
         if let Some(p) = &d.k_v_profile {
             if p.is_empty() {
