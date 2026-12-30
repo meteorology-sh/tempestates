@@ -33,7 +33,7 @@ The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.888
 - The seeding UAV hovered 500 m above the main site while two flares burned one after the other, 6 min each, in a 7 m/s wind.
 - At 350 m downwind (50 s after emission), "the mean horizontal dispersion of the plume was around 50 m ..., though in single transects, the plume widths were smaller (20–30 m)".
 
-The paper gives no particle number per gram, so its 10⁴ cm⁻³ peak cannot be compared; only the spread can. `examples/v0-cloudlab-hover.json` reproduces the setup with no updraft and the default, unsourced diffusivity.
+The paper gives no particle number per gram, so its 10⁴ cm⁻³ peak cannot be compared; only the spread can. `examples/v0-cloudlab-hover.json` reproduces the setup with no updraft and the default diffusivity.
 
 | Check | Test | Result |
 |---|---|---|
@@ -47,6 +47,25 @@ The paper gives no particle number per gram, so its 10⁴ cm⁻³ peak cannot be
 The constant diffusivity each reading implies at 50 s (`cloudlab::implied_diffusivities_are_documented`) is 25, 4.5, or 0.7–1.6 m²/s, against the default 50. No single constant K fits both the near field and the far field. Close to the source the spread grows linearly with time (Taylor's short-time limit), not as √t. The default is therefore not changed to match this experiment, which was a clear-sky boundary layer over the Swiss Plateau in March, not a convective inflow.
 
 The consequence is that near-source concentrations are too low, so the CCN increment of a release just below cloud base is likely underestimated, and the response map's best points with it.
+
+## Spread inside a cloud
+
+`crates/sim-core/tests/in_cloud_spread.rs` compares the default `k_h` of 50 m²/s with plumes in real cumuli. No value was fitted.
+
+| Plume | Age | What was measured | `k_h` it implies (m²/s) |
+|---|---|---|---|
+| `stith1986transport`, pass 4-1 | 168 s | Peak SF6 1080 ppt | 6 |
+| Pass 9-1 | 573 s | 56 ppt | 32 |
+| Pass 6-1 | 200 s | 134 ppt | 38 |
+| Pass 2-1 | 132 s | 93 ppt | 60 |
+| Pass 10-1 | 335 s | 50 ppt | 97 |
+| Weil et al. (1993), High Plains cumuli, in `rosenfeld2010hygroscopic` | 260 s | An updraft 1 km across is filled | 53 to 120 |
+
+- **How it follows.** For the passes, `σ² = Q / (2πC)` for a straight line of tracer and `K = σ² / 2t`. A plume crossed off its middle gives too high a value, and a circling release, whose lines overlap, too low a one. For the last row the plume's edge is taken at three or two standard deviations.
+- **Width.** Lit under the core of the typical storm, the smoke is 0.29 km wide at half its peak after 132 s and 0.36 km after 168 s. Measured: 0.3 km (pass 2-1) and under 0.2 km (pass 4-1, in air with little turbulence).
+- **Result: the default stays.** It is in the middle of the range. The plume in Plume 3D looks wider than the measured ones at midlevels because it is older there: 1 km above cloud base it is 7 to 8 min old in the typical storm (median) and 4 min in the strong one, against 2 to 3.
+- **What the range does.** The typical flare's average over the season's 36 storms is 43, 41, 39 and 35 % with 10, 25, 50 and 100 m²/s.
+- **Limits.** The clouds were in North Dakota and on the High Plains, smaller than a Texas seeding target. For Texas, `rosenfeld2010hygroscopic` finds the dilution of its own tracer comparable with Weil's. A constant `K` stands in for a spread that is faster at first and slower later. Weil et al. is known here only through the papers that cite it.
 
 ## Flare types and aerosol number (WP 5)
 

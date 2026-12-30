@@ -25,7 +25,7 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `storm.w_max` | 20 m/s | Input for an idealised storm, within what was measured near Houston: at least 75 of 271 cores above 10 m/s, highest 29 m/s (`kollias2025escape`). It is a strong updraft: the mean of the core medians is 5.5 m/s (`patil2026supersaturation`). The research view's scenarios and the Midland examples use 12 m/s, and 8 to 20 as the range. `tuftedal2024houston` reports early-stage echo-top ascent of about 5 m/s in Houston cells (full text); that is an ascent rate of the echo top, not a peak updraft, so it is not used here |
 | `storm.ingest_w_threshold` | 1 m/s | Unsourced input. Defines "ingested", and in V1 "in cloud" above cloud base. Provisional |
 | `wind` | three levels | Unsourced placeholder; to be replaced by a sounding (HRRR, V3) |
-| `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`henneberger2023seeding`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
+| `diffusion.k_h`, `k_v` | 50, 20 m²/s | `k_h`: in the middle of what tracers in real cumuli imply, 6 to 120 m²/s (`stith1986transport`; Weil et al. 1993 in `rosenfeld2010hygroscopic`; VALIDATION.md, Spread inside a cloud). Checked, not fitted. `k_v`: unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`henneberger2023seeding`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
 
 ## Updraft by height
 
@@ -276,7 +276,7 @@ Fall is a small and mostly coastal part: 1,110 of 1,522 soundings with enough CA
 | Radius 0.6 / 1.0 km | 24 / 43 % | 0 to 81 / 0 to 98 % | Texas updrafts, above |
 | Cell of 53 min, lit at 13 min / of 35 min, lit at birth | 32 / 19 % | 0 to 92 / 0 to 93 % | 35 min: cold clusters (`riggio1983hiplex`). 53 min: median echo life of deep cells near Houston on days with wind from the sea (`mise2026tracer`) |
 | Downdraft 1.16 km away, as large and fast as the updraft | 25 % | 0 to 79 % | Median distance (`mckeown2026drafts`); no side is measured |
-| Mixing ÷ 5 / × 4 | 38 / 27 % | 0 to 100 / 0 to 69 % | Unsourced range |
+| Mixing ÷ 5 / × 4 | 38 / 27 % | 0 to 100 / 0 to 69 % | A little beyond what tracers in real cumuli imply, 6 to 120 m²/s |
 | Lit 1 km out: inflow side / ahead / away from the inflow | 41 / 15 / 3 % | 0 to 96 / 0 to 54 / 0 to 15 % | |
 | Stationary drone: under the core / 1 km ahead | 17 / 25 % | 0 to 48 / 0 to 80 % | |
 
