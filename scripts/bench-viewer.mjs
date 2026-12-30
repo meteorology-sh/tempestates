@@ -6,7 +6,7 @@
 // CHROME (default google-chrome) and CHROME_FLAGS (extra flags, space-separated) choose
 // the browser and its GL backend; the result states the WebGL renderer it got.
 // BENCH_THREADS (space-separated, default "1 8") sets the thread counts to compare.
-import { spawn } from "node:child_process";
+import { startChrome } from "./headless-chrome.mjs";
 
 const args = process.argv.slice(2);
 const base = args[0]?.startsWith("http") ? args.shift() : "http://localhost:4173/";
@@ -15,10 +15,7 @@ const examples = (process.env.BENCH_EXAMPLES ?? "v0-baseline v1-wk82").split(" "
 const seconds = Number(process.env.BENCH_SECONDS ?? 12);
 const threadCounts = (process.env.BENCH_THREADS ?? "1 8").split(" ").map(Number);
 const port = 9300 + Math.floor(Math.random() * 600);
-const flags = (process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean);
-const chrome = spawn(process.env.CHROME ?? "google-chrome", [
-  "--headless=new", "--no-sandbox", "--window-size=1500,950", `--remote-debugging-port=${port}`, ...flags, "about:blank",
-], { stdio: "ignore" });
+const chrome = startChrome(["--window-size=1500,950", `--remote-debugging-port=${port}`]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Attach the open listener in the same tick the socket is made, or the event is missed.
@@ -63,4 +60,4 @@ for (const ex of examples) {
 }
 if (info) console.log(`# WebGL renderer: ${info.renderer}; canvas ${info.canvas.join("x")} at DPR ${info.device_pixel_ratio}; ${info.user_agent}`);
 ws.close();
-chrome.kill();
+chrome.stop();
