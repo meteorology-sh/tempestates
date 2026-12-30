@@ -1,11 +1,9 @@
 // Two charts of the updraft speed on the axis, for A (and B). Over the run: the speed at the
 // height where the updraft first has its full peak (w_max, times the life-cycle factor, the
 // same trapezoid as sim_core::config::Lifecycle::strength, times the pulse passing there),
-// with its value at the time on the clock. By height, at the time on the clock: the measured
-// profile of sim_core::flow::UpdraftProfile with the pulses running up it, over a thin line
-// for the most that a pulse brings, and its value at that same height and at cloud base,
-// where the flare is lit. In both, a dot moves with the clock and leaves a trace: the updraft
-// over the run, and the plume through the updraft.
+// with its value at the time on the clock, where a dot moves along the line and leaves a trace.
+// By height, at the time on the clock: the measured profile of sim_core::flow::UpdraftProfile
+// with the pulses running up it, over a thin line for the most that a pulse brings.
 // Each axis carries its own title; side by side, the storms are named over their top views,
 // in the colours of the lines.
 
@@ -83,8 +81,6 @@ export type ChartRun = {
   cfg: any;
   cloudBaseM?: number;
   windowM?: [number | null, number | null];
-  /** The middle of the plume so far: model time, s; updraft speed there, m/s; height, m. */
-  plume?: [number, number, number][];
 };
 
 /** Opacity of the trace a dot leaves behind it. */
@@ -264,7 +260,7 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
   const live = runs.filter((r) => r.cfg);
   if (!live.length) return;
   const zTop = Math.max(...live.map((r) => r.cfg.storm.top));
-  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * 1.3; // room for the value by the curve
+  const wTop = Math.max(5, ...live.map((r) => Math.max(r.cfg.storm.w_max, r.cfg.storm.new_cell?.w_max ?? 0))) * 1.1;
   const L = 40, R = 52, T = 6, B = 34;
   const px = (v: number) => L + (v / wTop) * (w - L - R);
   const py = (z: number) => h - B - (z / zTop) * (h - T - B);
@@ -312,25 +308,6 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
   }
   if (bases.length) side("cloud", "base", py(Math.max(...bases)));
 
-  const mark = (x: number, y: number, colour: string) => {
-    ctx.fillStyle = colour;
-    ctx.beginPath();
-    ctx.arc(x, y, 3, 0, 2 * Math.PI);
-    ctx.fill();
-  };
-  /** Text right of (x, y), else left of it, else against the right edge; on a dark ground,
-   * so that a curve behind it does not cross the figures. */
-  const label = (text: string, x: number, y: number) => {
-    const tw = ctx.measureText(text).width;
-    let at = x + 7;
-    if (at + tw > w - R) at = x - 7 - tw >= L ? x - 7 - tw : Math.max(L + 2, w - R - tw);
-    ctx.fillStyle = rgb(p.surface, 0.85);
-    ctx.fillRect(at - 2, y - 9, tw + 4, 12);
-    ctx.fillStyle = rgb(p.ink);
-    ctx.fillText(text, at, y);
-  };
-  const two = live.length > 1;
-  const atBase: { x: number; y: number; text: string }[] = [];
   live.forEach((r, k) => {
     const s = r.cfg.storm, base = s.base ?? 0, peak = wPeak(r.cfg, tNow);
     const shape = updraftProfile(r.cfg, r.cloudBaseM);
@@ -339,7 +316,7 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
     ctx.strokeStyle = colour;
     ctx.lineWidth = 2;
     ctx.setLineDash(k === 0 ? [] : [5, 4]);
-    const zPeak = shape.lo, pulse = pulseTrain(r.cfg, r.cloudBaseM);
+    const pulse = pulseTrain(r.cfg, r.cloudBaseM);
     const curve = (speed: (z: number) => number) => {
       ctx.beginPath();
       for (let i = 0; i <= 200; i++) {
@@ -358,53 +335,15 @@ export function drawUpdraftProfile(canvas: HTMLCanvasElement, runs: ChartRun[], 
     }
     curve((z) => peak * shape.at(z) * pulse(z, tNow, s.w_max));
     if (s.new_cell) {
-      const freshPeak = wPeakNewCell(r.cfg, tNow), fresh = freshPeak * pulse(zPeak, tNow, s.new_cell.w_max);
+      const freshPeak = wPeakNewCell(r.cfg, tNow), fresh = (z: number) => freshPeak * shape.at(z) * pulse(z, tNow, s.new_cell.w_max);
       ctx.lineWidth = 1;
-      curve((z) => freshPeak * shape.at(z) * pulse(z, tNow, s.new_cell.w_max));
-      ctx.setLineDash([]);
-      mark(px(fresh), py(zPeak), colour);
-      label(`new cell ${ms(fresh)}`, px(fresh), py(zPeak) + 22);
+      curve(fresh);
+      const x = px(fresh(shape.lo)) + 7, y = py(shape.lo) + 3;
+      ctx.fillStyle = rgb(p.surface, 0.85);
+      ctx.fillRect(x - 2, y - 9, ctx.measureText("new cell").width + 4, 12);
+      ctx.fillStyle = colour;
+      ctx.fillText("new cell", x, y);
     }
     ctx.setLineDash([]);
-    const name = two ? `${NAMES[k]} ` : "";
-    const now = peak * pulse(zPeak, tNow, s.w_max);
-    mark(px(now), py(zPeak), colour);
-    // A above its mark, B below: they can be close.
-    label(`${name}${ms(now)}`, px(now), py(zPeak) + (k === 0 ? -8 : 14));
-    const share = cloudBaseShare(r.cfg, r.cloudBaseM);
-    if (share != null) {
-      const v = share * peak * pulse(r.cloudBaseM!, tNow, s.w_max);
-      mark(px(v), py(r.cloudBaseM!), colour);
-      atBase.push({ x: px(v), y: py(r.cloudBaseM!), text: `${name}${ms(v)}` });
-    }
-  });
-  // One label for both when they share a cloud base.
-  if (atBase.length === 2 && Math.abs(atBase[0].y - atBase[1].y) < 12)
-    label(`${atBase[0].text}, ${atBase[1].text}`, Math.max(atBase[0].x, atBase[1].x), atBase[0].y - 5);
-  else for (const b of atBase) label(b.text, b.x, b.y - 5);
-
-  // The plume: a dot at its middle height and the updraft speed there, which is below the
-  // curve's when the plume is off the axis, and its trace since the flare was lit.
-  live.forEach((r, k) => {
-    const path = r.plume ?? [];
-    if (!path.length) return;
-    ctx.strokeStyle = rgb(p.ink, TRACE);
-    ctx.lineWidth = 3;
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    for (const [, v, z] of path) ctx.lineTo(px(Math.min(v, wTop)), py(Math.min(z, zTop)));
-    ctx.stroke();
-    const [, v, z] = path[path.length - 1];
-    const x = px(Math.min(v, wTop)), y = py(Math.min(z, zTop));
-    dot(ctx, x, y, rgb(k === 0 ? p.accent : p.secondary), rgb(p.ink));
-    // Left of the dot, away from the curve, or above it where there is no room.
-    const text = two ? `plume ${NAMES[k]}` : "plume";
-    const tw = ctx.measureText(text).width;
-    const room = x - 9 - tw >= L;
-    const [lx, ly] = room ? [x - 9 - tw, y + 3] : [Math.max(L, x - tw / 2), y - 9];
-    ctx.fillStyle = rgb(p.surface, 0.7);
-    ctx.fillRect(lx - 2, ly - 9, tw + 4, 12);
-    ctx.fillStyle = rgb(p.ink);
-    ctx.fillText(text, lx, ly);
   });
 }
