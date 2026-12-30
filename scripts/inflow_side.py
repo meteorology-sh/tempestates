@@ -3,6 +3,7 @@
 
     python3 scripts/inflow_side.py <USM000NNNNN-data.txt> [more files] [--months 6,7,8] [--hour 0] [--from-year 1996] [--min-cape 1000]
     python3 scripts/inflow_side.py <files> --evenings viewer/src/texas-evenings.json
+    python3 scripts/inflow_side.py viewer/src/texas-evenings.json --typical
 
 Reads IGRA v2 radiosonde files (data-prep's input; the full records are at
 https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/access/data-por/) and
@@ -11,11 +12,15 @@ the 700 hPa wind, as Texas cells did (riggio1983hiplex). The inflow is the wind 
 engine's cloud base minus that motion. Prints the share of soundings by the side of the track
 it comes from.
 
---evenings writes the release map's "real evenings": for spring (April, May) and summer (June
-to September), how often the inflow comes from each of 16 directions around the track, how often
+--evenings writes the winds of the release map's storms: for spring (April, May), summer (June
+to September) and fall (October, November), how often the inflow comes from each of 16 directions around the track, how often
 the wind shear from cloud base to 4.5 km above it exceeds LEAN_SHEAR, and SAMPLE evenings picked evenly along the sorted inflow angle. Their winds are given along and
 to the left of the storm's motion, at heights from cloud base, so the page can put them
 around any storm. Build data-prep first: cargo build --release -p data-prep
+
+--typical prints the one wind that stands for the whole season, the wind of examples/v1-texas*.json:
+at each height the mean speed past the moving storm over the season's evenings (MIX), blowing
+from the inflow side or toward it as their mean does, all along the storm's track.
 """
 import argparse
 import json
@@ -25,9 +30,12 @@ import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MISSING = -8000
-SEASONS = {"spring": (4, 5), "summer": (6, 7, 8, 9)}
+SEASONS = {"spring": (4, 5), "summer": (6, 7, 8, 9), "fall": (10, 11)}
 DIRECTIONS = 16
 SAMPLE = 24
+# The whole season's evenings, [first, every nth] of each part, so that each part counts by its
+# number of soundings.
+MIX = {"summer": [0, 1], "spring": [1, 3], "fall": [3, 6]}
 # Shear above which updrafts lean, 1/s (damiani2005horizontal); the engine's stays upright.
 LEAN_SHEAR = 0.003
 # Heights of the evenings' winds, m from cloud base.
@@ -96,6 +104,7 @@ def write_evenings(files, out, hour, from_year, min_cape):
         "stations": sorted(os.path.basename(p).split("-")[0] for p in files),
         "min_cape_j_kg": min_cape,
         "years": [9999, 0],
+        "mix": MIX,
         "seasons": {},
     }
     for season, months in SEASONS.items():
@@ -140,6 +149,24 @@ def write_evenings(files, out, hour, from_year, min_cape):
         f.write(json.dumps(doc, separators=(",", ":")).replace('{"station"', '\n{"station"') + "\n")
 
 
+def typical(path):
+    """Height above cloud base and wind along the storm's track, m/s, and the storm's speed."""
+    doc = json.load(open(path))
+    evs = [e for part, (first, step) in doc["mix"].items() for e in doc["seasons"][part]["evenings"][first::step]]
+    motion = sum(e["motion_m_s"] for e in evs) / len(evs)
+    print(f"{len(evs)} evenings, storm speed {motion:.1f} m/s\nheight  past the storm  along the track")
+    past = {}
+    for e in evs:
+        rel = {z: (along - e["motion_m_s"], left) for z, along, left in e["wind"]}
+        for z, (x, y) in rel.items():
+            past.setdefault(z, []).append((math.hypot(x, y), (x * rel[0][0] + y * rel[0][1]) / math.hypot(*rel[0])))
+    for z in sorted(past):
+        if len(past[z]) > 0.8 * len(evs):
+            speed = sum(p[0] for p in past[z]) / len(past[z])
+            inflow = sum(p[1] for p in past[z]) > 0
+            print(f"{z:6} {speed:10.1f} {'in ' if inflow else 'out'} {round(motion, 1) + (-speed if inflow else speed):12.1f}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+")
@@ -148,7 +175,10 @@ def main():
     ap.add_argument("--from-year", type=int, default=1996)
     ap.add_argument("--min-cape", type=float, default=1000.0)
     ap.add_argument("--evenings", metavar="OUT")
+    ap.add_argument("--typical", action="store_true")
     a = ap.parse_args()
+    if a.typical:
+        return typical(a.files[0])
     if a.evenings:
         return write_evenings(sorted(a.files), a.evenings, a.hour, a.from_year, a.min_cape)
     every = []
