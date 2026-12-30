@@ -33,7 +33,7 @@ The V1 example shows the same convergence: from dt 8 s to 0.5 s, ingestion 0.888
 - The seeding UAV hovered 500 m above the main site while two flares burned one after the other, 6 min each, in a 7 m/s wind.
 - At 350 m downwind (50 s after emission), "the mean horizontal dispersion of the plume was around 50 m ..., though in single transects, the plume widths were smaller (20–30 m)".
 
-The paper gives no particle number per gram, so its 10⁴ cm⁻³ peak cannot be compared; only the spread can. `examples/v0-cloudlab-hover.json` reproduces the setup with no updraft and the default, unsourced diffusivity.
+The paper gives no particle number per gram, so its 10⁴ cm⁻³ peak cannot be compared; only the spread can. `examples/v0-cloudlab-hover.json` reproduces the setup with no updraft and the default diffusivity.
 
 | Check | Test | Result |
 |---|---|---|
@@ -47,6 +47,33 @@ The paper gives no particle number per gram, so its 10⁴ cm⁻³ peak cannot be
 The constant diffusivity each reading implies at 50 s (`cloudlab::implied_diffusivities_are_documented`) is 25, 4.5, or 0.7–1.6 m²/s, against the default 50. No single constant K fits both the near field and the far field. Close to the source the spread grows linearly with time (Taylor's short-time limit), not as √t. The default is therefore not changed to match this experiment, which was a clear-sky boundary layer over the Swiss Plateau in March, not a convective inflow.
 
 The consequence is that near-source concentrations are too low, so the CCN increment of a release just below cloud base is likely underestimated, and the response map's best points with it.
+
+## Spread inside a cloud
+
+`crates/sim-core/tests/in_cloud_spread.rs` holds the Texas storms' `k_h_cloud` of 170 m²/s against plumes in real cumuli. The value is the constant that best fits the first source.
+
+**Mean of 30 Montana cumuli** (`weil1993dispersion` Fig. 9), rms spread of seeded ice about the plume's middle:
+
+| Age | Measured | `K` it implies, `σ² / 2t` | Model, 170 m²/s | With 50 m²/s |
+|---|---|---|---|---|
+| 2.4 min | 165 m | 93 m²/s | 222 m | 121 m |
+| 5.2 min | 310 m | 154 | 325 m | 176 m |
+| 8.4 min | 480 m | 228 | 416 m | 225 m |
+| 12.2 min | 615 m | 257 | 501 m | 270 m |
+
+**Single plumes of SF6.** `K` from the peak concentration, for a straight line of tracer: `σ² = Q / (2πC)`. A plume crossed off its middle gives too high a value, and a circling release, whose lines overlap, too low a one.
+
+| Source | Ages | `K` it implies (m²/s) |
+|---|---|---|
+| `stith1995buoyancy`, one Illinois cumulus followed upward | 2.9, 6.0, 11.4, 14.5, 17.8 min | 25, 130, 190, 270, 330 |
+| `stith1986transport`, five North Dakota cumuli (passes 4-1, 9-1, 6-1, 2-1, 10-1) | 2.8, 9.6, 3.3, 2.2, 5.6 min | 6, 32, 38, 60, 97 |
+
+- **Result.** Most smoke needs 5 to 12 min to reach the seeding band, and there the clouds of Weil and Stith (1995) imply 130 to 270 m²/s. The five North Dakota plumes imply less; they were mostly young, in small, short-lived clouds. For Texas, `rosenfeld2010hygroscopic` finds the dilution of its own tracer comparable with Weil's.
+- **Until #71** the scenarios had 50 m²/s everywhere, an input without a source. An earlier version of this section called that the middle of the evidence. It knew Weil et al. only through a paper that cites them, and took one of its times (260 s to fill an updraft) with the edge at two or three standard deviations; the paper uses two.
+- **One constant is too wide at first.** Real spread grows slowly at the start, then faster. Lit under the core of the typical storm, the smoke is 0.51 km wide at half its peak after 132 s and 0.62 km after 168 s. Measured: 0.3 km (pass 2-1) and under 0.2 km (pass 4-1). After 12 min the model is too narrow.
+- **No pile-up at the edge.** The mixing falls off sideways, so the transport adds the drift `dK/dx`. Smoke spread evenly through a cloud stays even (chi² 7 with 8 degrees of freedom; 136 without the drift).
+- **What it changes.** The typical flare's average over the season's 36 storms goes from 39 to 34 %. The nine simulated evenings do not tell the two apart (Texas evenings, below).
+- **Limits.** The clouds were smaller and weaker than a Texas seeding target, so the mixing there may be stronger still. Vertical mixing (`k_v`) is unchanged: no source gives it.
 
 ## Flare types and aerosol number (WP 5)
 
@@ -343,6 +370,7 @@ CM1 agrees that the inflow side is the better one, and more so with distance. te
 |---|---|---|
 | None: the app's storm with the evening's strength and width | 21 % | 7 |
 | The same with the pulses of #69: every 5 min, falling to 50 % | 21 % | 7 |
+| That with the mixing of #71 as well: 170 m²/s in the cloud | 21 % | 7 |
 | No pulses | 28 % | 10 |
 | A pulse every 5 min, falling to 65 % | 23 % | 7 |
 | The updraft lives 24 min / 15 min | 5 / 2 % | 16 / 20 |

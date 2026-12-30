@@ -57,7 +57,9 @@ struct StepCtx<'a, F: Flow> {
     dt: f64,
     t: f64,
     t1: f64,
-    sh: f64,
+    /// Horizontal diffusivity outside the cloud, and how much more there is in its middle.
+    k_h: f64,
+    k_h_extra: Option<f64>,
     threshold: f64,
     has_downdraft: bool,
     top: f64,
@@ -160,16 +162,25 @@ impl<F: Flow> StepCtx<'_, F> {
         } = c;
         let (dt, t, t1) = (self.dt, self.t, self.t1);
         let mut entering = Vec::new();
+        let sh_clear = libm::sqrt(2.0 * self.k_h * dt);
         for k in 0..x.len() {
             let i = start + k;
             let p0 = [x[k], y[k], z[k]];
+            let (sh, drift) = match self.k_h_extra {
+                Some(extra) if p0[2] >= self.cloud_base && p0[2] <= self.top => {
+                    let (g, dg) = self.flow.cloud_weight(p0, t);
+                    let sh = libm::sqrt(2.0 * (self.k_h + extra * g) * dt);
+                    (sh, [extra * dg[0] * dt, extra * dg[1] * dt])
+                }
+                _ => (sh_clear, [0.0, 0.0]),
+            };
             let k1 = self.flow.velocity(p0, t);
             let pm = [p0[0] + dt * k1[0], p0[1] + dt * k1[1], p0[2] + dt * k1[2]];
             let k2 = self.flow.velocity(pm, t1);
             let [nx, ny, nz] = self.stream.three_normals(self.normal_base + 3 * i as u64);
             let p = [
-                p0[0] + 0.5 * dt * (k1[0] + k2[0]) + self.sh * nx,
-                p0[1] + 0.5 * dt * (k1[1] + k2[1]) + self.sh * ny,
+                p0[0] + 0.5 * dt * (k1[0] + k2[0]) + drift[0] + sh * nx,
+                p0[1] + 0.5 * dt * (k1[1] + k2[1]) + drift[1] + sh * ny,
                 reflect_ground(
                     p0[2] + 0.5 * dt * (k1[2] + k2[2]) + self.kv.displacement(p0[2], dt, nz),
                 ),
@@ -816,7 +827,12 @@ impl<F: Flow> Sim<F> {
             dt,
             t,
             t1: t + dt,
-            sh: libm::sqrt(2.0 * self.cfg.diffusion.k_h * dt),
+            k_h: self.cfg.diffusion.k_h,
+            k_h_extra: self
+                .cfg
+                .diffusion
+                .k_h_cloud
+                .map(|k| k - self.cfg.diffusion.k_h),
             threshold: self.cfg.storm.ingest_w_threshold,
             has_downdraft: self.flow.has_downdraft(),
             top: self.flow.column_top(),

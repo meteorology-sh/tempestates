@@ -1,6 +1,7 @@
 //! Random-displacement turbulence model.
 //!
-//! Horizontal: constant diffusivity, `dx = sqrt(2 K_h dt) · N`.
+//! Horizontal: constant diffusivity, `dx = sqrt(2 K_h dt) · N`; with `k_h_cloud` it is higher
+//! inside the cloud, with the matching drift (`sim.rs`, [`crate::flow::Flow::cloud_weight`]).
 //! Vertical: diffusivity `K(z)`, piecewise linear in height, with the drift correction
 //! `dz = dK/dz · dt + sqrt(2 K(z) dt) · N` (Euler–Maruyama). Without the drift term,
 //! particles pile up where `K` is small and an initially uniform tracer does not stay

@@ -25,7 +25,8 @@ Sources are Oracle citekeys (see the `oracle` repository). Numbers marked "full 
 | `storm.w_max` | 20 m/s | Input for an idealised storm, within what was measured near Houston: at least 75 of 271 cores above 10 m/s, highest 29 m/s (`kollias2025escape`). It is a strong updraft: the mean of the core medians is 5.5 m/s (`patil2026supersaturation`). The research view's scenarios and the Midland examples use 12 m/s, and 8 to 20 as the range. `tuftedal2024houston` reports early-stage echo-top ascent of about 5 m/s in Houston cells (full text); that is an ascent rate of the echo top, not a peak updraft, so it is not used here |
 | `storm.ingest_w_threshold` | 1 m/s | Unsourced input. Defines "ingested", and in V1 "in cloud" above cloud base. Provisional |
 | `wind` | three levels | Unsourced placeholder; to be replaced by a sounding (HRRR, V3) |
-| `diffusion.k_h`, `k_v` | 50, 20 m²/s | Unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`henneberger2023seeding`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
+| `diffusion.k_h`, `k_v` | 50, 20 m²/s | `k_h`: unsourced input for the air outside the cloud, and for the whole storm where `k_h_cloud` is absent. `k_v`: unsourced input. `k_v_profile` (height-dependent K with drift correction) is available and unused by the examples. Against the CLOUDLAB hover experiment (`henneberger2023seeding`), `k_h` = 50 m²/s spreads the plume wider at 50 s than measured: σ_y 71 m against a mean spread of about 50 m, and 20–30 m single-transect widths (VALIDATION.md). Not tuned |
+| `diffusion.k_h_cloud` | 170 m²/s (Texas scenarios) | The constant that best fits the mean spread of seeded ice in 30 Montana cumuli, 165 m after 2.4 min to 615 m after 12 min (`weil1993dispersion` Fig. 9; VALIDATION.md, Spread inside a cloud). Full in the middle of the cloud, from cloud base up, falling off to `k_h` as a Gaussian twice as wide as the updraft: Weil's clouds were 2 to 8 km across, their updrafts 1 to 2 km. The Midland and operator cases do without it while the operator page is on hold |
 
 ## Updraft by height
 
@@ -185,30 +186,30 @@ All of them come in pulses (Pulses, below). The speeds are those at the peak of 
 
 **No preferred side.** Until #61 the scenarios used the averaged directions too. That wind turns with height, so the air at cloud base arrived 53° to the right of the track, and the release map favoured the right. That was one averaged wind, not a property of storms:
 
-- **The model has no side of its own.** At cloud base, for the typical storm, 32 % of the map's delivery lies left of the track and 38 % right (the default flare and the squares do not line up exactly with the track). With the averaged directions it was 2 and 86 %, and with their turning reversed 86 and 2 % (squares on the track line are not counted).
+- **The model has no side of its own.** At cloud base, for the typical storm, 32 % of the map's delivery lies left of the track and 37 % right (the default flare and the squares do not line up exactly with the track). With the averaged directions it was 2 and 86 %, and with their turning reversed 86 and 2 % (squares on the track line are not counted).
 - **The side changes from day to day, and with the season** (The range of storms, below): from the right on 43 % of summer evenings and the left on 34 %, but 61 and 15 % in April and May, and 66 and 15 % in October and November. Until #62 this section rested on the summer of 2026 alone (41 and 39 %) and said that storms have no preferred side. That holds roughly for summer and not for spring or fall.
 
 What generalizes is to light the flare on the side the low-level air comes from, seen from the moving storm. The page marks it on the top view and the release map ("inflow"), from each run's own wind and motion. In the scenarios it is ahead of the storm. That is a property of this simplified wind: the inflow comes from within 20° of straight ahead on 17 % of the season's evenings.
 
-**What the examples say.** Share of the ice flare that reaches the seeding band by 30 min, over eight runs that start at different moments of a pulse (mean, lowest and highest). The page shows one of them, with the phase of the example file. For the typical storm that is 49 %, against a mean of 50 %. Until #69, with a pulse every 8 min that fell to 40 %, the first four storms had 37, 11, 85 and 29 %.
+**What the examples say.** Share of the ice flare that reaches the seeding band by 30 min, over eight runs that start at different moments of a pulse (mean, lowest and highest). The page shows one of them, with the phase of the example file. For the typical storm that is 45 %, as the mean. Until #71, with the weaker mixing of the clear air inside the cloud too, the first four storms had 50, 10, 83 and 37 %. Until #69, with a pulse every 8 min that fell to 40 %, the first four storms had 37, 11, 85 and 29 %.
 
 | Scenario | Following the storm | From a stationary drone | Lit under the core, following |
 |---|---|---|---|
-| Typical | 50 % (48 to 52) | 21 % (8 to 30) | 22 % |
-| Modest | 10 % (9 to 11) | 2 % (0 to 3) | 1 % |
-| Strong | 83 % (83 to 85) | 47 % (38 to 60) | 85 % |
-| Narrow | 37 % (35 to 39) | 11 % (2 to 20) | 9 % |
-| Growing | 5 % (1 to 11) | 0 % | 0 % |
-| Dying | 1 % (0 to 3) | 1 % (0 to 5) | 1 % |
-| New cell, flare left under the dying one | 1 % (0 to 3) | 15 % (6 to 28) | 8 % |
-| With a downdraft behind it | 46 % (43 to 47) | 13 % (4 to 20) | 9 % |
+| Typical | 45 % (44 to 46) | 17 % (8 to 23) | 20 % |
+| Modest | 7 % (6 to 7) | 2 % (1 to 3) | 1 % |
+| Strong | 82 % (81 to 83) | 45 % (37 to 54) | 75 % |
+| Narrow | 25 % (23 to 26) | 8 % (2 to 13) | 7 % |
+| Growing | 5 % (2 to 8) | 0 % | 0 % |
+| Dying | 0 % (0 to 1) | 0 % (0 to 2) | 0 % (0 to 2) |
+| New cell, flare left under the dying one | 1 % (0 to 2) | 12 % (5 to 21) | 8 % |
+| With a downdraft behind it | 34 % (32 to 35) | 9 % (3 to 14) | 8 % |
 | Elevated, flare below the updraft's base | 0 % | 0 % | 0 % |
 
-**What decides these shares.** The air at cloud base passes the moving storm at 6 m/s, about as fast as the updraft rises there. At the peak of a pulse the updraft keeps about half of it out, in a lull less. Part of the plume is lifted; the rest is carried through and past. A stronger updraft does both better, so strength matters most. A flare on the inflow side mostly does better than one under the core, because the plume crosses the whole updraft. A cell that is only born when the flare is lit is too weak at first: the plume has blown past before it can lift much. For the new cell the best place is 2.5 to 4 km out on its inflow side (32 to 35 %, eight moments of the pulse); under it nothing arrives. Until #66 the scenarios' wind was too calm, and the shares were 81, 38, 98 and 59 % for the first four storms.
+**What decides these shares.** The air at cloud base passes the moving storm at 6 m/s, about as fast as the updraft rises there. At the peak of a pulse the updraft keeps about half of it out, in a lull less. Part of the plume is lifted; the rest is carried through and past. A stronger updraft does both better, so strength matters most. A flare on the inflow side mostly does better than one under the core, because the plume crosses the whole updraft. A cell that is only born when the flare is lit is too weak at first: the plume has blown past before it can lift much. For the new cell the best place is 2.5 to 4 km out on its inflow side (23 to 29 %, eight moments of the pulse); under it nothing arrives. Until #66 the scenarios' wind was too calm, and the shares were 81, 38, 98 and 59 % for the first four storms.
 
-**Why part of the plume falls behind the storm.** Smoke moves with the air, not with the drone or the storm. In the typical wind the air at cloud base hardly moves over the ground (0.2 m/s) while the storm travels at 6.6 m/s, so smoke that is not lifted out of it stays behind. In the typical storm's example run that is 12 % of the default flare, and 12 to 16 % over eight moments of the pulse. It passes through the foot of the updraft in a lull. The rest is lifted to where the wind is faster than the storm, and ends up ahead of it. With an even updraft none falls behind. With a pulse every 8 min (until #69) the share was 8 to 40 %, because the lull could take in most of one end of the burn.
+**Why part of the plume falls behind the storm.** Smoke moves with the air, not with the drone or the storm. In the typical wind the air at cloud base hardly moves over the ground (0.2 m/s) while the storm travels at 6.6 m/s, so smoke that is not lifted out of it stays behind. In the typical storm's example run that is 24 % of the default flare, and 24 to 28 % over eight moments of the pulse. It passes through the foot of the updraft in a lull, or is mixed out of its side. The rest is lifted to where the wind is faster than the storm, and ends up ahead of it. Real clouds do this too: 45 min after a release below cloud base, part of the tracer was still there (`stith1995buoyancy`). With the weaker mixing (until #71) the share was 12 to 17 %.
 
-**The moment hardly matters.** The ice flare burns for 5.5 min, a little longer than one pulse, so it meets a peak and a lull whenever it is lit: the typical storm's share moves by 2 points. With a pulse every 8 min it moved by up to 7. From a stationary drone the moment still matters (8 to 30 %), because the storm passes it once. Sweeps, maps and operator answers spread their storm variations over the pulse.
+**The moment hardly matters.** The ice flare burns for 5.5 min, a little longer than one pulse, so it meets a peak and a lull whenever it is lit: the typical storm's share moves by 2 points. With a pulse every 8 min it moved by up to 7. From a stationary drone the moment still matters (8 to 23 %), because the storm passes it once. Sweeps, maps and operator answers spread their storm variations over the pulse.
 
 ## Pulses (`storm.pulses`)
 
@@ -232,7 +233,7 @@ Without it an updraft blows evenly. With it, the updraft comes as one pulse afte
 | A pulse every 8 min, `lull` 0.4 | 6.3 min | 11.4 min |
 | Every 5 min, with a full stop in between (`lull` 0) | 8.3 min | 13.5 min |
 
-- **What it costs.** On real evenings (next section) the typical storm's flare, lit under the core, delivers 34 % with pulses and 66 % with an even updraft of the same peak.
+- **What it costs.** On real evenings (next section) the typical storm's flare, lit under the core, delivers 30 % with pulses and 60 % with an even updraft of the same peak.
 - **The cloud stays between pulses.** Whether a point is in cloud, and the band where the agent counts, follow the peak of a pulse and not the moment.
 - **The shielding follows the moment.** In a lull the updraft keeps less of the wind out, as the rule in The wind around the updraft says for a weaker updraft. That rule was measured in cores above 3 m/s.
 - **Not modelled:** the ring-shaped circulation in each pulse, and air that a pulse leaves behind to sink. Both would slow the agent further. `lull` stands in for them, because it is fitted to when the tracer arrives.
@@ -268,26 +269,26 @@ Fall is a small and mostly coastal part: 1,110 of 1,522 soundings with enough CA
 
 | Change | Mean | Range | Basis of the change |
 |---|---|---|---|
-| None | 34 % | 0 to 93 % | In the scenario's own wind: 22 % |
-| Even updraft, no pulses | 66 % | 0 to 100 % | How the model blew until #63, at today's peak speed |
-| Peak 8 / 20 m/s | 11 / 66 % | 0 to 46 / 14 to 100 % | Modest and strong scenarios (Texas updrafts, above) |
-| Pulses fall to 0.25 / 0.75 of the peak | 24 / 53 % | 0 to 70 / 0 to 100 % | Around the fitted 0.5 (Pulses, above); 0.75 in the simulated Texas evenings |
-| A pulse every 8 / 15 min | 36 / 46 % | 0 to 97 / 0 to 99 % | Range of the pulse starts in `till2021pulses` |
-| Radius 0.6 / 1.0 km | 24 / 43 % | 0 to 81 / 0 to 98 % | Texas updrafts, above |
-| Cell of 53 min, lit at 13 min / of 35 min, lit at birth | 32 / 19 % | 0 to 92 / 0 to 93 % | 35 min: cold clusters (`riggio1983hiplex`). 53 min: median echo life of deep cells near Houston on days with wind from the sea (`mise2026tracer`) |
-| Downdraft 1.16 km away, as large and fast as the updraft | 25 % | 0 to 79 % | Median distance (`mckeown2026drafts`); no side is measured |
-| Mixing ÷ 5 / × 4 | 38 / 27 % | 0 to 100 / 0 to 69 % | Unsourced range |
-| Lit 1 km out: inflow side / ahead / away from the inflow | 41 / 15 / 3 % | 0 to 96 / 0 to 54 / 0 to 15 % | |
-| Stationary drone: under the core / 1 km ahead | 17 / 25 % | 0 to 48 / 0 to 80 % | |
+| None | 30 % | 0 to 78 % | In the scenario's own wind: 20 % |
+| Even updraft, no pulses | 60 % | 2 to 99 % | How the model blew until #63, at today's peak speed |
+| Peak 8 / 20 m/s | 8 / 62 % | 0 to 34 / 19 to 98 % | Modest and strong scenarios (Texas updrafts, above) |
+| Pulses fall to 0.25 / 0.75 of the peak | 21 / 46 % | 0 to 60 / 0 to 96 % | Around the fitted 0.5 (Pulses, above); 0.75 in the simulated Texas evenings |
+| A pulse every 8 / 15 min | 32 / 39 % | 0 to 86 / 0 to 95 % | Range of the pulse starts in `till2021pulses` |
+| Radius 0.6 / 1.0 km | 19 / 39 % | 0 to 60 / 1 to 89 % | Texas updrafts, above |
+| Cell of 53 min, lit at 13 min / of 35 min, lit at birth | 28 / 16 % | 0 to 78 / 0 to 75 % | 35 min: cold clusters (`riggio1983hiplex`). 53 min: median echo life of deep cells near Houston on days with wind from the sea (`mise2026tracer`) |
+| Downdraft 1.16 km away, as large and fast as the updraft | 20 % | 0 to 57 % | Median distance (`mckeown2026drafts`); no side is measured |
+| Mixing in the cloud 50 / 500 m²/s | 34 / 21 % | 0 to 93 / 0 to 54 % | As in the clear air, the value until #71 / the long-time limit in `weil1993dispersion` (velocity variance × time scale) |
+| Lit 1 km out: inflow side / ahead / away from the inflow | 35 / 14 / 3 % | 1 to 83 / 0 to 50 / 0 to 20 % | |
+| Stationary drone: under the core / 1 km ahead | 16 / 21 % | 0 to 45 / 0 to 67 % | |
 
-- **The opening map** (whole season, ice flare, drone following) is best 1 km out on the inflow side: 52 % on average, at least half in 19 of the 36 storms, and under 5 % in 5. Under the core it is 38 %, and 1 km out on the far side 5 %. With the typical strength and width in all 36 it is 39, 27 and 2 %. Until #69, with slower pulses, it was 49, 34 and 3 %.
-- **The luck of the draw.** Strength and width are drawn at random, so another 36 storms give another number. Ten draws with the same winds gave 46 to 52 % at that square, 49 % on average with a standard deviation of 2.
-- **By part of the season,** 24 storms each, at 1 km on the inflow side: spring 30 %, summer 50 %, fall 39 %. At least half arrives in 8, 12 and 9 of them.
+- **The opening map** (whole season, ice flare, drone following) is best 1 km out on the inflow side: 46 % on average, at least half in 17 of the 36 storms, and under 5 % in 6. Under the core it is 35 %, and 1 km out on the far side 5 %. With the typical strength and width in all 36 it is 33, 24 and 2 %. Until #71, with weaker mixing in the cloud, the first three were 52, 38 and 5 %.
+- **The luck of the draw.** Strength and width are drawn at random, so another 36 storms give another number. Ten draws with the same winds gave 39 to 50 % at that square, 43 % on average with a standard deviation of 4.
+- **By part of the season,** 24 storms each, at 1 km on the inflow side: spring 30 %, summer 42 %, fall 36 %. At least half arrives in 7, 8 and 8 of them.
 - **Knowing the inflow side matters as much as anything about the storm.** One kilometre out on that side is as good as under the core; one kilometre straight ahead costs more than half of the delivery.
 - **A cloud model agrees on the side.** In nine simulated Texas storms, flares lit 1 to 4 km out on the inflow side delivered 10 to 16 %, on the far side 0 to 11 % (VALIDATION.md, Texas evenings). The engine gives about twice too much there.
-- **A stationary drone does worse on real evenings** (17 to 25 % against 34 to 41 %). The scenarios agree (21 against 50 %).
+- **A stationary drone does worse on real evenings** (16 to 21 % against 30 to 35 %). The scenarios agree (17 against 45 %).
 - **The strength of the updraft and its pulses matter most.** Pulses halve the delivery of the same peak speed. Before #63 the updraft was even and weaker (9.1 m/s), and the share was 48 %. How far the updraft falls between two pulses is the least known number here, and matters far more than how often they come.
-- **Spring is harder.** In April and May the typical storm delivers 11 % under the core (35 % with an even updraft) and the strong one 43 %. The wind changes faster with height then: on 64 % of those evenings the shear exceeds the 0.003 s⁻¹ at which clouds lean. The loss already counts the lean (The wind around the updraft, above), but only as measured in two simulated summer storms.
+- **Spring is harder.** In April and May the typical storm delivers 10 % under the core (31 % with an even updraft) and the strong one 40 %. The wind changes faster with height then: on 64 % of those evenings the shear exceeds the 0.003 s⁻¹ at which clouds lean. The loss already counts the lean (The wind around the updraft, above), but only as measured in two simulated summer storms.
 
 **Considered and left out.** Entraining CAPE ([Peters et al. 2023](https://arxiv.org/abs/2301.04712)) derives updraft width and speed from the storm-relative inflow. It is meant for storms in moderate to strong shear, and the authors call it less accurate for narrow updrafts that mix strongly with the air around them. Texas updrafts are 1 to 2 km wide, and on most summer evenings the shear is small. Dilution by outside air (9 to 18 %, `lebel2023wake`) lowers the concentration in the core more than the share that arrives.
 

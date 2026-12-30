@@ -66,7 +66,7 @@ pub struct Perturbations {
     /// Scales every wind level (u and v) and the storm motion together.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wind: Option<[f64; 2]>,
-    /// Scales `k_h`, `k_v`, and every level of `k_v_profile` together.
+    /// Scales `k_h`, `k_h_cloud`, `k_v`, and every level of `k_v_profile` together.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diffusion: Option<[f64; 2]>,
     /// Adds one vector, uniform in a disc of this radius (m/s), to every wind level. The
@@ -221,6 +221,7 @@ pub fn perturb_member(base: &Config, p: &Perturbations, m: usize) -> (Config, Me
     if p.diffusion.is_some() {
         let f = d.diffusion;
         cfg.diffusion.k_h *= f;
+        cfg.diffusion.k_h_cloud = cfg.diffusion.k_h_cloud.map(|k| k * f);
         cfg.diffusion.k_v *= f;
         if let Some(levels) = &mut cfg.diffusion.k_v_profile {
             for l in levels {

@@ -233,6 +233,10 @@ fn shield(dx: f64, dy: f64, radius: f64, share: f64, rel: [f64; 2]) -> [f64; 2] 
     [turn * dy - g * rel[0], -turn * dx - g * rel[1]]
 }
 
+/// How much wider the turbulent cloud is than its updraft. The cumuli in which `weil1993dispersion`
+/// measured the spread were 2 to 8 km across, their updrafts 1 to 2 km.
+pub const CLOUD_TO_UPDRAFT: f64 = 2.0;
+
 /// Velocity of the air at a point and time (ground frame).
 /// `Sync` so a step can evaluate it from several threads.
 pub trait Flow: Sync {
@@ -256,6 +260,11 @@ pub trait Flow: Sync {
     /// particle temperature from the environment to the parcel (V1).
     fn core_weight(&self, _p: Vec3, _t: f64) -> f64 {
         0.0
+    }
+    /// How far a point is inside the turbulent cloud, seen from above, in [0, 1] (1 on the
+    /// axis), and the gradient of that weight (per m, east and north).
+    fn cloud_weight(&self, _p: Vec3, _t: f64) -> (f64, [f64; 2]) {
+        (0.0, [0.0, 0.0])
     }
     /// Height to which the updraft column extends, m.
     fn column_top(&self) -> f64 {
@@ -479,6 +488,33 @@ impl Flow for KinematicStorm {
                 -(nx * nx + ny * ny) / (cell.updraft_radius * cell.updraft_radius),
             ))
         })
+    }
+
+    fn cloud_weight(&self, p: Vec3, t: f64) -> (f64, [f64; 2]) {
+        let c = self.center_at(t);
+        let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
+        let gaussian = |dx: f64, dy: f64, radius: f64| {
+            let r2 = (CLOUD_TO_UPDRAFT * radius) * (CLOUD_TO_UPDRAFT * radius);
+            let g = libm::exp(-(dx * dx + dy * dy) / r2);
+            (g, [-2.0 * dx / r2 * g, -2.0 * dy / r2 * g])
+        };
+        let main = gaussian(dx, dy, self.radius);
+        // Two cells share one cloud: the nearer one sets the weight.
+        match &self.new_cell {
+            Some(cell) => {
+                let new = gaussian(
+                    dx - cell.offset[0],
+                    dy - cell.offset[1],
+                    cell.updraft_radius,
+                );
+                if new.0 > main.0 {
+                    new
+                } else {
+                    main
+                }
+            }
+            None => main,
+        }
     }
 
     fn column_top(&self) -> f64 {

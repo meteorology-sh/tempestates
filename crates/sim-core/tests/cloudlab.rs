@@ -4,7 +4,8 @@
 //! wind. At 350 m downwind (50 s after emission) "the mean horizontal dispersion of the
 //! plume was around 50 m ..., though in single transects, the plume widths were smaller
 //! (20-30 m)". The paper gives no particle number per gram, so only the spread is
-//! compared. The engine's diffusivity is an unsourced input and is not tuned to this.
+//! compared. The engine's diffusivity rests on plumes in clouds (`in_cloud_spread.rs`) and is
+//! not tuned to this.
 
 use sim_core::{Attribute, Config, Sim};
 
