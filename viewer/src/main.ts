@@ -258,8 +258,6 @@ type Run = {
   cloudBase?: number;
   /** The seeding band in the updraft, m above ground (V1, ice flare). */
   windowM?: [number | null, number | null];
-  /** The middle of the plume since t = 0: model time, s; updraft speed there, m/s; height, m. */
-  plume: [number, number, number][];
 };
 
 async function main() {
@@ -275,8 +273,8 @@ async function main() {
     planB.invalidate();
   });
   const runs: Record<Slot, Run> = {
-    a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), pending: false, plume: [] },
-    b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), pending: false, plume: [] },
+    a: { slot: "a", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view") as HTMLCanvasElement, orbit), pending: false },
+    b: { slot: "b", gen: 0, cfg: null, cur: null, renderer: new Renderer($("view-b") as HTMLCanvasElement, orbit), pending: false },
   };
   const A = runs.a, B = runs.b;
   let chartKey = "";
@@ -530,8 +528,6 @@ async function main() {
     (r.slot === "a" ? plan : planB).setParticles(f.positions, f.values, colourRange());
     const upload = performance.now() - t0;
     r.cur = { fidelity: r.cur?.fidelity ?? "", time: f.time, finished: f.finished, summary: f.summary ?? r.cur?.summary ?? "" };
-    for (let i = 0; i < f.plume.length; i += 3)
-      if (f.plume[i] > (r.plume.at(-1)?.[0] ?? 0)) r.plume.push([f.plume[i], f.plume[i + 1], f.plume[i + 2]]);
     placeFrame(r);
     const lc = r.cfg.storm.lifecycle;
     const age = lc ? ` · cloud ${min(lc.age_at_start_s + f.time)} old` : "";
@@ -620,7 +616,6 @@ async function main() {
     }
     const cfg = r.cfg;
     r.cur = { fidelity: m.fidelity, time: 0, finished: false, summary: m.summary };
-    r.plume = [];
     const v1 = JSON.parse(m.summary).v1;
     const salty = cfg.source.agent === "hygroscopic";
     const nc = cfg.storm.new_cell;
@@ -1101,7 +1096,6 @@ async function main() {
           cfg: r.cfg,
           cloudBaseM: r.cloudBase,
           windowM: r.windowM,
-          plume: r.plume,
         });
         const shownRuns = [chartRun(A), ...(comparing ? [chartRun(B)] : [])];
         drawUpdraftChart($("updraft-chart") as HTMLCanvasElement, shownRuns, A.cur?.time ?? 0);

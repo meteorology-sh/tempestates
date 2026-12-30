@@ -15,19 +15,7 @@ async function init(threads: number): Promise<FromWorker> {
   return { type: "ready", threaded: e.threaded, threads: e.threads, note: e.note };
 }
 
-/** While a run steps ahead untimed, the plume is sampled this often, s of model time. */
-const PLUME_EVERY_S = 20;
-
-/** Adds the middle of the plume now to `out`: the medians over every particle released so far. */
-function samplePlume(s: Sim, out: number[]): void {
-  const w = s.attribute("updraft");
-  const z = s.attribute("height");
-  if (!w.length) return;
-  const mid = (v: Float32Array) => v.sort()[(v.length - 1) >> 1];
-  out.push(s.time(), mid(w), mid(z));
-}
-
-function frame(slot: Slot, plume: number[], attr: string, withSummary: boolean, stepMs: number): void {
+function frame(slot: Slot, attr: string, withSummary: boolean, stepMs: number): void {
   const s = sims[slot]!;
   const positions = s.positions();
   const values = s.attribute(attr);
@@ -39,7 +27,7 @@ function frame(slot: Slot, plume: number[], attr: string, withSummary: boolean, 
     summaryMs = performance.now() - t;
   }
   post(
-    { type: "frame", slot, gen: gens[slot], positions, values, plume: new Float32Array(plume), time: s.time(), finished: s.finished(), summary, stepMs, summaryMs },
+    { type: "frame", slot, gen: gens[slot], positions, values, time: s.time(), finished: s.finished(), summary, stepMs, summaryMs },
     [positions.buffer, values.buffer],
   );
 }
@@ -99,19 +87,11 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         const sim = sims[m.slot];
         if (!sim || m.gen !== gens[m.slot]) break;
         const t = performance.now();
-        const plume: number[] = [];
         if (m.until !== undefined) {
-          let next = sim.time() + PLUME_EVERY_S;
-          while (!sim.finished() && sim.time() < m.until) {
-            sim.step(1);
-            if (sim.time() < next) continue;
-            samplePlume(sim, plume);
-            next = sim.time() + PLUME_EVERY_S;
-          }
+          while (!sim.finished() && sim.time() < m.until) sim.step(1);
         } else if (m.steps > 0 && !sim.finished()) sim.step(m.steps);
         const stepMs = performance.now() - t;
-        samplePlume(sim, plume);
-        frame(m.slot, plume, m.attr, m.summary, stepMs);
+        frame(m.slot, m.attr, m.summary, stepMs);
         break;
       }
     }
