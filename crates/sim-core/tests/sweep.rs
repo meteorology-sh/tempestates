@@ -234,11 +234,11 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/release-map-v1-texas.json"),
         include_str!("../../../examples/maps/release-map-v1-texas.map.json"),
     );
-    // The map the research view opens on: the same storm in the winds of 24 real evenings. The
-    // page shows this file instead of computing it.
+    // The map the research view opens on: the average over a season's range of
+    // storms. The page shows this file instead of computing it.
     check_map(
-        include_str!("../../../examples/release-map-v1-texas-summer.json"),
-        include_str!("../../../examples/maps/release-map-v1-texas-summer.map.json"),
+        include_str!("../../../examples/release-map-v1-texas-season.json"),
+        include_str!("../../../examples/maps/release-map-v1-texas-season.map.json"),
     );
 }
 

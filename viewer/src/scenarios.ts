@@ -14,13 +14,13 @@ export type Scenario = {
 };
 
 /** Updraft scenarios, in menu order. Speeds, radii, wind speeds and storm motion come from
- * measurements of Texas storms (docs/research/PARAMETERS.md, "Texas updrafts"). The wind does
- * not turn with height: which way it turns differs from day to day, and a real sounding brings
- * its own. The sounding is still the Weisman–Klemp (1982) example's. */
+ * measurements of Texas storms (docs/research/PARAMETERS.md, "Texas updrafts"). The wind stands
+ * for all of them: at each height it is as strong, seen from the storm, as on an average storm
+ * evening, and it does not turn with height, because which way it turns differs from day to day. The sounding is still the Weisman–Klemp (1982) example's. */
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-texas": {
     label: "Typical updraft",
-    note: "Speeds and width measured in Texas storms, spring to fall. The updraft comes in pulses, one every 8 min: 12 m/s at the peak of a pulse and 6 m/s at cloud base, falling to 40 % between two pulses. In Plume 3D the wind has one direction at every height; the release map uses the winds of real evenings.",
+    note: "Speeds and width measured in Texas storms, spring to fall. The updraft comes in pulses, one every 8 min: 12 m/s at the peak of a pulse and 6 m/s at cloud base, falling to 40 % between two pulses. The wind is as strong as on a typical storm evening and blows in one direction at every height. The release map averages over the range of Texas storms.",
     compare: [
       { id: "v1-texas-modest", why: "modest" },
       { id: "v1-texas-strong", why: "strong" },
@@ -62,7 +62,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   "v1-texas-new-cell": {
     label: "New cell upshear",
-    note: "The cell is dying, and a new one is born 5 km upshear when the flare is lit. Light it under the new cell.",
+    note: "The cell is dying, and a new one is born 5 km upshear when the flare is lit. Light it 2 to 3 km out on the new cell's inflow side.",
     compare: [{ id: "v1-texas-dying", why: "no new cell" }],
   },
   "v1-texas-downdraft": {

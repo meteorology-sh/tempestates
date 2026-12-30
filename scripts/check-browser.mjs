@@ -393,7 +393,8 @@ for (const [example, golden] of cases) {
 
 // The release map: the page builds the committed spec for the typical updraft, computes it
 // on the worker, and gets the native map exactly; the best point opens in Plume 3D. That is
-// the map in the storm's own wind (?wind=own); without it the map opens on real evenings.
+// the map in the storm's own wind (?wind=own); without it the map opens on the range of
+// storms.
 {
   thrown = "";
   consoleLines = [];
@@ -449,14 +450,15 @@ for (const [example, golden] of cases) {
 }
 
 
-// Without a choice the map opens on real summer evenings: one member per evening, each turned so
-// that the air at the updraft floor comes from the top of the map. The page builds the committed
+// Without a choice the map opens on the range of storms a whole season brings: one member per storm,
+// with its own wind, strength and radius, each turned so that the air at the updraft floor comes
+// from the top of the map. The page builds the committed
 // spec and shows the committed map, which a Rust test keeps current. Its best square is on the
 // inflow side, and it opens in Plume 3D on the page's own inflow side. A real day's sounding
 // keeps its own wind.
 {
-  const spec0 = JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/release-map-v1-texas-summer.json"), "utf8")));
-  const reach0 = JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/maps/release-map-v1-texas-summer.map.json"), "utf8")).metrics.frac_reached_window.mean);
+  const spec0 = JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/release-map-v1-texas-season.json"), "utf8")));
+  const reach0 = JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/maps/release-map-v1-texas-season.map.json"), "utf8")).metrics.frac_reached_window.mean);
   thrown = "";
   consoleLines = [];
   await send("Page.navigate", { url: `${base}research.html?view=map&threads=${threads}` });
@@ -487,7 +489,7 @@ for (const [example, golden] of cases) {
   const at = opened && [(opened.source.position[0] * v - opened.source.position[1] * u) / sp, (opened.source.position[0] * u + opened.source.position[1] * v) / sp];
   const openedOk = !!at && Math.hypot(at[0] - best[0], at[1] - best[1]) < 5;
   const same = !!page && JSON.stringify(page.spec) === spec0 && JSON.stringify(page.reach) === reach0;
-  const eveningsOk = same && page.tab === "summer" && page.spec.members === 24 && page.spec.winds.length === 24 && page.spec.z.count === 1 && turned && best[1] >= 0 && /soundings with storm-supporting air/.test(page.note) && /right 43 %, left 34 %/.test(page.rose) && page.arcs === 17;
+  const eveningsOk = same && page.tab === "all" && page.spec.members === 32 && page.spec.winds.length === 32 && page.spec.perturb?.w_max.length === 2 && page.spec.perturb?.updraft_radius.length === 2 && page.spec.z.count === 1 && turned && best[1] >= 0 && /soundings with storm-supporting air/.test(page.note) && /right 47 %, left 29 %/.test(page.rose) && page.arcs === 17;
   await send("Page.navigate", { url: `${base}research.html?example=v1-maf-20250804&view=map&threads=${threads}` });
   let day = null;
   for (let i = 0; i < 240 && !day && !thrown; i++) {
@@ -496,7 +498,7 @@ for (const [example, golden] of cases) {
   }
   day = day && JSON.parse(day);
   const ok = eveningsOk && openedOk && day?.tab === "own" && !day.winds && !thrown;
-  console.log(`${ok ? "ok  " : "FAIL"} release map opens on real evenings: ${same ? "the committed map" : "not the committed map"}, ${page ? `tab ${page.tab}, ${page.spec.winds?.length} winds, inflow ${turned ? "at the top" : "not at the top"}, best "${page.where}" ${Math.round(Math.max(...page.reach) * 100)} %, ${page.rose}` : "no map"}; opened at ${at?.map(Math.round)}; a real day opens on ${day?.tab}`);
+  console.log(`${ok ? "ok  " : "FAIL"} release map opens on the range of storms: ${same ? "the committed map" : "not the committed map"}, ${page ? `tab ${page.tab}, ${page.spec.winds?.length} winds, inflow ${turned ? "at the top" : "not at the top"}, best "${page.where}" ${Math.round(Math.max(...page.reach) * 100)} %, ${page.rose}` : "no map"}; opened at ${at?.map(Math.round)}; a real day opens on ${day?.tab}`);
   if (!ok) {
     failures++;
     if (thrown) console.log(`     page error: ${thrown}`);
