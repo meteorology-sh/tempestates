@@ -234,6 +234,12 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/release-map-v1-texas.json"),
         include_str!("../../../examples/maps/release-map-v1-texas.map.json"),
     );
+    // The map the research view opens on: the same storm in the winds of 24 real evenings. The
+    // page shows this file instead of computing it.
+    check_map(
+        include_str!("../../../examples/release-map-v1-texas-summer.json"),
+        include_str!("../../../examples/maps/release-map-v1-texas-summer.map.json"),
+    );
 }
 
 fn check_map(spec_json: &str, map_json: &str) {
@@ -257,7 +263,10 @@ fn check_map(spec_json: &str, map_json: &str) {
         3 * 81 + 4 * 9 + 5,
         spec.n_points() - 40,
         5 * 9 + 8,
-    ] {
+    ]
+    .into_iter()
+    .filter(|&i| i < spec.n_points())
+    {
         let runs: Vec<_> = (0..nm).map(|m| spec.run(i, m).unwrap()).collect();
         let fresh = spec.assemble(&{
             let mut all = vec![vec![None; METRICS.len()]; spec.n_points() * nm];

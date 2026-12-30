@@ -289,9 +289,13 @@
             <section class="panel p-4">
               <p class="t-subheading text-secondary">Wind</p>
               <div id="map-wind" role="tablist" class="tabs tabs-box tabs-sm mt-2" aria-label="Wind">
-                <button data-wind="own" class="tab" role="tab">This storm</button>
                 <button data-wind="summer" class="tab" role="tab">Real summers</button>
                 <button data-wind="spring" class="tab" role="tab">Real springs</button>
+                <button data-wind="own" class="tab" role="tab">This storm</button>
+              </div>
+              <div id="map-rose" class="mt-3 flex items-center gap-3" hidden>
+                <div id="map-rose-plot" class="shrink-0"></div>
+                <p id="map-rose-words" class="text-xs text-ink-muted"></p>
               </div>
               <p id="map-wind-note" class="mt-2 text-xs text-ink-muted"></p>
             </section>
