@@ -1,0 +1,507 @@
+[
+ {
+  "evening": "summer-22",
+  "cloud_base_m": 600.0,
+  "shear_s-1": 0.0014,
+  "inflow_m_s": 5.4,
+  "life_min": [
+   2.0,
+   4.0,
+   7.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   4.5,
+   7.0,
+   13.0
+  ],
+  "pulse_min": [
+   4.0,
+   4.0,
+   4.0
+  ],
+  "lull": [
+   0.65,
+   0.77,
+   0.83
+  ],
+  "lean_along_shear": [
+   -0.23,
+   -0.01,
+   0.1
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.36,
+   "km": [
+    1.37,
+    2.24,
+    2.47
+   ],
+   "w": [
+    -4.91,
+    -4.09,
+    -3.37
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 0.92,
+   "km": [
+    0.71,
+    0.96,
+    1.37
+   ],
+   "w": [
+    -4.05,
+    -3.57,
+    -3.3
+   ]
+  }
+ },
+ {
+  "evening": "summer-00",
+  "cloud_base_m": 900.0,
+  "shear_s-1": 0.0019,
+  "inflow_m_s": 7.0,
+  "life_min": [
+   2.0,
+   5.0,
+   8.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   5.0,
+   8.0,
+   11.0
+  ],
+  "pulse_min": [
+   3.0,
+   3.0,
+   4.5
+  ],
+  "lull": [
+   0.41,
+   0.83,
+   0.9
+  ],
+  "lean_along_shear": [
+   -0.18,
+   0.06,
+   0.21
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.25,
+   "km": [
+    1.23,
+    1.78,
+    2.38
+   ],
+   "w": [
+    -4.49,
+    -3.83,
+    -3.35
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 0.84,
+   "km": [
+    0.83,
+    1.1,
+    1.64
+   ],
+   "w": [
+    -4.29,
+    -3.67,
+    -3.34
+   ]
+  }
+ },
+ {
+  "evening": "summer-02",
+  "cloud_base_m": 1950.0,
+  "shear_s-1": 0.0029,
+  "inflow_m_s": 3.4,
+  "life_min": [
+   3.0,
+   5.0,
+   8.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   6.0,
+   8.5,
+   14.0
+  ],
+  "pulse_min": [
+   6.0,
+   6.0,
+   7.5
+  ],
+  "lull": [
+   0.02,
+   0.34,
+   0.71
+  ],
+  "lean_along_shear": [
+   -0.04,
+   0.25,
+   0.41
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.35,
+   "km": [
+    1.21,
+    1.73,
+    2.36
+   ],
+   "w": [
+    -3.99,
+    -3.48,
+    -3.2
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 0.92,
+   "km": [
+    0.71,
+    0.94,
+    1.27
+   ],
+   "w": [
+    -4.78,
+    -3.99,
+    -3.48
+   ]
+  }
+ },
+ {
+  "evening": "summer-06",
+  "cloud_base_m": 600.0,
+  "shear_s-1": 0.0041,
+  "inflow_m_s": 7.3,
+  "life_min": [
+   1.0,
+   4.0,
+   7.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   4.75,
+   8.0,
+   11.75
+  ],
+  "pulse_min": null,
+  "lull": null,
+  "lean_along_shear": [
+   0.1,
+   0.15,
+   0.35
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.08,
+   "km": [
+    1.84,
+    2.06,
+    2.31
+   ],
+   "w": [
+    -3.34,
+    -3.21,
+    -3.1
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 0.97,
+   "km": [
+    0.69,
+    0.87,
+    1.09
+   ],
+   "w": [
+    -4.81,
+    -4.01,
+    -3.4
+   ]
+  }
+ },
+ {
+  "evening": "summer-10",
+  "cloud_base_m": 2200.0,
+  "shear_s-1": 0.0015,
+  "inflow_m_s": 4.0,
+  "life_min": [
+   2.0,
+   4.0,
+   9.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   3.0,
+   8.0,
+   13.5
+  ],
+  "pulse_min": [
+   4.0,
+   6.0,
+   7.0
+  ],
+  "lull": [
+   0.55,
+   0.65,
+   0.84
+  ],
+  "lean_along_shear": [
+   -0.08,
+   0.14,
+   0.39
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.84,
+   "km": [
+    1.0,
+    1.49,
+    2.08
+   ],
+   "w": [
+    -4.42,
+    -3.66,
+    -3.27
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 0.95,
+   "km": [
+    0.75,
+    0.98,
+    1.36
+   ],
+   "w": [
+    -5.14,
+    -4.23,
+    -3.61
+   ]
+  }
+ },
+ {
+  "evening": "spring-03",
+  "cloud_base_m": 400.0,
+  "shear_s-1": 0.003,
+  "inflow_m_s": 9.0,
+  "life_min": [
+   2.0,
+   3.0,
+   6.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   3.5,
+   7.0,
+   11.0
+  ],
+  "pulse_min": [
+   7.25,
+   7.5,
+   7.75
+  ],
+  "lull": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "lean_along_shear": [
+   -0.2,
+   0.02,
+   0.1
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.09,
+   "km": [
+    2.09,
+    2.71,
+    2.77
+   ],
+   "w": [
+    -3.22,
+    -3.19,
+    -3.08
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 1.0,
+   "km": [
+    0.71,
+    0.83,
+    0.95
+   ],
+   "w": [
+    -5.72,
+    -4.33,
+    -3.62
+   ]
+  }
+ },
+ {
+  "evening": "spring-05",
+  "cloud_base_m": 1400.0,
+  "shear_s-1": 0.0012,
+  "inflow_m_s": 4.9,
+  "life_min": [
+   2.0,
+   5.0,
+   8.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   4.0,
+   7.0,
+   10.75
+  ],
+  "pulse_min": [
+   3.0,
+   5.0,
+   5.0
+  ],
+  "lull": [
+   0.65,
+   0.77,
+   0.89
+  ],
+  "lean_along_shear": [
+   -0.41,
+   -0.15,
+   0.13
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.65,
+   "km": [
+    1.62,
+    1.94,
+    2.42
+   ],
+   "w": [
+    -4.44,
+    -3.89,
+    -3.43
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 0.96,
+   "km": [
+    0.75,
+    0.98,
+    1.29
+   ],
+   "w": [
+    -5.1,
+    -4.03,
+    -3.45
+   ]
+  }
+ },
+ {
+  "evening": "spring-07",
+  "cloud_base_m": 950.0,
+  "shear_s-1": 0.0066,
+  "inflow_m_s": 9.7,
+  "life_min": [
+   2.0,
+   4.0,
+   7.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   5.75,
+   9.0,
+   13.0
+  ],
+  "pulse_min": [
+   4.0,
+   5.0,
+   6.0
+  ],
+  "lull": [
+   0.18,
+   0.63,
+   0.72
+  ],
+  "lean_along_shear": [
+   0.12,
+   0.38,
+   0.55
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.53,
+   "km": [
+    1.12,
+    1.72,
+    2.14
+   ],
+   "w": [
+    -3.85,
+    -3.34,
+    -3.17
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 0.98,
+   "km": [
+    0.67,
+    0.84,
+    1.17
+   ],
+   "w": [
+    -5.54,
+    -4.36,
+    -3.67
+   ]
+  }
+ },
+ {
+  "evening": "spring-12",
+  "cloud_base_m": 1000.0,
+  "shear_s-1": 0.0017,
+  "inflow_m_s": 12.9,
+  "life_min": [
+   2.0,
+   3.0,
+   5.0
+  ],
+  "life_of_those_above_8_m_s_min": [
+   4.0,
+   7.0,
+   11.0
+  ],
+  "pulse_min": [
+   4.5,
+   7.0,
+   7.5
+  ],
+  "lull": [
+   0.84,
+   0.85,
+   0.9
+  ],
+  "lean_along_shear": [
+   -0.06,
+   0.14,
+   0.35
+  ],
+  "downdraft_within_3_km_cloud_base": {
+   "share": 0.46,
+   "km": [
+    1.35,
+    1.65,
+    2.2
+   ],
+   "w": [
+    -4.38,
+    -3.71,
+    -3.42
+   ]
+  },
+  "downdraft_within_3_km_2_km_above": {
+   "share": 0.99,
+   "km": [
+    0.81,
+    0.92,
+    1.17
+   ],
+   "w": [
+    -5.71,
+    -4.49,
+    -3.68
+   ]
+  }
+ }
+]

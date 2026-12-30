@@ -1,0 +1,634 @@
+{
+ "app-storm": {
+  "cm1": 21.1,
+  "tempestates": 20.79,
+  "miss": 6.83,
+  "correlation": 0.94,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 15.71,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 7.7,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    5.2
+   ],
+   "summer-00": [
+    4.0,
+    0.5
+   ],
+   "summer-02": [
+    34.9,
+    56.0
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    61.6
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    54.3
+   ],
+   "spring-07": [
+    12.5,
+    0.3
+   ],
+   "spring-12": [
+    14.9,
+    9.3
+   ]
+  }
+ },
+ "even-updraft": {
+  "cm1": 21.1,
+  "tempestates": 27.52,
+  "miss": 9.76,
+  "correlation": 0.93,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 23.93,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 14.18,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    14.3
+   ],
+   "summer-00": [
+    4.0,
+    0.8
+   ],
+   "summer-02": [
+    34.9,
+    70.3
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    69.4
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    66.7
+   ],
+   "spring-07": [
+    12.5,
+    0.7
+   ],
+   "spring-12": [
+    14.9,
+    25.4
+   ]
+  }
+ },
+ "pulse-5-min": {
+  "cm1": 21.1,
+  "tempestates": 23.14,
+  "miss": 7.1,
+  "correlation": 0.93,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 19.27,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 9.99,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    6.1
+   ],
+   "summer-00": [
+    4.0,
+    0.4
+   ],
+   "summer-02": [
+    34.9,
+    63.9
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    65.5
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    60.6
+   ],
+   "spring-07": [
+    12.5,
+    0.3
+   ],
+   "spring-12": [
+    14.9,
+    11.5
+   ]
+  }
+ },
+ "life-15-min": {
+  "cm1": 21.1,
+  "tempestates": 1.56,
+  "miss": 19.53,
+  "correlation": 0.77,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 0.74,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 0.15,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    0.0
+   ],
+   "summer-00": [
+    4.0,
+    0.0
+   ],
+   "summer-02": [
+    34.9,
+    0.0
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    9.1
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    3.9
+   ],
+   "spring-07": [
+    12.5,
+    0.0
+   ],
+   "spring-12": [
+    14.9,
+    1.0
+   ]
+  }
+ },
+ "life-24-min": {
+  "cm1": 21.1,
+  "tempestates": 5.31,
+  "miss": 15.79,
+  "correlation": 0.91,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 3.07,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 1.08,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    0.1
+   ],
+   "summer-00": [
+    4.0,
+    0.0
+   ],
+   "summer-02": [
+    34.9,
+    6.3
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    23.8
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    15.0
+   ],
+   "spring-07": [
+    12.5,
+    0.0
+   ],
+   "spring-12": [
+    14.9,
+    2.7
+   ]
+  }
+ },
+ "downdraft-12": {
+  "cm1": 21.1,
+  "tempestates": 5.24,
+  "miss": 15.85,
+  "correlation": 0.95,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 5.32,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 3.16,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    0.8
+   ],
+   "summer-00": [
+    4.0,
+    0.0
+   ],
+   "summer-02": [
+    34.9,
+    13.3
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    16.4
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    14.9
+   ],
+   "spring-07": [
+    12.5,
+    0.0
+   ],
+   "spring-12": [
+    14.9,
+    1.7
+   ]
+  }
+ },
+ "downdraft-4": {
+  "cm1": 21.1,
+  "tempestates": 7.63,
+  "miss": 13.47,
+  "correlation": 0.95,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 7.19,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 4.12,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    1.9
+   ],
+   "summer-00": [
+    4.0,
+    0.0
+   ],
+   "summer-02": [
+    34.9,
+    19.5
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    22.3
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    21.6
+   ],
+   "spring-07": [
+    12.5,
+    0.0
+   ],
+   "spring-12": [
+    14.9,
+    3.3
+   ]
+  }
+ },
+ "core-motion": {
+  "cm1": 21.1,
+  "tempestates": 21.5,
+  "miss": 19.37,
+  "correlation": 0.39,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 16.2,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 6.67,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    35.5
+   ],
+   "summer-00": [
+    4.0,
+    35.6
+   ],
+   "summer-02": [
+    34.9,
+    1.4
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    15.9
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    61.3
+   ],
+   "spring-07": [
+    12.5,
+    0.0
+   ],
+   "spring-12": [
+    14.9,
+    43.8
+   ]
+  }
+ },
+ "core-motion-life-24-min": {
+  "cm1": 21.1,
+  "tempestates": 5.02,
+  "miss": 16.76,
+  "correlation": 0.59,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 3.19,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 0.94,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    0.6
+   ],
+   "summer-00": [
+    4.0,
+    0.3
+   ],
+   "summer-02": [
+    34.9,
+    0.3
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    6.3
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    19.6
+   ],
+   "spring-07": [
+    12.5,
+    0.0
+   ],
+   "spring-12": [
+    14.9,
+    18.0
+   ]
+  }
+ },
+ "core-motion-downdraft-4": {
+  "cm1": 21.1,
+  "tempestates": 10.21,
+  "miss": 18.58,
+  "correlation": 0.25,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 8.3,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 3.77,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    22.2
+   ],
+   "summer-00": [
+    4.0,
+    15.3
+   ],
+   "summer-02": [
+    34.9,
+    0.5
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    4.3
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    26.5
+   ],
+   "spring-07": [
+    12.5,
+    0.0
+   ],
+   "spring-12": [
+    14.9,
+    23.0
+   ]
+  }
+ },
+ "typical": {
+  "cm1": 21.1,
+  "tempestates": 6.29,
+  "miss": 14.81,
+  "correlation": 0.58,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 3.6,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 1.7,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    1.9
+   ],
+   "summer-00": [
+    4.0,
+    0.0
+   ],
+   "summer-02": [
+    34.9,
+    19.0
+   ],
+   "summer-06": [
+    0.0,
+    0.0
+   ],
+   "summer-10": [
+    53.3,
+    35.0
+   ],
+   "spring-03": [
+    0.0,
+    0.0
+   ],
+   "spring-05": [
+    63.2,
+    0.4
+   ],
+   "spring-07": [
+    12.5,
+    0.3
+   ],
+   "spring-12": [
+    14.9,
+    0.0
+   ]
+  }
+ },
+ "typical-14-1.0km": {
+  "cm1": 21.1,
+  "tempestates": 14.48,
+  "miss": 12.37,
+  "correlation": 0.57,
+  "cm1_1_to_2_km": 9.35,
+  "tempestates_1_to_2_km": 10.19,
+  "cm1_2_to_4_km": 4.61,
+  "tempestates_2_to_4_km": 4.94,
+  "evenings": {
+   "summer-22": [
+    7.0,
+    11.9
+   ],
+   "summer-00": [
+    4.0,
+    0.8
+   ],
+   "summer-02": [
+    34.9,
+    50.2
+   ],
+   "summer-06": [
+    0.0,
+    1.7
+   ],
+   "summer-10": [
+    53.3,
+    56.3
+   ],
+   "spring-03": [
+    0.0,
+    1.1
+   ],
+   "spring-05": [
+    63.2,
+    4.3
+   ],
+   "spring-07": [
+    12.5,
+    4.0
+   ],
+   "spring-12": [
+    14.9,
+    0.1
+   ]
+  }
+ },
+ "earlier-storms": {
+  "cm1": 31.22,
+  "tempestates": 46.53,
+  "miss": 15.31,
+  "correlation": 0.9,
+  "cm1_1_to_2_km": 13.35,
+  "tempestates_1_to_2_km": 39.67,
+  "cm1_2_to_4_km": 4.91,
+  "tempestates_2_to_4_km": 26.68,
+  "evenings": {
+   "a-spring-06": [
+    0.0,
+    0.0
+   ],
+   "a-summer-02": [
+    37.8,
+    78.4
+   ],
+   "a-summer-10": [
+    54.1,
+    74.6
+   ],
+   "b-summer-10": [
+    33.0,
+    33.1
+   ]
+  }
+ },
+ "earlier-storms-core-motion": {
+  "cm1": 31.22,
+  "tempestates": 30.13,
+  "miss": 21.36,
+  "correlation": 0.56,
+  "cm1_1_to_2_km": 13.35,
+  "tempestates_1_to_2_km": 24.76,
+  "cm1_2_to_4_km": 4.91,
+  "tempestates_2_to_4_km": 17.57,
+  "evenings": {
+   "a-spring-06": [
+    0.0,
+    0.0
+   ],
+   "a-summer-02": [
+    37.8,
+    78.3
+   ],
+   "a-summer-10": [
+    54.1,
+    36.9
+   ],
+   "b-summer-10": [
+    33.0,
+    5.3
+   ]
+  }
+ }
+}
