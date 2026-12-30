@@ -489,7 +489,7 @@ for (const [example, golden] of cases) {
   const at = opened && [(opened.source.position[0] * v - opened.source.position[1] * u) / sp, (opened.source.position[0] * u + opened.source.position[1] * v) / sp];
   const openedOk = !!at && Math.hypot(at[0] - best[0], at[1] - best[1]) < 5;
   const same = !!page && JSON.stringify(page.spec) === spec0 && JSON.stringify(page.reach) === reach0;
-  const eveningsOk = same && page.tab === "all" && page.spec.members === 32 && page.spec.winds.length === 32 && page.spec.perturb?.w_max.length === 2 && page.spec.perturb?.updraft_radius.length === 2 && page.spec.z.count === 1 && turned && best[1] >= 0 && /soundings with storm-supporting air/.test(page.note) && /right 47 %, left 29 %/.test(page.rose) && page.arcs === 17;
+  const eveningsOk = same && page.tab === "all" && page.spec.members === 36 && page.spec.winds.length === 36 && page.spec.perturb?.w_max.length === 2 && page.spec.perturb?.updraft_radius.length === 2 && page.spec.z.count === 1 && turned && best[1] >= 0 && /soundings with storm-supporting air/.test(page.note) && /right 49 %, left 28 %/.test(page.rose) && page.arcs === 17;
   await send("Page.navigate", { url: `${base}research.html?example=v1-maf-20250804&view=map&threads=${threads}` });
   let day = null;
   for (let i = 0; i < 240 && !day && !thrown; i++) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How much does each departure from the ideal storm change what a flare delivers?
 
-    python3 scripts/realism.py [--season summer|spring] [--jobs 4]
+    python3 scripts/realism.py [--season spring|summer|fall] [--jobs 4]
 
 Lights the flare of examples/v1-texas.json just below cloud base in the winds of the real
 evenings of viewer/src/texas-evenings.json (scripts/inflow_side.py), changes one thing at a

@@ -4,7 +4,7 @@
 
 import data from "./texas-evenings.json";
 
-type Months = "summer" | "spring";
+type Months = "spring" | "summer" | "fall";
 /** The whole seeding season, or a part of it. */
 export type Season = "all" | Months;
 /** The storms of the release map: the one on the page, or the range a season brings. */
@@ -18,24 +18,26 @@ type SeasonData = {
   leaning: number;
   evenings: { station: string; time: string; motion_m_s: number; wind: number[][] }[];
 };
-const { summer, spring } = data.seasons as Record<Months, SeasonData>;
-/** Mean of both parts, each counting by its number of soundings. */
-const pool = (f: (d: SeasonData) => number) => (f(summer) * summer.soundings + f(spring) * spring.soundings) / (summer.soundings + spring.soundings);
+const parts = data.seasons as Record<Months, SeasonData>;
+const every = Object.values(parts);
+const soundings = every.reduce((n, d) => n + d.soundings, 0);
+/** Mean of the parts, each counting by its number of soundings. */
+const pool = (f: (d: SeasonData) => number) => every.reduce((sum, d) => sum + f(d) * d.soundings, 0) / soundings;
+/** Every nth evening of each part, in proportion to its soundings (inflow_side.py, MIX). */
+const mix = data.mix as Record<Months, number[]>;
 const seasons: Record<Season, SeasonData> = {
-  summer,
-  spring,
-  // A quarter of the soundings are from spring, and so are 8 of the 32 evenings.
+  ...parts,
   all: {
-    months: [...spring.months, ...summer.months],
-    soundings: summer.soundings + spring.soundings,
+    months: every.flatMap((d) => d.months),
+    soundings,
     sides: { right: pool((d) => d.sides.right), left: pool((d) => d.sides.left), ahead: pool((d) => d.sides.ahead), behind: pool((d) => d.sides.behind) },
-    rose: summer.rose.map((n, k) => n + spring.rose[k]),
+    rose: every[0].rose.map((_, k) => every.reduce((n, d) => n + d.rose[k], 0)),
     leaning: pool((d) => d.leaning),
-    evenings: [...summer.evenings, ...spring.evenings.filter((_, k) => k % 3 === 1)],
+    evenings: (Object.keys(mix) as Months[]).flatMap((part) => parts[part].evenings.filter((_, k) => k >= mix[part][0] && (k - mix[part][0]) % mix[part][1] === 0)),
   },
 };
 
-export const isSeason = (w: string | null): w is Season => w === "all" || w === "summer" || w === "spring";
+export const isSeason = (w: string | null): w is Season => w === "all" || w === "spring" || w === "summer" || w === "fall";
 /** Storms in the average, one per evening. */
 export const stormCount = (s: Season) => seasons[s].evenings.length;
 
@@ -78,7 +80,7 @@ export function sideWords(s: Season): string {
   return `right ${pct(d.right)}, left ${pct(d.left)}, ahead ${pct(d.ahead)}, behind ${pct(d.behind)}`;
 }
 
-const MONTHS: Record<Season, string> = { all: "the seeding season, April to September", summer: "June to September", spring: "April and May" };
+const MONTHS: Record<Season, string> = { all: "the seeding season, April to November", spring: "April and May", summer: "June to September", fall: "October and November" };
 /** What the average covers; `varies` says what else changes from storm to storm. */
 export function seasonWords(s: Season, varies: string): string {
   const d = seasons[s];
