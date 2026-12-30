@@ -110,7 +110,7 @@ fn a_lull_as_strong_as_the_peak_is_the_even_updraft() {
 /// cloud's measured peak of 7 m/s is there after 4.1 and 6.7 min.
 #[test]
 fn the_first_tracer_arrives_when_it_did_in_a_real_cloud() {
-    let first = |lull: f64, phase: f64| {
+    let first = |period_s: f64, lull: f64, phase: f64| {
         let mut cfg =
             Config::from_json(include_str!("../../../examples/v0-baseline.json")).unwrap();
         cfg.storm.w_max = 7.0;
@@ -122,7 +122,7 @@ fn the_first_tracer_arrives_when_it_did_in_a_real_cloud() {
         cfg.wind[0].u = 0.0;
         cfg.wind[0].v = 0.0;
         cfg.storm.pulses = Some(Pulses {
-            period_s: 480.0,
+            period_s,
             lull,
             phase,
         });
@@ -143,24 +143,28 @@ fn the_first_tracer_arrives_when_it_did_in_a_real_cloud() {
         }
         first
     };
-    let median = |lull: f64, k: usize| {
+    let median = |period_s: f64, lull: f64, k: usize| {
         let mut v: Vec<f64> = (0..12)
-            .map(|i| first(lull, f64::from(i) / 12.0)[k])
+            .map(|i| first(period_s, lull, f64::from(i) / 12.0)[k])
             .collect();
         v.sort_by(f64::total_cmp);
         0.5 * (v[5] + v[6])
     };
-    let (low, high) = (median(0.4, 0), median(0.4, 1));
-    println!(
-        "pulses: {low:.1} and {high:.1} min; even: {:.1} and {:.1} min; with a full stop: {:.1} and {:.1} min",
-        median(1.0, 0),
-        median(1.0, 1),
-        median(0.0, 0),
-        median(0.0, 1)
-    );
-    assert!((4.0..=8.0).contains(&low), "{low} min");
-    assert!((8.0..=12.0).contains(&high), "{high} min");
-    assert!(median(1.0, 1) < 7.0);
+    // The Texas scenarios, then the Midland cases.
+    for (period_s, lull) in [(300.0, 0.5), (480.0, 0.4)] {
+        let m = |lull, k| median(period_s, lull, k);
+        let (low, high) = (m(lull, 0), m(lull, 1));
+        println!(
+            "every {period_s} s: {low:.1} and {high:.1} min; even: {:.1} and {:.1} min; with a full stop: {:.1} and {:.1} min",
+            m(1.0, 0),
+            m(1.0, 1),
+            m(0.0, 0),
+            m(0.0, 1)
+        );
+        assert!((4.0..=8.0).contains(&low), "{low} min");
+        assert!((8.0..=12.0).contains(&high), "{high} min");
+        assert!(m(1.0, 1) < 7.0);
+    }
 }
 
 #[test]

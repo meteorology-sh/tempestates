@@ -220,7 +220,7 @@ Not yet checked: footprint and arrival against a B2 run (WP 8), and that B1 can 
 
 **Time from cloud base to the window.** Huston et al. (1991, abstract; `huston1991seeded`) saw ice near −10 °C about 15 min after base seeding began in a Great Plains cumulus congestus. Ice must form and grow before it is seen, so this bounds the agent's arrival from above. The four members that deliver pass (5.2 to 11.9 min).
 
-**First tracer aloft: passes, and fits the pulses.** In the same cloud, SF6 lit at cloud base passed 1 km up after 4 to 8 min and 2 km up after 8 to 11 min. With the cloud's peak updraft of 7 m/s the model gives 6.3 and 11.4 min in pulses, and 4.1 and 6.7 min with an even updraft, which is too fast. The strength between pulses was chosen with this comparison, so it is a fit and not an independent check (`pulses::the_first_tracer_arrives_when_it_did_in_a_real_cloud`).
+**First tracer aloft: passes, and fits the pulses.** In the same cloud, SF6 lit at cloud base passed 1 km up after 4 to 8 min and 2 km up after 8 to 11 min. With the cloud's peak updraft of 7 m/s the model gives 6.2 and 11.3 min with the pulses of the Texas scenarios (6.3 and 11.4 with those of the Midland cases), and 4.1 and 6.7 min with an even updraft, which is too fast. The strength between pulses was chosen with this comparison, so it is a fit and not an independent check (`pulses::the_first_tracer_arrives_when_it_did_in_a_real_cloud`).
 
 **A narrow column in shear: partly passes.** Until #60 the wind blew straight through the updraft, and the three members with radii of 1.1 km, as wide as the Texas penetrations, delivered from no release point. Real seeded congestus do carry tracer aloft within about 10 min (`huston1991seeded` §4a: SF6 reached the −1 °C level 4 to 8 min after base release and the upper aircraft after 8 to 11 min). With part of the wind kept out (PARAMETERS.md, The wind around the updraft), one of the three delivers, in 11.6 min and from few points (4 of the 169 at cloud base). Two did until #63, when the updraft blew evenly. The column still cannot lean, as an updraft in shear does.
 
@@ -341,6 +341,7 @@ CM1 agrees that the inflow side is the better one, and more so with distance. te
 | Change in tempestates | Delivered | Typical miss |
 |---|---|---|
 | None: the app's storm with the evening's strength and width | 21 % | 7 |
+| The same with the pulses of #69: every 5 min, falling to 50 % | 21 % | 7 |
 | No pulses | 28 % | 10 |
 | A pulse every 5 min, falling to 65 % | 23 % | 7 |
 | The updraft lives 24 min / 15 min | 5 / 2 % | 16 / 20 |
@@ -361,7 +362,7 @@ CM1 agrees that the inflow side is the better one, and more so with distance. te
 | Median peak of the deep updrafts, by evening | 11 to 24 m/s | 8, 12 and 20 m/s |
 | Radius 3 km above cloud base, by evening | 0.5 to 1.2 km | 0.8 km (0.6 narrow) |
 | Life of an updraft at cloud base | 3 to 5 min; 7 to 9 min for those above 8 m/s (4.4 min near Houston, `mckeown2026drafts`) | steady |
-| Time between pulses; lull | 5 min (4 to 7); 0.75 of the peak | 8 min; 0.4 |
+| Time between pulses; lull | 5 min (4 to 7); 0.75 of the peak | 5 min; 0.5 (8 min; 0.4 until #69 and in this comparison, unless the table above says otherwise) |
 | Lean along the shear | median 0.14 m per m; 0.38 at the strongest shear (0.0066 s⁻¹), −0.15 to 0.14 below 0.002 s⁻¹ | none |
 | Downdraft of 3 m/s or more within 3 km, 2 km above cloud base | next to 84 to 100 % of updrafts, about 1 km away, 4 m/s, on no fixed side | only in the downdraft scenario |
 | The same at cloud base | 8 to 84 %, 1.5 to 2.7 km away | only in the downdraft scenario |

@@ -18,8 +18,8 @@
       "w_max": 12,
       "ingest_w_threshold": 1,
       "pulses": {
-        "period_s": 480,
-        "lull": 0.4,
+        "period_s": 300,
+        "lull": 0.5,
         "phase": 0.25
       }
     },

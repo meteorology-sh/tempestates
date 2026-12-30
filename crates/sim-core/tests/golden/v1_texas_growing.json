@@ -6,27 +6,27 @@
   "emitted": 20000,
   "mass_g": 200.0,
   "mean_position": [
-    2674.415852794485,
-    2597.2039230381297,
-    1284.0433667161585
+    4039.1526459782153,
+    3922.5792063915023,
+    1945.3137155598376
   ],
   "mean_storm_relative": [
-    -5839.5841472055145,
-    -5682.79607696187,
-    1284.0433667161585
+    -4474.847354021785,
+    -4357.420793608498,
+    1945.3137155598376
   ],
   "cloud_base_m": 999.3428914422044,
   "w_at_release_m_s": 0.0,
-  "frac_above_cloud_base": 0.84625,
-  "frac_ingested": 0.7316,
-  "max_height_m": 6638.051444496983,
+  "frac_above_cloud_base": 0.8893,
+  "frac_ingested": 0.6939,
+  "max_height_m": 7626.337334950128,
   "bulk_shear_0_6km_m_s": 15.600217947195482,
   "fate": {
-    "in_updraft": 0.0002,
-    "detrained_aloft": 0.6482,
-    "detrained_below_base": 0.0832,
-    "missed_below_base": 0.07055,
-    "missed_aloft": 0.19785
+    "in_updraft": 0.0187,
+    "detrained_aloft": 0.6402,
+    "detrained_below_base": 0.035,
+    "missed_below_base": 0.0757,
+    "missed_aloft": 0.2304
   },
   "v1": {
     "lcl_m": 999.3428914422044,
@@ -43,28 +43,28 @@
       5454.910984208922,
       7447.165748876888
     ],
-    "frac_reached_window": 0.0001,
+    "frac_reached_window": 0.1118,
     "time_to_window_s": {
-      "p10": 1339.2927115106363,
-      "p50": 1449.6608586642337,
-      "p90": 1449.6608586642337
+      "p10": 931.3998287124025,
+      "p50": 987.1904634070617,
+      "p90": 1307.430650837316
     },
     "time_in_window_s": {
-      "p10": 140.0,
-      "p50": 162.0,
-      "p90": 162.0
+      "p10": 100.0,
+      "p50": 164.0,
+      "p90": 250.0
     },
     "agi": {
       "activated_in_window": {
-        "o24": 0.00009654946087593587,
-        "m25": 1.825130952648648e-6
+        "o24": 0.09045081846597842,
+        "m25": 0.0016428185473256769
       },
       "activated_total": {
-        "o24": 0.00009710846382845506,
-        "m25": 1.8572486945733039e-6
+        "o24": 0.09048268106476666,
+        "m25": 0.0016700284395884655
       },
-      "frac_in_window_extrapolated": 1.0,
-      "frac_total_extrapolated": 1.0,
+      "frac_in_window_extrapolated": 0.9136851520572451,
+      "frac_total_extrapolated": 0.9174508126603935,
       "measured_range_c": [
         -8.3,
         -5.1
@@ -76,31 +76,31 @@
           -10.5,
           -4.0
         ],
-        "total": 614000000000.0,
-        "per_gram_emitted": 3070000000.0005665,
-        "frac_held_at_cold_limit": 1.0,
-        "frac_mass_warmer_than_measured": 0.00010000000000001846,
+        "total": 612399675384780.2,
+        "per_gram_emitted": 3061998376924.4663,
+        "frac_held_at_cold_limit": 0.8682630337220697,
+        "frac_mass_warmer_than_measured": 0.004100000000000759,
         "cell_m": 500.0,
-        "peak_per_litre": 2.456,
-        "particles_in_peak_cell": 1,
+        "peak_per_litre": 384.3372697405896,
+        "particles_in_peak_cell": 157,
         "peak_cell_center_m": [
-          750.0,
-          250.0,
-          6750.0
+          2750.0,
+          2750.0,
+          5750.0
         ],
-        "mean_per_litre": 2.456
+        "mean_per_litre": 113.46661429750925
       }
     }
   },
   "sinks": {
-    "in_updraft": 0.0002,
+    "in_updraft": 0.0187,
     "downdraft": null,
     "outflow": null,
-    "anvil": 0.00005,
-    "detrained_mid_level": 0.64815,
-    "detrained_below_base": 0.0832,
-    "flank": 0.19785,
-    "not_ingested_below_base": 0.07055,
+    "anvil": 0.0333,
+    "detrained_mid_level": 0.6069,
+    "detrained_below_base": 0.035,
+    "flank": 0.2304,
+    "not_ingested_below_base": 0.0757,
     "anvil_base_m": 6000.0,
     "ever_in_downdraft": null
   },
@@ -109,12 +109,12 @@
     "age_at_start_s": 0.0,
     "age_now_s": 1800.0,
     "strength_now": 1.0,
-    "frac_ingested_first_half_life": 0.7316,
+    "frac_ingested_first_half_life": 0.6939,
     "share_of_ingested_in_first_half_life": 1.0,
     "age_at_ingestion_s": {
-      "p10": 184.0,
-      "p50": 270.0,
-      "p90": 430.0
+      "p10": 284.0,
+      "p50": 314.0,
+      "p90": 352.0
     }
   }
 }
