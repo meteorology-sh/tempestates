@@ -20,7 +20,7 @@ export type Scenario = {
 export const SCENARIOS: Record<string, Scenario> = {
   "v1-texas": {
     label: "Typical updraft",
-    note: "Speeds and width measured in Texas storms, spring to fall. The updraft comes in pulses, one every 8 min: 12 m/s at the peak of a pulse and 6 m/s at cloud base, falling to 40 % between two pulses. The wind has one direction at every height, so neither side of the storm is favoured.",
+    note: "Speeds and width measured in Texas storms, spring to fall. The updraft comes in pulses, one every 8 min: 12 m/s at the peak of a pulse and 6 m/s at cloud base, falling to 40 % between two pulses. In Plume 3D the wind has one direction at every height; the release map uses the winds of real evenings.",
     compare: [
       { id: "v1-texas-modest", why: "modest" },
       { id: "v1-texas-strong", why: "strong" },

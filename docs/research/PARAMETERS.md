@@ -229,7 +229,7 @@ Without it an updraft blows evenly. With it, the updraft comes as one pulse afte
 
 ## Real evenings (the release map's "Real summers" and "Real springs")
 
-The scenarios' wind blows in one direction. `viewer/src/texas-evenings.json`, written by `scripts/inflow_side.py --evenings`, holds the winds of real evenings to light the flare in instead.
+The release map opens on the summer evenings. The scenarios' own wind blows in one direction. `viewer/src/texas-evenings.json`, written by `scripts/inflow_side.py --evenings`, holds the winds of real evenings to light the flare in instead.
 
 - **Soundings.** The 00 UTC radiosondes of seven stations in and near Texas, 1996 to 2026 ([IGRA v2](https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive)): Fort Worth, Brownsville, Corpus Christi, Del Rio, Midland, Amarillo and Santa Teresa. Kept where the engine's CAPE is at least 1000 J/kg. These are environments that support storms, not observed storms.
 - **Storm motion.** The 700 mb wind, as Texas cells moved in summer (`riggio1983hiplex`). With the 0–6 km mean wind instead, the shares below move by at most 7 points (June to August, and April and May). Evenings with a motion or an inflow below 1 m/s have no defined side and are left out (about 10 % in summer).
@@ -244,7 +244,7 @@ The scenarios' wind blows in one direction. `viewer/src/texas-evenings.json`, wr
 
 With no preferred side the four rows would be 39, 39, 11 and 11 %.
 
-**The map.** 24 evenings per season, evenly spaced along the sorted inflow angle, each turned so that its storm moves the way the page's does, with cloud base at the page's updraft floor. The storm's temperatures, updraft and size stay the scenario's. The map is the mean over the evenings. Against the mean of 108 summer evenings, 24 picked this way differ by 2 points rms and by about 9 in the worst square.
+**The map.** 24 evenings per season, evenly spaced along the sorted inflow angle, each turned so that its inflow comes from the top of the map, with cloud base at the page's updraft floor. (Until #65 the evenings were lined up by the way their storms move, which smeared the inflow side over the map.) The storm's temperatures, updraft and size stay the scenario's. The map is the mean over the evenings. Against the mean of 108 summer evenings, 24 picked this way differ by 2 points rms and by about 9 in the worst square.
 
 **What changes the answer most.** `scripts/realism.py`: the typical storm's flare lit just below cloud base under the core, flown with the storm, over the 24 summer evenings, one change at a time. Mean share that reaches the seeding band by 30 min, and the 2nd lowest and 2nd highest evening:
 
@@ -262,6 +262,7 @@ With no preferred side the four rows would be 39, 39, 11 and 11 %.
 | Lit 1 km out: inflow side / ahead / away from the inflow | 38 / 14 / 3 % | 0 to 94 / 0 to 48 / 0 to 12 % | |
 | Stationary drone: under the core / 1 km ahead | 17 / 23 % | 0 to 51 / 0 to 74 % | |
 
+- **The opening map** (typical storm, summer, drone following) is best 1 km out on the inflow side: 40 % on average, and at least half on 9 of the 24 evenings. Under the core it is 28 %, and 1 km out on the far side 2 %.
 - **Knowing the inflow side matters as much as anything about the storm.** One kilometre out on that side is as good as under the core; one kilometre straight ahead costs more than half of the delivery.
 - **A cloud model agrees on the side.** In nine simulated Texas storms, flares lit 1 to 4 km out on the inflow side delivered 10 to 16 %, on the far side 0 to 11 % (VALIDATION.md, Texas evenings). The engine gives about twice too much there.
 - **A stationary drone does worse on real evenings** (17 to 23 % against 32 %). In the scenarios' one-direction wind it does as well or better, because the storm passes straight over it.

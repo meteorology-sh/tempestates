@@ -392,12 +392,13 @@ for (const [example, golden] of cases) {
 }
 
 // The release map: the page builds the committed spec for the typical updraft, computes it
-// on the worker, and gets the native map exactly; the best point opens in Plume 3D.
+// on the worker, and gets the native map exactly; the best point opens in Plume 3D. That is
+// the map in the storm's own wind (?wind=own); without it the map opens on real evenings.
 {
   thrown = "";
   consoleLines = [];
   const file = JSON.parse(readFileSync(path.join(root, "examples/maps/release-map-v1-texas.map.json"), "utf8"));
-  await send("Page.navigate", { url: `${base}research.html?view=map&threads=${threads}` });
+  await send("Page.navigate", { url: `${base}research.html?view=map&wind=own&threads=${threads}` });
   let got = null;
   for (let i = 0; i < 1200 && !got && !thrown; i++) {
     await sleep(250);
@@ -418,20 +419,6 @@ for (const [example, golden] of cases) {
     // Back to the best square for the open check below.
     await evalJs(`document.getElementById('map-pick-best').click()`);
   }
-  // Real evenings: one member per evening, each storm moving the way the page's does; the
-  // storm's own map is still there afterwards. The 24-evening map itself is not computed here.
-  let evenings = null;
-  if (sameMap) {
-    evenings = await evalJs(`(() => {
-      const M = window.__map; M.setWind('summer');
-      const s = M.spec, [u, v] = s.base.storm.motion, note = document.getElementById('map-wind-note').textContent;
-      const track = s.winds.every((w) => Math.abs(w.motion[0] * v - w.motion[1] * u) < 0.05 * Math.hypot(...w.motion) * Math.hypot(u, v) && w.motion[0] * u + w.motion[1] * v > 0);
-      M.setWind('own');
-      return JSON.stringify({ members: s.members, winds: s.winds.length, heights: s.z.count, track, note, back: !!M.result && !M.spec.winds });
-    })()`);
-    evenings = evenings && JSON.parse(evenings);
-  }
-  const eveningsOk = !!evenings && evenings.members === 24 && evenings.winds === 24 && evenings.heights === 1 && evenings.track && evenings.back && /soundings with storm-supporting air/.test(evenings.note);
   const n = file.x.length;
   const pk = picked?.sel ? picked.sel.ix + n * (picked.sel.iy + file.y.length * picked.sel.iz) : -1;
   const pickedOk = !!picked && picked.sel?.ix === 10 && picked.sel?.iy === n - 6 && picked.v === `${Math.round(file.metrics.frac_reached_window.mean[pk] * 100)} %` && /of the updraft, (at the updraft floor|[0-9,]+ m (below|above) the updraft floor)/.test(picked.where);
@@ -452,8 +439,8 @@ for (const [example, golden] of cases) {
     if (v != null && (bi < 0 || v > reach[bi] + 1e-12 || (Math.abs(v - reach[bi]) <= 1e-12 && d(i) < d(bi)))) bi = i;
   });
   const bestPos = [file.x[bi % nx], file.y[Math.floor(bi / nx) % ny], file.z[Math.floor(bi / (nx * ny))]];
-  const ok = !!sameSpec && !!sameMap && pickedOk && eveningsOk && opened === JSON.stringify(bestPos);
-  console.log(`${ok ? "ok  " : "FAIL"} release map on ${threads} thread(s): spec ${sameSpec ? "matches" : "differs"}, map ${sameMap ? "matches the native file" : "differs"}, click picked ${picked ? `${JSON.stringify(picked.sel)} "${picked.where}" ${picked.v}` : "nothing"}, real evenings ${eveningsOk ? "ok" : JSON.stringify(evenings)}, best point ${JSON.stringify(bestPos)} opened at ${opened}`);
+  const ok = !!sameSpec && !!sameMap && pickedOk && opened === JSON.stringify(bestPos);
+  console.log(`${ok ? "ok  " : "FAIL"} release map on ${threads} thread(s): spec ${sameSpec ? "matches" : "differs"}, map ${sameMap ? "matches the native file" : "differs"}, click picked ${picked ? `${JSON.stringify(picked.sel)} "${picked.where}" ${picked.v}` : "nothing"}, best point ${JSON.stringify(bestPos)} opened at ${opened}`);
   if (!ok) {
     failures++;
     if (thrown) console.log(`     page error: ${thrown}`);
@@ -461,6 +448,61 @@ for (const [example, golden] of cases) {
   }
 }
 
+
+// Without a choice the map opens on real summer evenings: one member per evening, each turned so
+// that the air at the updraft floor comes from the top of the map. The page builds the committed
+// spec and shows the committed map, which a Rust test keeps current. Its best square is on the
+// inflow side, and it opens in Plume 3D on the page's own inflow side. A real day's sounding
+// keeps its own wind.
+{
+  const spec0 = JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/release-map-v1-texas-summer.json"), "utf8")));
+  const reach0 = JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/maps/release-map-v1-texas-summer.map.json"), "utf8")).metrics.frac_reached_window.mean);
+  thrown = "";
+  consoleLines = [];
+  await send("Page.navigate", { url: `${base}research.html?view=map&threads=${threads}` });
+  let got = null;
+  for (let i = 0; i < 1200 && !got && !thrown; i++) {
+    await sleep(250);
+    got = await evalJs(`window.__map?.result ? JSON.stringify({ spec: window.__map.spec, sel: window.__map.selection, where: document.getElementById('map-where').textContent, note: document.getElementById('map-wind-note').textContent, rose: document.getElementById('map-rose-words').textContent, arcs: document.querySelectorAll('#map-rose-plot path').length, tab: document.querySelector('#map-wind .tab-active')?.dataset.wind, reach: window.__map.result.metrics.frac_reached_window.mean }) : null`);
+  }
+  const page = got ? JSON.parse(got) : null;
+  let turned = false, best = null, opened = null;
+  if (page) {
+    const { spec } = page, floor = spec.z.start + 10;
+    turned = spec.winds.every((w) => {
+      const l = w.wind.find((q) => q.z === floor), from = l && [w.motion[0] - l.u, w.motion[1] - l.v];
+      return from && from[1] > 0 && Math.abs(from[0]) < 0.03 * from[1];
+    });
+    const step = (spec.x.stop - spec.x.start) / (spec.x.count - 1);
+    best = [spec.x.start + page.sel.ix * step, spec.y.start + page.sel.iy * step];
+    await evalJs(`document.getElementById('map-open').click()`);
+    for (let i = 0; i < 120 && !opened; i++) {
+      await sleep(250);
+      opened = await evalJs(`!document.getElementById('plume-panel').hidden ? document.getElementById('config').value : null`);
+    }
+    opened = opened && JSON.parse(opened);
+  }
+  // The page's own inflow comes from ahead of its storm, so "up" on the map is along its motion.
+  const [u, v] = opened?.storm.motion ?? [0, 1], sp = Math.hypot(u, v);
+  const at = opened && [(opened.source.position[0] * v - opened.source.position[1] * u) / sp, (opened.source.position[0] * u + opened.source.position[1] * v) / sp];
+  const openedOk = !!at && Math.hypot(at[0] - best[0], at[1] - best[1]) < 5;
+  const same = !!page && JSON.stringify(page.spec) === spec0 && JSON.stringify(page.reach) === reach0;
+  const eveningsOk = same && page.tab === "summer" && page.spec.members === 24 && page.spec.winds.length === 24 && page.spec.z.count === 1 && turned && best[1] >= 0 && /soundings with storm-supporting air/.test(page.note) && /right 43 %, left 34 %/.test(page.rose) && page.arcs === 17;
+  await send("Page.navigate", { url: `${base}research.html?example=v1-maf-20250804&view=map&threads=${threads}` });
+  let day = null;
+  for (let i = 0; i < 240 && !day && !thrown; i++) {
+    await sleep(250);
+    day = await evalJs(`window.__map?.spec && document.querySelector('#map-wind .tab-active') && !document.getElementById('map-panel')?.hidden && window.__map.spec.base.thermo?.source?.startsWith('observed') ? JSON.stringify({ tab: document.querySelector('#map-wind .tab-active').dataset.wind, winds: !!window.__map.spec.winds }) : null`);
+  }
+  day = day && JSON.parse(day);
+  const ok = eveningsOk && openedOk && day?.tab === "own" && !day.winds && !thrown;
+  console.log(`${ok ? "ok  " : "FAIL"} release map opens on real evenings: ${same ? "the committed map" : "not the committed map"}, ${page ? `tab ${page.tab}, ${page.spec.winds?.length} winds, inflow ${turned ? "at the top" : "not at the top"}, best "${page.where}" ${Math.round(Math.max(...page.reach) * 100)} %, ${page.rose}` : "no map"}; opened at ${at?.map(Math.round)}; a real day opens on ${day?.tab}`);
+  if (!ok) {
+    failures++;
+    if (thrown) console.log(`     page error: ${thrown}`);
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
 
 // Operator page: compute each example answer in the browser and compare it with the
 // committed native answer (examples/cases/answers); then the Advanced comparison table.

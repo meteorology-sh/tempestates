@@ -5,7 +5,7 @@
 import { palette, rampAt, rampCss, rgb } from "./palette";
 import type { JobKind } from "./simprotocol";
 import { inflowSide, relWords, updraftFloor } from "./scenarios";
-import { eveningCount, inflowRose, isSeason, seasonWords, windCases, type MapWind } from "./evenings";
+import { eveningCount, inflowRose, isSeason, seasonWords, sideWords, windCases, type MapWind } from "./evenings";
 
 /** Grid: 13 × 13 points around the updraft, at three heights: 1 km apart, or 500 m around an
  * updraft of up to 1 km radius that is the storm's only draft. */
@@ -55,10 +55,36 @@ const signedM = (dz: number) => (Math.abs(dz) < 25 ? "0 m" : `${dz < 0 ? "−" :
 const MISS_M = 1000;
 const fmtVal = (s: Show, v: number | null) => (v == null ? "—" : s.unit === "%" ? `${Math.round(v * 100)} %` : `${Math.round(v / 60)} min`);
 
+type XY = [number, number];
+
+/** The map's wind until one is picked: real summer evenings, or the day's own wind when the
+ * configuration has a real day's sounding. */
+export const defaultWind = (cfg: any): MapWind => (/^(observed|model)/.test(cfg.thermo?.source ?? "") ? "own" : "summer");
+
+/** From the page's east and north to the map's across and up, and back. With real evenings
+ * the inflow side is up, so the page's own inflow side (or its storm's track) turns there; with
+ * the storm's own wind the two are the same. */
+export function mapFrame(cfg: any, floorM: number, wind: MapWind): { toMap(v: XY): XY; toPage(v: XY): XY } {
+  if (!isSeason(wind)) return { toMap: (v) => v, toPage: (v) => v };
+  const [u, v] = cfg.storm.motion ?? [0, 0], sp = Math.hypot(u, v);
+  const [e, n] = inflowSide(cfg, floorM)?.from ?? (sp > 0.05 ? [u / sp, v / sp] : [0, 1]);
+  return { toMap: ([x, y]) => [x * n - y * e, x * e + y * n], toPage: ([x, y]) => [x * n + y * e, y * n - x * e] };
+}
+
+/** A point of the map in words when the inflow side is up. */
+function inflowPoint(x: number, y: number): string {
+  if (Math.hypot(x, y) < 50) return "at the updraft";
+  const km = (d: number) => `${(Math.abs(d) / 1000).toFixed(1).replace(/\.0$/, "")} km`;
+  const out = Math.abs(y) < 50 ? "" : `${km(y)} out on the ${y > 0 ? "inflow" : "far"} side`;
+  const across = Math.abs(x) < 50 ? "" : `${km(x)} to the ${x > 0 ? "right" : "left"}`;
+  return out && across ? `${out}, ${across}` : out || `${across} of the updraft, facing the inflow`;
+}
+
 /** The sweep spec of the map for a run configuration. Heights run from 200 m to cloud base
  * (or the updraft base, when it is higher). Base storm only, the storm the plume view shows:
- * one run per point, or one for each of a few moments of a pulse. With a season, the flare is lit at the updraft floor in the wind of
- * each of its evenings instead, one member per evening. */
+ * one run per point, or one for each of a few moments of a pulse. With a season, the flare is
+ * lit at the updraft floor in the wind of each of its evenings instead, one member per evening,
+ * with the inflow side up (mapFrame). */
 export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): any {
   const base = structuredClone(cfg);
   base.particles = MAP_PARTICLES;
@@ -68,13 +94,15 @@ export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): an
   if (isSeason(wind)) {
     base.particles = EVENING_PARTICLES;
     const floor = updraftFloor(cfg, cloudBaseM);
+    const { toMap } = mapFrame(cfg, floor, wind);
+    for (const part of [base.storm.downdraft, base.storm.new_cell]) if (part) part.offset = toMap(part.offset).map(Math.round);
     return {
       base,
       x: { start: -half, stop: half, count: MAP_COUNT },
       y: { start: -half, stop: half, count: MAP_COUNT },
       z: { start: Math.max(LOWEST_M, floor - 10), stop: Math.max(LOWEST_M, floor - 10), count: 1 },
       members: eveningCount(wind),
-      winds: windCases(wind, base.storm.motion, floor),
+      winds: windCases(wind, floor),
     };
   }
   const members = cfg.storm.pulses ? PULSE_MOMENTS : 1;
@@ -86,6 +114,22 @@ export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): an
     z: { start: LOWEST_M, stop, count: 3 },
     members,
   };
+}
+
+/** What the map depends on: the spec without the release point, which the grid replaces. */
+function keyOf(spec: any): string {
+  const k = structuredClone(spec);
+  k.base.source.position = [0, 0, 0];
+  return JSON.stringify(k);
+}
+
+/** The map the view opens on takes a minute or more to compute, so it comes with the page: the
+ * command line's map of the same spec, equal to what the page would compute. A test keeps it
+ * current with the engine (sweep::committed_example_maps_are_current). */
+async function committedMap(key: string): Promise<MapResult | null> {
+  const spec = await import("../../examples/release-map-v1-texas-summer.json?raw");
+  if (keyOf(JSON.parse(spec.default)) !== key) return null;
+  return JSON.parse((await import("../../examples/maps/release-map-v1-texas-summer.map.json?raw")).default) as MapResult;
 }
 
 export interface ReleaseMapDeps {
@@ -110,7 +154,8 @@ export class ReleaseMap {
   private visible = false;
   private iz = 0;
   private show = "share";
-  private wind: MapWind = "own";
+  /** The wind picked on the page; null until one is. */
+  private picked: MapWind | null = null;
   private selected: Cell | null = null;
   private hover: Cell | null = null;
   private layout: { x0: number; y0: number; c: number; sy0: number; sh: number; left: number; right: number } | null = null;
@@ -153,14 +198,23 @@ export class ReleaseMap {
     new ResizeObserver(() => this.draw()).observe(canvas);
   }
 
+  private get wind(): MapWind {
+    return this.picked ?? (this.cfg ? defaultWind(this.cfg) : "summer");
+  }
+
+  private get frame() {
+    return mapFrame(this.cfg, this.floor, this.wind);
+  }
+
   /** The storm's own wind, or the average over a season's real evenings. */
   setWind(w: MapWind) {
-    if (w === this.wind) return;
+    const same = w === this.wind;
+    this.picked = w;
+    if (same) return;
     if (this.computing) {
       this.deps.cancelJobs();
       this.computing = false;
     }
-    this.wind = w;
     this.windControls();
     void this.update();
   }
@@ -173,6 +227,27 @@ export class ReleaseMap {
     }
     this.$("map-wind-note").textContent = isSeason(this.wind) ? `${seasonWords(this.wind)} Plume 3D keeps the storm's own wind.` : `One direction at every height in the Texas storms; the day's wind in a real sounding.${this.cfg?.storm?.pulses ? ` Average over ${PULSE_MOMENTS} moments of a pulse.` : ""}`;
     this.$("map-height-box").hidden = isSeason(this.wind);
+    this.rose();
+  }
+
+  /** How often the inflow comes from each side of the storm's track, as a ring around an arrow
+   * that shows the way the storm moves. The map has the inflow at the top; this tells which side
+   * that usually is. */
+  private rose() {
+    const box = this.$("map-rose");
+    box.hidden = !isSeason(this.wind);
+    if (!isSeason(this.wind)) return;
+    const p = palette(), rose = inflowRose(this.wind), top = Math.max(...rose.map((r) => r.share));
+    const at = (a: number, R: number) => `${(-R * Math.sin(a)).toFixed(2)} ${(-R * Math.cos(a)).toFixed(2)}`;
+    const arcs = rose
+      .map((r) => {
+        const [a, b] = [r.angle - r.width / 2 + 0.02, r.angle + r.width / 2 - 0.02];
+        return `<path d="M${at(a, 34)}A34 34 0 0 0 ${at(b, 34)}" fill="none" stroke-width="11" stroke="${rgb(p.secondary, 0.12 + 0.88 * (r.share / top))}"/>`;
+      })
+      .join("");
+    const words = sideWords(this.wind);
+    this.$("map-rose-plot").innerHTML = `<svg viewBox="-42 -42 84 84" class="size-24" role="img" aria-label="Inflow side, seen along the storm's motion: ${words}">${arcs}<path d="M0 17V-17M-5 -10L0 -17L5 -10" fill="none" stroke-width="1.5" stroke="${rgb(p.ink)}"/></svg>`;
+    this.$("map-rose-words").textContent = `Which side the inflow comes from, when the storm moves along the arrow: ${words}.`;
   }
 
   /** The map's result, for checks. */
@@ -182,7 +257,7 @@ export class ReleaseMap {
 
   get spec(): any {
     const cur = this.deps.current();
-    return cur ? mapSpec(cur.cfg, cur.cloudBase, this.wind) : null;
+    return cur ? mapSpec(cur.cfg, cur.cloudBase, this.picked ?? defaultWind(cur.cfg)) : null;
   }
 
   setVisible(on: boolean) {
@@ -202,13 +277,11 @@ export class ReleaseMap {
     if (!this.visible) return;
     const cur = this.deps.current();
     if (!cur) return;
-    const spec = mapSpec(cur.cfg, cur.cloudBase, this.wind);
-    // The release point does not change the map; the rest of the configuration does.
-    const keyCfg = structuredClone(spec);
-    keyCfg.base.source.position = [0, 0, 0];
-    const key = JSON.stringify(keyCfg);
     this.cfg = cur.cfg;
     this.floor = updraftFloor(cur.cfg, cur.cloudBase);
+    const spec = mapSpec(cur.cfg, cur.cloudBase, this.wind);
+    // The release point does not change the map; the rest of the configuration does.
+    const key = keyOf(spec);
     this.controls();
     this.windControls();
     if (key === this.key && (this.map || this.computing)) {
@@ -223,6 +296,13 @@ export class ReleaseMap {
     this.computing = true;
     this.progress(0);
     try {
+      const ready = isSeason(this.wind) ? await committedMap(key).catch(() => null) : null;
+      if (key !== this.key) return;
+      if (ready) {
+        this.cache.set(key, ready);
+        this.setMap(ready);
+        return;
+      }
       const text = await this.deps.runJob("map", JSON.stringify(spec), (s) => key === this.key && this.progress(s));
       const m = JSON.parse(text) as MapResult;
       this.cache.set(key, m);
@@ -357,7 +437,8 @@ export class ReleaseMap {
   private flareCell(): { ix: number; iy: number; iz: number } | null {
     const m = this.map;
     if (!m || !this.cfg) return null;
-    const [x, y, z] = this.cfg.source.position;
+    const [px, py, z] = this.cfg.source.position;
+    const [x, y] = this.frame.toMap([px, py]);
     const near = (a: number[], v: number) => a.reduce((b, w, k) => (Math.abs(w - v) < Math.abs(a[b] - v) ? k : b), 0);
     return { ix: near(m.x, x), iy: near(m.y, y), iz: near(m.z, z) };
   }
@@ -402,7 +483,8 @@ export class ReleaseMap {
       f && f.ix === c.ix && f.iy === c.iy && f.iz === this.iz ? "your flare" : "",
     ].filter(Boolean);
     const height = fromFloor(m.z[this.iz] - this.floor);
-    this.$("map-where").textContent = `${cap(relWords(m.x[c.ix], m.y[c.iy], motion))}, ${height}${tags.length ? ` · ${tags.join(", ")}` : ""}`;
+    const place = isSeason(this.wind) ? inflowPoint(m.x[c.ix], m.y[c.iy]) : relWords(m.x[c.ix], m.y[c.iy], motion);
+    this.$("map-where").textContent = `${cap(place)}, ${height}${tags.length ? ` · ${tags.join(", ")}` : ""}`;
     const [main, second] = shows;
     set(1, fmtVal(main, this.value(main.metric, c.ix, c.iy, this.iz)), main.desc);
     const v2 = this.value(second.metric, c.ix, c.iy, this.iz);
@@ -415,7 +497,8 @@ export class ReleaseMap {
   private open(c: Cell) {
     const m = this.map;
     if (!m) return;
-    this.deps.openPoint([m.x[c.ix], m.y[c.iy], m.z[this.iz]]);
+    const [x, y] = this.frame.toPage([m.x[c.ix], m.y[c.iy]]);
+    this.deps.openPoint([isSeason(this.wind) ? Math.round(x) : x, isSeason(this.wind) ? Math.round(y) : y, m.z[this.iz]]);
   }
 
   private cellAt(e: PointerEvent | MouseEvent): Cell | null {
@@ -535,8 +618,9 @@ export class ReleaseMap {
       label(name, kmX(cx) - r * scale * 0.7, kmY(cy) - r * scale * 0.72, colourRgb);
     };
     if (st.w_max > 0) ring(0, 0, st.updraft_radius, rgb(p.ink), "updraft");
-    if (st.new_cell) ring(st.new_cell.offset[0], st.new_cell.offset[1], st.new_cell.updraft_radius, rgb(p.ink), "new cell");
-    if (st.downdraft) ring(st.downdraft.offset[0], st.downdraft.offset[1], st.downdraft.radius, rgb(p.secondary), "downdraft");
+    const { toMap } = this.frame;
+    if (st.new_cell) ring(...toMap(st.new_cell.offset), st.new_cell.updraft_radius, rgb(p.ink), "new cell");
+    if (st.downdraft) ring(...toMap(st.downdraft.offset), st.downdraft.radius, rgb(p.secondary), "downdraft");
     // An arrow with a dark outline, from one screen point to another.
     const arrow = (ax: number, ay: number, bx: number, by: number) => {
       const a = Math.atan2(by - ay, bx - ax);
@@ -553,40 +637,21 @@ export class ReleaseMap {
       ctx.lineWidth = 1.5;
       ctx.stroke();
     };
-    // Which way the storm moves, in the corner, clear of the flare; and the side the low-level
-    // air comes from, at the edge.
+    // Which way the storm moves, in the corner, clear of the flare (real evenings each have their
+    // own); and the side the low-level air comes from, at the edge.
     const [u, v] = st.motion ?? [0, 0];
     const sp = Math.hypot(u, v);
-    if (sp > 0.05) {
+    if (sp > 0.05 && !isSeason(this.wind)) {
       const L = 1.4 * c, cx = x0 + n * c - 10 - L / 2, cy = y0 + n * c - 10 - L / 2;
       const [dx, dy] = [(u / sp) * (L / 2), -(v / sp) * (L / 2)];
       arrow(cx - dx, cy - dy, cx + dx, cy + dy);
-      const text = isSeason(this.wind) ? "storm" : `storm moves ${Math.round(sp * 1.943844)} kt`;
+      const text = `storm moves ${Math.round(sp * 1.943844)} kt`;
       ctx.font = font(10);
       label(text, cx - L / 2 - 8 - ctx.measureText(text).width, y0 + n * c - 8);
     }
-    if (isSeason(this.wind)) {
-      // A ring: how often the low-level air comes from each direction.
-      const rose = inflowRose(this.wind, st.motion ?? [0, 0]);
-      const top = Math.max(...rose.map((r) => r.share));
-      const cx = x0 + (n * c) / 2, cy = y0 + (n * c) / 2, width = 0.5 * c, R = (n * c) / 2 - width / 2 - 3;
-      ctx.lineWidth = width;
-      const arc = (from: number, to: number, colourRgb: string) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, R, from, to);
-        ctx.strokeStyle = colourRgb;
-        ctx.stroke();
-      };
-      arc(0, 2 * Math.PI, rgb(p.ground));
-      for (const r of rose) arc(-r.angle - r.width / 2 + 0.008, -r.angle + r.width / 2 - 0.008, rgb(p.secondary, 0.12 + 0.88 * (r.share / top)));
-      const most = rose.reduce((a, b) => (b.share > a.share ? b : a));
-      const text = "inflow most often from here";
-      ctx.font = font(10);
-      label(text, cx + (R - width) * Math.cos(most.angle) - (Math.cos(most.angle) > 0 ? ctx.measureText(text).width : 0), cy - (R - width) * Math.sin(most.angle) + 4);
-    }
-    const inflow = isSeason(this.wind) ? null : inflowSide(this.cfg, this.floor);
+    const inflow: XY | undefined = isSeason(this.wind) ? [0, 1] : inflowSide(this.cfg, this.floor)?.from;
     if (inflow) {
-      const [ix, iy] = inflow.from;
+      const [ix, iy] = inflow;
       const R = ((n * c) / 2 - 6) / Math.max(Math.abs(ix), Math.abs(iy));
       const at = (d: number): [number, number] => [x0 + (n * c) / 2 + ix * d, y0 + (n * c) / 2 - iy * d];
       const [tx, ty] = at(R), [hx, hy] = at(R - 1.4 * c);
@@ -618,7 +683,7 @@ export class ReleaseMap {
       ctx.stroke();
       label("best", x0 + b.ix * c + c * 0.8, y0 + (n - 1 - b.iy) * c + c * 0.25);
     }
-    const [fx, fy] = this.cfg.source.position;
+    const [fx, fy] = toMap([this.cfg.source.position[0], this.cfg.source.position[1]]);
     if (Math.abs(fx) <= halfM + stepM / 2 && Math.abs(fy) <= halfM + stepM / 2) {
       const tx = kmX(fx), ty = kmY(fy);
       ctx.fillStyle = rgb(p.ink);
@@ -639,14 +704,14 @@ export class ReleaseMap {
     ctx.fillStyle = rgb(p["ink-muted"]);
     ctx.textAlign = "center";
     for (let k = -half; k <= half; k += 2) ctx.fillText(`${(k * stepM) / 1000}`, kmX(k * stepM), y0 + n * c + 14);
-    ctx.fillText("km east of the updraft", x0 + (n * c) / 2, y0 + n * c + 28);
+    ctx.fillText(isSeason(this.wind) ? "km to the right, facing the inflow" : "km east of the updraft", x0 + (n * c) / 2, y0 + n * c + 28);
     ctx.textAlign = "right";
     for (let k = -half; k <= half; k += 2) ctx.fillText(`${(k * stepM) / 1000}`, x0 - 6, kmY(k * stepM) + 3);
     ctx.save();
     ctx.translate(x0 - 26, y0 + (n * c) / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = "center";
-    ctx.fillText("km north of the updraft", 0, 0);
+    ctx.fillText(isSeason(this.wind) ? "km toward the inflow side" : "km north of the updraft", 0, 0);
     ctx.restore();
     if (!sideRows) {
       ctx.textAlign = "left";
