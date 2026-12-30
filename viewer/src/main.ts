@@ -22,7 +22,7 @@ import { Orbit, Renderer } from "./render";
 import { palette, rampCss, rgb } from "./palette";
 import { compose, downloadPng } from "./snapshot";
 import { isSeason } from "./evenings";
-import { ReleaseMap } from "./releasemap";
+import { flareAverage, flareSpec, hasSeason, ReleaseMap, showsFor, type MapResult } from "./releasemap";
 import { PlanBox } from "./planbox";
 import { SCENARIOS, describe, droneOf, droneVelocity, droneWords, flareOf, inflowSide, renderTable, updraftFloor, withDrone, withFlare, type DroneMotion, type FlareKind } from "./scenarios";
 import { drawUpdraftChart, drawUpdraftProfile, type ChartRun } from "./updraftchart";
@@ -222,9 +222,9 @@ function renderSummary(s: any) {
   renderSinks(s.sinks, $("fate-bars"));
 }
 
-function renderB(s: any, cfg: any) {
+function renderB(s: any, cfg: any, average = "") {
   const k = seeding(s);
-  const bits = [releaseText(cfg), `taken in ${pct(s.frac_ingested)}`, `${k.big} ${k.desc.split(",")[0]}`, `${k.effBig} ${k.effDesc.split(",")[0]}`];
+  const bits = [releaseText(cfg), average || `taken in ${pct(s.frac_ingested)}`, `${average ? "in this storm " : ""}${k.big} ${k.desc.split(",")[0]}`, `${k.effBig} ${k.effDesc.split(",")[0]}`];
   $("compare-stats").textContent = bits.join(" · ");
 }
 
@@ -258,6 +258,8 @@ type Run = {
   cloudBase?: number;
   /** The seeding band in the updraft, m above ground (V1, ice flare). */
   windowM?: [number | null, number | null];
+  /** Its flare's average over the season's storms, in words. */
+  average?: string;
 };
 
 async function main() {
@@ -433,6 +435,59 @@ async function main() {
     jobs.clear();
   };
   const current = () => (A.cfg && A.cur ? { cfg: A.cfg, cloudBase: A.cloudBase ?? NaN } : null);
+  // The flare's average over the season's storms: the Result card's main figure, because the
+  // storm in the view is one example and a flare's share differs widely from storm to storm.
+  let averageRun = 0;
+  const averages = new Map<string, MapResult>();
+  function showAverage(r: Run, m: MapResult | null, failed = "") {
+    const a = m && flareAverage(r.cfg, m);
+    // Whole percent: which particles a run draws moves it by half a point.
+    const share = a ? `${Math.round(a.share * 100)} %` : "";
+    r.average = a ? `${share} on average over ${a.storms} storms` : failed ? "no average" : "averaging over the season's storms …";
+    if (r.slot === "b") {
+      if (B.cur?.summary) renderB(JSON.parse(B.cur.summary), B.cfg, r.average);
+      return;
+    }
+    const w = r.cfg.storm.w_max;
+    const storms = `Texas storms with this updraft${w > 0 ? ` (${w} m/s)` : ""}`;
+    $("average-big").textContent = a ? share : failed ? "—" : "…";
+    $("average-desc").textContent = a
+      ? `${a.desc}, averaged over ${a.storms} ${storms}.${a.few === undefined ? "" : ` In ${a.few} of them less than 10 % does.`}`
+      : failed || `Lighting the flare in the winds of ${storms}.`;
+  }
+  /** Computes it for the shown runs, or shows what was computed before. */
+  async function updateAverages() {
+    const run = ++averageRun;
+    const spec = (r: Run) => (r.cur && hasSeason(r.cfg) ? flareSpec(r.cfg, r.cloudBase ?? NaN) : undefined);
+    const own = !spec(A);
+    $("average").hidden = own;
+    $("ingested-stat").hidden = !own;
+    if (mode !== "plume" || benchSeconds > 0) return;
+    cancelJobs();
+    for (const r of active()) {
+      const s = spec(r);
+      if (!s) {
+        r.average = "";
+        continue;
+      }
+      const key = JSON.stringify(s);
+      if (!averages.has(key)) {
+        showAverage(r, null);
+        try {
+          averages.set(key, JSON.parse(await runJob("average", key, () => {})) as MapResult);
+        } catch (e) {
+          if (run === averageRun) showAverage(r, null, e instanceof Error ? e.message : String(e));
+        }
+        if (run !== averageRun) return;
+      }
+      if (averages.has(key)) showAverage(r, averages.get(key)!);
+    }
+  }
+  // For the browser check: the sweep behind A's average, and its result.
+  (window as any).__average = () => {
+    const s = A.cur && hasSeason(A.cfg) ? flareSpec(A.cfg, A.cloudBase ?? NaN) : null;
+    return s ? { spec: s, map: averages.get(JSON.stringify(s)) ?? null } : null;
+  };
   const releaseMap = new ReleaseMap($<HTMLCanvasElement>("mapview"), {
     current,
     runJob,
@@ -447,11 +502,17 @@ async function main() {
   (window as any).__map = releaseMap;
 
   const HEADINGS: Record<Mode, [string, string]> = {
-    plume: ["Where does the flare go?", "Drag the flare in the top view. The big number is how much of it the updraft takes in."],
+    plume: ["Where does the flare go?", "Drag the flare in the top view."],
     map: ["Where should I light it?", "Each square is one flare, lit there relative to the updraft. Click a square to read it; double-click to watch it in Plume 3D."],
   };
   const showHelp = () => {
-    const say = mode === "map" && A.cfg ? ` The drone is ${droneWords(A.cfg).short}.` : "";
+    const say = !A.cfg
+      ? ""
+      : mode === "map"
+        ? ` The drone is ${droneWords(A.cfg).short}.`
+        : hasSeason(A.cfg)
+          ? ` The big number is the share that ${showsFor(A.cfg)[0].desc}, averaged over a season's storms; the 3D view shows one example.`
+          : " The big number is how much of it the updraft takes in.";
     $("view-help").textContent = HEADINGS[mode][1] + say;
   };
 
@@ -471,7 +532,12 @@ async function main() {
     $("view-title").textContent = HEADINGS[m][0];
     showHelp();
     for (const el of document.querySelectorAll<HTMLElement>("[data-plume-only]")) el.hidden = m !== "plume";
+    if (m === "map") {
+      averageRun++;
+      cancelJobs();
+    }
     releaseMap.setVisible(m === "map");
+    if (m === "plume") void updateAverages();
     layout();
   }
   $("tab-plume").addEventListener("click", () => setMode("plume"));
@@ -515,7 +581,7 @@ async function main() {
     const v = droneVelocity(r.cfg);
     r.renderer.setDrone([(v[0] - (ground ? 0 : m[0])) / 1000, (v[1] - (ground ? 0 : m[1])) / 1000], r.cfg.source.burn_duration, t);
     (r.slot === "a" ? plan : planB).setTime(t);
-    if (r.slot === "a") $("motion-note").textContent = `Drone ${droneWords(r.cfg).short} · view ${ground ? "fixed to the ground" : "moves with the storm"}`;
+    if (r.slot === "a") $("motion-note").textContent = `Drone ${droneWords(r.cfg).short} · view ${ground ? "fixed to the ground" : "moves with the storm"}${hasSeason(r.cfg) ? " · one example storm" : ""}`;
   }
   frameSel.addEventListener("change", () => {
     placeFrame(A);
@@ -547,7 +613,7 @@ async function main() {
       } else {
         $("metrics-b").textContent = "B\n" + metrics(s);
         $("summary-b").textContent = f.summary;
-        renderB(s, B.cfg);
+        renderB(s, B.cfg, B.average);
       }
     }
     if (r.slot !== "a") return;
@@ -816,6 +882,7 @@ async function main() {
     layout();
     scrubRange();
     refresh = true;
+    void updateAverages();
     return true;
   }
 
@@ -973,6 +1040,7 @@ async function main() {
     const lines = [
       `${two ? "A: " : ""}${chosen("example")} · ${releaseText(A.cfg)} · seed ${A.cfg.seed} · ${text("clock").replace(/^A: /, "")} · ${chosen("frame")} frame · drone ${droneWords(A.cfg).short}`,
       two ? `B: ${chosen("compare-b")} · ${releaseText(B.cfg)} · seed ${B.cfg.seed} · ${text("clock-b").replace(/^B: /, "")}` : "",
+      $("average").hidden ? "" : `${two ? "A: " : ""}${text("average-big")} ${text("average-desc")}${two ? ` B: ${B.average}.` : ""}`,
       two
         ? "Two single runs, same camera, one colour scale (from A's configuration). A response map carries the spread over storm realisations."
         : "Single run: one seed. A response map carries the spread over storm realisations.",

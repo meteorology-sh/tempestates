@@ -240,6 +240,11 @@ fn committed_example_maps_are_current() {
         include_str!("../../../examples/release-map-v1-texas-season.json"),
         include_str!("../../../examples/maps/release-map-v1-texas-season.map.json"),
     );
+    // The main figure of Plume 3D: the typical storm's flare in the winds of the season.
+    check_map(
+        include_str!("../../../examples/flare-average-v1-texas.json"),
+        include_str!("../../../examples/maps/flare-average-v1-texas.map.json"),
+    );
 }
 
 fn check_map(spec_json: &str, map_json: &str) {
@@ -261,7 +266,7 @@ fn check_map(spec_json: &str, map_json: &str) {
         4 * 9 + 6,
         0,
         3 * 81 + 4 * 9 + 5,
-        spec.n_points() - 40,
+        spec.n_points().saturating_sub(40),
         5 * 9 + 8,
     ]
     .into_iter()

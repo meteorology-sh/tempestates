@@ -391,6 +391,48 @@ for (const [example, golden] of cases) {
   }
 }
 
+// Plume 3D's main figure: the flare's average over the season's storms. The page builds the
+// committed spec, its result equals the native file exactly, and the card says so while the
+// one storm plays; a flare moved to the far side gets another, lower average. A real day has
+// no such average.
+{
+  const spec = JSON.stringify(JSON.parse(readFileSync(path.join(root, "examples/flare-average-v1-texas.json"), "utf8")));
+  const file = JSON.parse(readFileSync(path.join(root, "examples/maps/flare-average-v1-texas.map.json"), "utf8"));
+  const whole = (m) => `${Math.round(m.metrics.frac_reached_window.mean[0] * 100)} %`;
+  thrown = "";
+  consoleLines = [];
+  const page = async (test) => {
+    for (let i = 0; i < 480 && !thrown; i++) {
+      await sleep(250);
+      const p = await evalJs(`(() => { const a = window.__average?.(); return a?.map ? JSON.stringify({ ...a, big: document.getElementById('average-big').textContent, desc: document.getElementById('average-desc').textContent, taken: !document.getElementById('ingested-stat').hidden, note: document.getElementById('motion-note').textContent }) : null; })()`);
+      if (p && test(JSON.parse(p))) return JSON.parse(p);
+    }
+    return null;
+  };
+  await send("Page.navigate", { url: `${base}research.html?example=v1-texas&threads=${threads}` });
+  const first = await page((p) => p.big.endsWith("%"));
+  const few = file.member_values.frac_reached_window[0].filter((v) => v < 0.1).length;
+  const same = !!first && JSON.stringify(first.spec) === spec && Object.keys(file.metrics).every((k) => JSON.stringify(first.map.metrics[k]) === JSON.stringify(file.metrics[k]));
+  const says = !!first && first.big === whole(file) && first.desc.includes("36 Texas storms") && first.desc.includes(`In ${few} of them`) && !first.taken && /one example storm$/.test(first.note);
+  await evalJs(`(() => { const x = document.getElementById('rel-x'); document.getElementById('rel-y').value = '-0.6'; x.value = '-0.6'; x.dispatchEvent(new Event('change')); })()`);
+  const far = first && (await page((p) => p.spec.y.start < 0 && p.big === whole(p.map)));
+  const lower = !!far && far.map.metrics.frac_reached_window.mean[0] < file.metrics.frac_reached_window.mean[0];
+  await send("Page.navigate", { url: `${base}research.html?example=v1-maf-20250804&threads=${threads}&t=10` });
+  let day = null;
+  for (let i = 0; i < 240 && !day && !thrown; i++) {
+    await sleep(250);
+    day = await evalJs(`/t = 1\\d s/.test(document.getElementById('clock')?.textContent ?? '') ? JSON.stringify({ average: document.getElementById('average').hidden, taken: document.getElementById('ingested-stat').hidden }) : null`);
+  }
+  const own = day === JSON.stringify({ average: true, taken: false });
+  const ok = same && says && lower && own && !thrown;
+  console.log(`${ok ? "ok  " : "FAIL"} Plume 3D's average over the season's storms: ${same ? "matches the native file" : "differs"}, card "${first?.big} ${first?.desc}", far side ${far?.big}, a real day ${own ? "has none" : `says ${day}`}`);
+  if (!ok) {
+    failures++;
+    if (thrown) console.log(`     page error: ${thrown}`);
+    for (const l of consoleLines.slice(-15)) console.log(`     ${l}`);
+  }
+}
+
 // The release map: the page builds the committed spec for the typical updraft, computes it
 // on the worker, and gets the native map exactly; the best point opens in Plume 3D. That is
 // the map in the storm's own wind (?wind=own); without it the map opens on the range of

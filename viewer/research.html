@@ -103,7 +103,7 @@
         <aside class="sidebar p-3">
           <section class="panel mb-3 p-4">
             <h1 id="view-title" class="t-heading">Where does the flare go?</h1>
-            <p id="view-help" class="t-body-sm mt-2 text-ink-muted">Drag the flare in the top view. The big number is how much of it the updraft takes in.</p>
+            <p id="view-help" class="t-body-sm mt-2 text-ink-muted">Drag the flare in the top view. The big number is the share that reaches the seeding band, averaged over a season's storms.</p>
             <div id="error" role="alert" class="alert alert-error mt-3"></div>
           </section>
 
@@ -159,8 +159,13 @@
 
             <section class="panel p-4">
               <p class="t-subheading text-secondary">Result</p>
+              <div id="average" hidden>
+                <div id="average-big" class="average-big text-accent mt-1">—</div>
+                <p id="average-desc" class="t-body-sm text-ink-muted"></p>
+                <p class="t-label text-ink-faint mt-4">In the one storm shown, so far</p>
+              </div>
               <div class="stats stats-horizontal result-stats mt-2">
-                <div class="stat">
+                <div id="ingested-stat" class="stat">
                   <div class="stat-value text-accent"><span id="ingested-big">—</span></div>
                   <div class="stat-desc">of the released particles, taken in at any time</div>
                 </div>
