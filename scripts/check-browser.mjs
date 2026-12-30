@@ -11,10 +11,10 @@
 // is the pool size of the threaded run; the check fails if the page does not get it.
 // Headless Chrome without a GPU needs CHROME_FLAGS="--use-angle=swiftshader
 // --enable-unsafe-swiftshader" for WebGL. CASE_TIMEOUT_S (default 240) bounds each run.
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { startChrome } from "./headless-chrome.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const base = process.argv[2] ?? "http://localhost:4173/";
@@ -39,10 +39,7 @@ const cases = [
   ["v1-texas-new-cell", "v1_texas_new_cell.json"],
 ];
 const port = 9300 + Math.floor(Math.random() * 600);
-const flags = (process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean);
-const chrome = spawn(process.env.CHROME ?? "google-chrome", [
-  "--headless=new", "--no-sandbox", "--window-size=1200,800", `--remote-debugging-port=${port}`, ...flags, "about:blank",
-], { stdio: "ignore" });
+const chrome = startChrome(["--window-size=1200,800", `--remote-debugging-port=${port}`]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws;
 for (let k = 0; k < 100 && !ws; k++) {
@@ -600,7 +597,7 @@ if (process.env.HRRR === "1") {
 }
 
 ws.close();
-chrome.kill();
+chrome.stop();
 if (failures) {
   console.error("browser runs do not match the native golden files or answers");
   process.exit(1);
