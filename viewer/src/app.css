@@ -395,9 +395,15 @@ body {
   font-size: 11px;
 }
 
+/* The plume view's main figure: the flare's average over the season's storms. */
+.average-big {
+  font-size: 32px;
+  line-height: 38px;
+}
+
 /* The result figures: side by side in one row, smaller, one helper line each. */
 .result-stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
   gap: 10px;
 }
 

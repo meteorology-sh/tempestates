@@ -22,6 +22,8 @@ const STORM_PARTICLES = 75;
  * takes all of its range; a storm chosen for its strength or its width keeps that. */
 const TYPICAL = { w: 12, r: 800 }, RANGE = { w: [8, 20], r: [600, 1000] };
 const LOWEST_M = 200;
+/** Particles per storm for one flare's average, where a storm's own share is also counted. */
+const FLARE_PARTICLES = 200;
 
 export interface MapResult {
   x: number[];
@@ -35,7 +37,7 @@ export interface MapResult {
 type Show = { id: string; metric: string; label: string; desc: string; unit: "%" | "min"; higherIsBetter: boolean };
 
 /** What the colour shows, per flare. The first is the one the figures use. */
-function showsFor(cfg: any): Show[] {
+export function showsFor(cfg: any): Show[] {
   if (cfg.source.agent === "hygroscopic")
     return [
       { id: "share", metric: "ccn.frac_entered_cloud", label: "Enters cloud base in the updraft", desc: "enters cloud base in the updraft", unit: "%", higherIsBetter: true },
@@ -94,6 +96,11 @@ function inflowPoint(x: number, y: number): string {
   return out && across ? `${out}, ${across}` : out || `${across} of the updraft, facing the inflow`;
 }
 
+/** The page's downdraft and new cell, turned to the frame of the season's storms. */
+function turnDrafts(storm: any, toMap: (v: XY) => XY) {
+  for (const part of [storm.downdraft, storm.new_cell]) if (part) part.offset = toMap(part.offset).map(Math.round);
+}
+
 /** The sweep spec of the map for a run configuration. Heights run from 200 m to cloud base
  * (or the updraft base, when it is higher). Base storm only, the storm the plume view shows:
  * one run per point, or one for each of a few moments of a pulse. With a season, the flare is
@@ -110,7 +117,7 @@ export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): an
     const floor = updraftFloor(cfg, cloudBaseM);
     const { toMap } = mapFrame(cfg, floor, wind);
     const { perturb } = spreadOf(cfg);
-    for (const part of [base.storm.downdraft, base.storm.new_cell]) if (part) part.offset = toMap(part.offset).map(Math.round);
+    turnDrafts(base.storm, toMap);
     return {
       base,
       x: { start: -half, stop: half, count: MAP_COUNT },
@@ -130,6 +137,33 @@ export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): an
     z: { start: LOWEST_M, stop, count: 3 },
     members,
   };
+}
+
+/** Whether the storm stands for a season's storms: a real day has its own wind, and without a
+ * sounding there is no seeding band. */
+export const hasSeason = (cfg: any): boolean => !!cfg.thermo && defaultWind(cfg) === "all";
+
+/** One flare in every storm of the season: the page's own storm and release point, in each
+ * storm's wind and motion. Unlike in the season's map, all have the page's strength and radius,
+ * so the average stands beside the storm that the plume view shows. */
+export function flareSpec(cfg: any, cloudBaseM: number): any {
+  const floor = updraftFloor(cfg, cloudBaseM);
+  const { toMap } = mapFrame(cfg, floor, "all");
+  const base = structuredClone(cfg);
+  base.particles = FLARE_PARTICLES;
+  turnDrafts(base.storm, toMap);
+  const [px, py, z] = base.source.position;
+  const [x, y] = toMap([px, py]).map(Math.round);
+  base.source.position = [x, y, z];
+  const at = (v: number) => ({ start: v, stop: v, count: 1 });
+  return { base, x: at(x), y: at(y), z: at(z), members: stormCount("all"), winds: windCases("all", floor) };
+}
+
+/** What flareSpec's average says: the mean share, and how many storms leave under a tenth. */
+export function flareAverage(cfg: any, m: MapResult): { share: number; desc: string; storms: number; few?: number } {
+  const s = showsFor(cfg)[0];
+  const each = m.member_values?.[s.metric]?.[0];
+  return { share: m.metrics[s.metric]?.mean[0] ?? 0, desc: s.desc, storms: stormCount("all"), few: each?.filter((v) => (v ?? 0) < 0.1).length };
 }
 
 /** What the map depends on: the spec without the release point, which the grid replaces. */

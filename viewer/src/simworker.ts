@@ -1,7 +1,7 @@
 // The simulation runs in this worker, so stepping never blocks drawing. engine.ts picks
 // the threaded or the single-threaded build; both give identical runs.
 
-import type { FromWorker, Slot, ToWorker } from "./simprotocol";
+import type { FromWorker, JobKind, Slot, ToWorker } from "./simprotocol";
 import { loadEngine, type Module, type Sim } from "./engine";
 
 let mod: Module | null = null;
@@ -32,17 +32,18 @@ function frame(slot: Slot, attr: string, withSummary: boolean, stepMs: number): 
   );
 }
 
-// Runs per map step: enough to keep the pool busy, few enough for a smooth bar.
-const MAP_STEP = 64;
+// Runs per step of a job: enough to keep the pool busy, few enough for a smooth bar, and for
+// an average, which runs beside the playing plume, few enough not to hold the plume up.
+const JOB_STEP: Record<JobKind, number> = { map: 64, average: 8 };
 let job = 0;
 
-async function runJob(id: number, spec: string): Promise<void> {
+async function runJob(id: number, kind: JobKind, spec: string): Promise<void> {
   job = id;
   const t0 = performance.now();
   try {
     const mapper = new mod!.Mapper(spec);
     try {
-      while (!mapper.advance(MAP_STEP)) {
+      while (!mapper.advance(JOB_STEP[kind])) {
         post({ type: "job-progress", id, share: mapper.progress() });
         // Yield, so plume steps and a newer job get through.
         await new Promise((r) => setTimeout(r, 0));
@@ -59,7 +60,7 @@ async function runJob(id: number, spec: string): Promise<void> {
 
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const m = e.data;
-  if (m.type === "job") return runJob(m.id, m.spec);
+  if (m.type === "job") return runJob(m.id, m.kind, m.spec);
   if (m.type === "cancel") {
     if (job === m.id) job = 0;
     return;
