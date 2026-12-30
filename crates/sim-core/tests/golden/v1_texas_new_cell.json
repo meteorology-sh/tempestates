@@ -6,27 +6,27 @@
   "emitted": 20000,
   "mass_g": 200.0,
   "mean_position": [
-    6837.621893807457,
-    6636.972648289375,
-    2880.7360727640366
+    10473.593222687516,
+    10162.503926465924,
+    3331.690330208307
   ],
   "mean_storm_relative": [
-    357.6218938074571,
-    336.9726482893748,
-    2880.7360727640366
+    1563.5932226875157,
+    1504.5039264659245,
+    3331.690330208307
   ],
   "cloud_base_m": 999.3428914422044,
   "w_at_release_m_s": 1.408084316390602,
-  "frac_above_cloud_base": 0.9942,
-  "frac_ingested": 0.9896,
-  "max_height_m": 5064.237650600632,
-  "bulk_shear_0_6km_m_s": 4.803905346111064,
+  "frac_above_cloud_base": 1.0,
+  "frac_ingested": 1.0,
+  "max_height_m": 5093.749526856606,
+  "bulk_shear_0_6km_m_s": 15.303261090368942,
   "fate": {
-    "in_updraft": 0.0,
-    "detrained_aloft": 0.9846,
-    "detrained_below_base": 0.005,
-    "missed_below_base": 0.0008,
-    "missed_aloft": 0.0096
+    "in_updraft": 0.15185,
+    "detrained_aloft": 0.84815,
+    "detrained_below_base": 0.0,
+    "missed_below_base": 0.0,
+    "missed_aloft": 0.0
   },
   "v1": {
     "lcl_m": 999.3428914422044,
@@ -52,7 +52,7 @@
         "m25": 0.0
       },
       "activated_total": {
-        "o24": 9.158998189551082e-6,
+        "o24": 0.00010538272686600787,
         "m25": 0.0
       },
       "frac_in_window_extrapolated": 0.0,
@@ -71,7 +71,7 @@
         "total": 0.0,
         "per_gram_emitted": 0.0,
         "frac_held_at_cold_limit": 0.0,
-        "frac_mass_warmer_than_measured": 0.019000000000003323,
+        "frac_mass_warmer_than_measured": 0.14895000000003678,
         "cell_m": 500.0,
         "peak_per_litre": 0.0,
         "particles_in_peak_cell": 0,
@@ -81,14 +81,14 @@
     }
   },
   "sinks": {
-    "in_updraft": 0.0,
+    "in_updraft": 0.15185,
     "downdraft": null,
     "outflow": null,
     "anvil": 0.0,
-    "detrained_mid_level": 0.9846,
-    "detrained_below_base": 0.005,
-    "flank": 0.0096,
-    "not_ingested_below_base": 0.0008,
+    "detrained_mid_level": 0.84815,
+    "detrained_below_base": 0.0,
+    "flank": 0.0,
+    "not_ingested_below_base": 0.0,
     "anvil_base_m": 6000.0,
     "ever_in_downdraft": null
   },
@@ -101,8 +101,8 @@
     "share_of_ingested_in_first_half_life": 0.0,
     "age_at_ingestion_s": {
       "p10": 1573.2,
-      "p50": 1703.2,
-      "p90": 1835.2
+      "p50": 1705.2,
+      "p90": 1837.2
     }
   }
 }

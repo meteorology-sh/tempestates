@@ -5,7 +5,7 @@
 import { palette, rampAt, rampCss, rgb } from "./palette";
 import type { JobKind } from "./simprotocol";
 import { inflowSide, relWords, updraftFloor } from "./scenarios";
-import { eveningCount, inflowRose, isSeason, seasonWords, sideWords, windCases, type MapWind } from "./evenings";
+import { inflowRose, isSeason, seasonWords, sideWords, stormCount, windCases, type MapWind } from "./evenings";
 
 /** Grid: 13 × 13 points around the updraft, at three heights: 1 km apart, or 500 m around an
  * updraft of up to 1 km radius that is the storm's only draft. */
@@ -15,8 +15,12 @@ export const MAP_PARTICLES = 400;
 /** Runs per point for an updraft that comes in pulses, each lit at another moment of a pulse;
  * they share the particles. */
 const PULSE_MOMENTS = 4;
-/** Particles per evening, and one height: the average over evenings needs fewer of each. */
-const EVENING_PARTICLES = 100;
+/** Particles per storm, and one height: the average over storms needs fewer of each. */
+const STORM_PARTICLES = 75;
+/** What a typical Texas updraft has, and the range around it (docs/research/PARAMETERS.md, Texas
+ * updrafts). In the average over storms, whatever the page's storm leaves at the typical value
+ * takes all of its range; a storm chosen for its strength or its width keeps that. */
+const TYPICAL = { w: 12, r: 800 }, RANGE = { w: [8, 20], r: [600, 1000] };
 const LOWEST_M = 200;
 
 export interface MapResult {
@@ -57,11 +61,21 @@ const fmtVal = (s: Show, v: number | null) => (v == null ? "—" : s.unit === "%
 
 type XY = [number, number];
 
-/** The map's wind until one is picked: real summer evenings, or the day's own wind when the
- * configuration has a real day's sounding. */
-export const defaultWind = (cfg: any): MapWind => (/^(observed|model)/.test(cfg.thermo?.source ?? "") ? "own" : "summer");
+/** The map's storms until some are picked: the whole season's range, or the page's own storm when
+ * the configuration has a real day's sounding. */
+export const defaultWind = (cfg: any): MapWind => (/^(observed|model)/.test(cfg.thermo?.source ?? "") ? "own" : "all");
 
-/** From the page's east and north to the map's across and up, and back. With real evenings
+/** Factors on the storm's strength and radius for the average over storms (sweep.rs,
+ * Perturbations), and in words. */
+function spreadOf(cfg: any): { perturb?: Record<string, [number, number]>; words: string } {
+  const { w_max, updraft_radius, new_cell } = cfg.storm;
+  const w = w_max === TYPICAL.w && !new_cell, r = updraft_radius === TYPICAL.r && w_max > 0 && !new_cell;
+  const perturb = { ...(w && { w_max: RANGE.w.map((v) => v / TYPICAL.w) }), ...(r && { updraft_radius: RANGE.r.map((v) => v / TYPICAL.r) }) } as Record<string, [number, number]>;
+  const words = [w ? `updrafts that peak at ${RANGE.w.join(" to ")} m/s` : "", r ? `${w ? "" : "updraft "}radii of ${RANGE.r.map((v) => v / 1000).join(" to ")} km` : ""].filter(Boolean);
+  return { ...(words.length && { perturb }), words: words.map((t) => `${t}, `).join("") + (words.length ? "and " : "") };
+}
+
+/** From the page's east and north to the map's across and up, and back. With a season
  * the inflow side is up, so the page's own inflow side (or its storm's track) turns there; with
  * the storm's own wind the two are the same. */
 export function mapFrame(cfg: any, floorM: number, wind: MapWind): { toMap(v: XY): XY; toPage(v: XY): XY } {
@@ -83,8 +97,8 @@ function inflowPoint(x: number, y: number): string {
 /** The sweep spec of the map for a run configuration. Heights run from 200 m to cloud base
  * (or the updraft base, when it is higher). Base storm only, the storm the plume view shows:
  * one run per point, or one for each of a few moments of a pulse. With a season, the flare is
- * lit at the updraft floor in the wind of each of its evenings instead, one member per evening,
- * with the inflow side up (mapFrame). */
+ * lit at the updraft floor in each of its storms instead, one member per storm, with the inflow
+ * side up (mapFrame). */
 export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): any {
   const base = structuredClone(cfg);
   base.particles = MAP_PARTICLES;
@@ -92,17 +106,19 @@ export function mapSpec(cfg: any, cloudBaseM: number, wind: MapWind = "own"): an
   const stop = Math.max(LOWEST_M + 100, Math.round(top / 50) * 50);
   const half = mapHalfM(cfg);
   if (isSeason(wind)) {
-    base.particles = EVENING_PARTICLES;
+    base.particles = STORM_PARTICLES;
     const floor = updraftFloor(cfg, cloudBaseM);
     const { toMap } = mapFrame(cfg, floor, wind);
+    const { perturb } = spreadOf(cfg);
     for (const part of [base.storm.downdraft, base.storm.new_cell]) if (part) part.offset = toMap(part.offset).map(Math.round);
     return {
       base,
       x: { start: -half, stop: half, count: MAP_COUNT },
       y: { start: -half, stop: half, count: MAP_COUNT },
       z: { start: Math.max(LOWEST_M, floor - 10), stop: Math.max(LOWEST_M, floor - 10), count: 1 },
-      members: eveningCount(wind),
+      members: stormCount(wind),
       winds: windCases(wind, floor),
+      ...(perturb && { perturb }),
     };
   }
   const members = cfg.storm.pulses ? PULSE_MOMENTS : 1;
@@ -127,9 +143,9 @@ function keyOf(spec: any): string {
  * command line's map of the same spec, equal to what the page would compute. A test keeps it
  * current with the engine (sweep::committed_example_maps_are_current). */
 async function committedMap(key: string): Promise<MapResult | null> {
-  const spec = await import("../../examples/release-map-v1-texas-summer.json?raw");
+  const spec = await import("../../examples/release-map-v1-texas-season.json?raw");
   if (keyOf(JSON.parse(spec.default)) !== key) return null;
-  return JSON.parse((await import("../../examples/maps/release-map-v1-texas-summer.map.json?raw")).default) as MapResult;
+  return JSON.parse((await import("../../examples/maps/release-map-v1-texas-season.map.json?raw")).default) as MapResult;
 }
 
 export interface ReleaseMapDeps {
@@ -154,7 +170,7 @@ export class ReleaseMap {
   private visible = false;
   private iz = 0;
   private show = "share";
-  /** The wind picked on the page; null until one is. */
+  /** The storms picked on the page; null until some are. */
   private picked: MapWind | null = null;
   private selected: Cell | null = null;
   private hover: Cell | null = null;
@@ -199,14 +215,14 @@ export class ReleaseMap {
   }
 
   private get wind(): MapWind {
-    return this.picked ?? (this.cfg ? defaultWind(this.cfg) : "summer");
+    return this.picked ?? (this.cfg ? defaultWind(this.cfg) : "all");
   }
 
   private get frame() {
     return mapFrame(this.cfg, this.floor, this.wind);
   }
 
-  /** The storm's own wind, or the average over a season's real evenings. */
+  /** The page's own storm, or the average over a season's range of storms. */
   setWind(w: MapWind) {
     const same = w === this.wind;
     this.picked = w;
@@ -225,7 +241,7 @@ export class ReleaseMap {
       b.classList.toggle("tab-active", on);
       b.setAttribute("aria-selected", String(on));
     }
-    this.$("map-wind-note").textContent = isSeason(this.wind) ? `${seasonWords(this.wind)} Plume 3D keeps the storm's own wind.` : `One direction at every height in the Texas storms; the day's wind in a real sounding.${this.cfg?.storm?.pulses ? ` Average over ${PULSE_MOMENTS} moments of a pulse.` : ""}`;
+    this.$("map-wind-note").textContent = isSeason(this.wind) ? `${seasonWords(this.wind, this.cfg ? spreadOf(this.cfg).words : "")} Plume 3D shows one storm, in a typical wind.` : `The storm that Plume 3D shows: in a typical wind, which blows in one direction at every height, or in the day's own wind with a real sounding.${this.cfg?.storm?.pulses ? ` Average over ${PULSE_MOMENTS} moments of a pulse.` : ""}`;
     this.$("map-height-box").hidden = isSeason(this.wind);
     this.rose();
   }
@@ -345,12 +361,12 @@ export class ReleaseMap {
     const bar = this.$<HTMLProgressElement>("map-progress");
     bar.hidden = false;
     bar.value = share;
-    this.$("map-status").textContent = `Lighting the flare at ${isSeason(this.wind) ? `${MAP_COUNT * MAP_COUNT} points on ${eveningCount(this.wind)} evenings` : `${MAP_COUNT * MAP_COUNT * 3} points`}: ${Math.round(share * 100)} %`;
+    this.$("map-status").textContent = `Lighting the flare at ${isSeason(this.wind) ? `${MAP_COUNT * MAP_COUNT} points in ${stormCount(this.wind)} storms` : `${MAP_COUNT * MAP_COUNT * 3} points`}: ${Math.round(share * 100)} %`;
     this.draw();
   }
 
   private shows(): Show[] {
-    // A time averaged over the evenings that have one would hide the others.
+    // A time averaged over the storms that have one would hide the others.
     return this.cfg ? showsFor(this.cfg).filter((s) => !isSeason(this.wind) || s.unit === "%") : [];
   }
 
@@ -489,7 +505,7 @@ export class ReleaseMap {
     set(1, fmtVal(main, this.value(main.metric, c.ix, c.iy, this.iz)), main.desc);
     const v2 = this.value(second.metric, c.ix, c.iy, this.iz);
     const each = isSeason(this.wind) ? m.member_values?.[main.metric]?.[this.idx(c.ix, c.iy, this.iz)] : undefined;
-    if (each) set(2, `${each.filter((v) => (v ?? 0) >= 0.5).length} of ${each.length}`, "evenings when at least half does");
+    if (each) set(2, `${each.filter((v) => (v ?? 0) >= 0.5).length} of ${each.length}`, "storms in which at least half does");
     else set(2, fmtVal(second, v2), v2 == null && second.unit === "min" ? "less than half gets there" : second.desc);
     set(3, fmtVal(main, this.worst(c.ix, c.iy, this.iz)), "worst case if you miss by 1 km");
   }
@@ -637,8 +653,8 @@ export class ReleaseMap {
       ctx.lineWidth = 1.5;
       ctx.stroke();
     };
-    // Which way the storm moves, in the corner, clear of the flare (real evenings each have their
-    // own); and the side the low-level air comes from, at the edge.
+    // Which way the storm moves, in the corner, clear of the flare (a season's storms each have
+    // their own); and the side the low-level air comes from, at the edge.
     const [u, v] = st.motion ?? [0, 0];
     const sp = Math.hypot(u, v);
     if (sp > 0.05 && !isSeason(this.wind)) {

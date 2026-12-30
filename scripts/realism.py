@@ -6,7 +6,7 @@
 Lights the flare of examples/v1-texas.json just below cloud base in the winds of the real
 evenings of viewer/src/texas-evenings.json (scripts/inflow_side.py), changes one thing at a
 time, and prints the mean share that reaches the seeding band, with the 2nd lowest and 2nd
-highest evening. Each evening starts at another moment of the pulse. Sources of the ranges: docs/research/PARAMETERS.md, "Real evenings".
+highest evening. Each evening starts at another moment of the pulse. Sources of the ranges: docs/research/PARAMETERS.md, "The range of storms".
 Build the CLI first: cargo build --release -p sim-cli
 """
 import argparse

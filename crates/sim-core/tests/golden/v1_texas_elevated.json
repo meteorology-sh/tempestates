@@ -6,27 +6,27 @@
   "emitted": 20000,
   "mass_g": 200.0,
   "mean_position": [
-    6012.422566541039,
-    5834.757082634199,
-    1014.5023950043118
+    2415.708145416239,
+    2340.501942262642,
+    990.231096120623
   ],
   "mean_storm_relative": [
-    -467.5774334589614,
-    -465.2429173658011,
-    1014.5023950043118
+    -6494.291854583761,
+    -6317.498057737358,
+    990.231096120623
   ],
   "cloud_base_m": 1610.8493560872043,
   "w_at_release_m_s": 0.0,
-  "frac_above_cloud_base": 0.0197,
-  "frac_ingested": 0.01835,
-  "max_height_m": 6740.5696891364805,
-  "bulk_shear_0_6km_m_s": 4.803905346111064,
+  "frac_above_cloud_base": 0.00665,
+  "frac_ingested": 0.0,
+  "max_height_m": 1927.946791693154,
+  "bulk_shear_0_6km_m_s": 15.303261090368942,
   "fate": {
-    "in_updraft": 0.0206,
-    "detrained_aloft": 0.0003,
-    "detrained_below_base": 0.00025,
-    "missed_below_base": 0.9787,
-    "missed_aloft": 0.00015
+    "in_updraft": 0.0,
+    "detrained_aloft": 0.0,
+    "detrained_below_base": 0.0,
+    "missed_below_base": 0.99335,
+    "missed_aloft": 0.00665
   },
   "v1": {
     "lcl_m": 1610.8493560872043,
@@ -43,28 +43,20 @@
       5413.6872580184845,
       7404.700882776061
     ],
-    "frac_reached_window": 0.00165,
-    "time_to_window_s": {
-      "p10": 1496.2156782321201,
-      "p50": 1592.570984445065,
-      "p90": 1710.0772497178507
-    },
-    "time_in_window_s": {
-      "p10": 22.0,
-      "p50": 54.0,
-      "p90": 100.0
-    },
+    "frac_reached_window": 0.0,
+    "time_to_window_s": null,
+    "time_in_window_s": null,
     "agi": {
       "activated_in_window": {
-        "o24": 0.000293274477071117,
-        "m25": 0.000010037762676417339
+        "o24": 0.0,
+        "m25": 0.0
       },
       "activated_total": {
-        "o24": 0.0002964992647758667,
-        "m25": 0.000010387330559347023
+        "o24": 0.0,
+        "m25": 0.0
       },
-      "frac_in_window_extrapolated": 0.12121212121212122,
-      "frac_total_extrapolated": 0.3409090909090909,
+      "frac_in_window_extrapolated": 0.0,
+      "frac_total_extrapolated": 0.0,
       "measured_range_c": [
         -8.3,
         -5.1
@@ -76,31 +68,27 @@
           -10.5,
           -4.0
         ],
-        "total": 2803722458495.3,
-        "per_gram_emitted": 14018612292.479086,
-        "frac_held_at_cold_limit": 0.10949728603478127,
-        "frac_mass_warmer_than_measured": 0.00040000000000007385,
+        "total": 0.0,
+        "per_gram_emitted": 0.0,
+        "frac_held_at_cold_limit": 0.0,
+        "frac_mass_warmer_than_measured": 0.0,
         "cell_m": 500.0,
-        "peak_per_litre": 3.60152690467986,
-        "particles_in_peak_cell": 3,
-        "peak_cell_center_m": [
-          750.0,
-          250.0,
-          5250.0
-        ],
-        "mean_per_litre": 1.6804154601039034
+        "peak_per_litre": 0.0,
+        "particles_in_peak_cell": 0,
+        "peak_cell_center_m": null,
+        "mean_per_litre": 0.0
       }
     }
   },
   "sinks": {
-    "in_updraft": 0.0206,
+    "in_updraft": 0.0,
     "downdraft": null,
     "outflow": null,
     "anvil": 0.0,
-    "detrained_mid_level": 0.0003,
-    "detrained_below_base": 0.00025,
-    "flank": 0.00015,
-    "not_ingested_below_base": 0.9787,
+    "detrained_mid_level": 0.0,
+    "detrained_below_base": 0.0,
+    "flank": 0.00665,
+    "not_ingested_below_base": 0.99335,
     "anvil_base_m": 6000.0,
     "ever_in_downdraft": null
   }

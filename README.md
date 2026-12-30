@@ -77,7 +77,7 @@ The time slider seeks: going back re-runs from t = 0, so the state at a time is 
 
 **URL parameters** open the operator page with `?case=maf-20250804&run=1&advanced=1`, and a research view (`research.html`) directly:
 - `research.html?example=v1-texas&colour=temperature&t=1500`: an example, a colouring, and a model time to jump to. Add `&b=v1-texas-dying` to show a second run beside it (same camera, one colour scale), and `&flare=salt` for the salt flare.
-- `research.html?view=map&example=v1-texas-modest`: the **Release map** of a storm: every release point around the updraft, for the chosen flare, averaged over real Texas summer evenings with the inflow side at the top. Add `&wind=spring` for spring evenings, or `&wind=own` for the storm's own wind.
+- `research.html?view=map&example=v1-texas-modest`: the **Release map** of a storm: every release point around the updraft, for the chosen flare, averaged over the range of storms a Texas season brings, with the inflow side at the top. Add `&wind=summer` or `&wind=spring` for a part of the season, or `&wind=own` for the one storm Plume 3D shows.
 - `research.html?particles=N` overrides an example's particle count; `?threads=N` sets the pool size (`1` forces the single-threaded engine); `&bench=8` times the frames (see `docs/research/BUDGET.md`).
 
 ### Command line
