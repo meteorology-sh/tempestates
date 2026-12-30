@@ -110,3 +110,84 @@
          call     parcel_driver(dt,xh,uh,ruh,xf,yh,vh,rvh,yf,zh,mh,rmh,zf,mf,zs,    &
                                 sigma,sigmaf,zntmp,rho,rru,rrv,rrw,pdata)
          if(timestats.ge.1) time_parcels=time_parcels+mytime()
+--- a/src/solve1.F
++++ b/src/solve1.F
+@@ -222,6 +222,10 @@
+       real :: dttmp,rtime,rdt,tem,tem0,tem1,tem2,thrad,prad
+       real :: r1,r2,tnew,pnew,pinew,thnew,qvnew
+       real :: gamm,aiu,fr
++      ! tempestates: low-level convergence (see "U-equation")
++      real :: cvx,cvy,cvu,cvf,cvr
++      double precision :: cvs1,cvs2,cvc
++      double precision, save :: cvlast = -1.0d9
+       real :: qv,qli,cpli,cpm,cvm,qmax
+       real :: tn,qn,nudgefac,taunudge,timenudge
+ 
+@@ -1242,6 +1246,67 @@
+ !--------------------------------------------------------------------
+ !  U-equation
+ 
++      ! tempestates: low-level convergence for a storm that needs lifting.  The
++      ! wind pattern is that of Loftus et al. (2008, MWR, 136, 2408-2421):
++      !   (u,v) = -0.5*D*(x,y)*exp(-(r/L)**2)*(1-z/H)   around the domain centre.
++      ! The wind is not overwritten as in iinit=9.  Each step finds how much of
++      ! the pattern the wind already holds (cvc, a least-squares fit) and pushes
++      ! only along the pattern and only for what is missing, over a time T.  A
++      ! storm that draws in this much air by itself is not pushed at all.
++      !   var9 = D (1/s, positive), var10 = H (m), var11 = L (m), var12 = T (s),
++      !   var13 = time (s) at which the push has faded to nothing (over 600 s).
++      cvc = 1.0
++      if( var9.gt.0.0 .and. mtime.lt.var13 )then
++        cvx = 0.5*(minx+maxx)
++        cvy = 0.5*(miny+maxy)
++        cvs1 = 0.0
++        cvs2 = 0.0
++        !$omp parallel do default(shared)  &
++        !$omp private(i,j,k,cvf,cvr,cvu) reduction(+:cvs1,cvs2)
++        do k=1,nk
++        do j=1,nj
++        do i=1,ni
++          if( zh(i,j,k).lt.var10 )then
++            cvf = 0.5*var9*(1.0-zh(i,j,k)/var10)
++            cvr = ((xf(i)-cvx)**2+(yh(j)-cvy)**2)/var11**2
++            cvu = -cvf*(xf(i)-cvx)*exp(-cvr)
++            cvs1 = cvs1 + cvu*(ua(i,j,k)-u0(i,j,k))
++            cvs2 = cvs2 + cvu*cvu
++            cvr = ((xh(i)-cvx)**2+(yf(j)-cvy)**2)/var11**2
++            cvu = -cvf*(yf(j)-cvy)*exp(-cvr)
++            cvs1 = cvs1 + cvu*(va(i,j,k)-v0(i,j,k))
++            cvs2 = cvs2 + cvu*cvu
++          endif
++        enddo
++        enddo
++        enddo
++        cvc = cvs1/max(cvs2,1.0d-20)
++        gamm = max(0.0,1.0-sngl(cvc))/var12*min(1.0,(var13-sngl(mtime))/600.0)
++        if( mtime-cvlast.ge.299.9 )then
++          cvlast = mtime
++          print *,' tempestates lift: time, share of the pattern in the wind, push = ',mtime,cvc,gamm
++        endif
++        !$omp parallel do default(shared)  &
++        !$omp private(i,j,k,cvf,cvr)
++        do k=1,nk
++        do j=1,nj+1
++        do i=1,ni+1
++          if( zh(1,1,k).lt.var10 )then
++            cvf = 0.5*var9*(1.0-zh(1,1,k)/var10)*gamm
++            if( j.le.nj )then
++              cvr = ((xf(i)-cvx)**2+(yh(j)-cvy)**2)/var11**2
++              uten1(i,j,k) = uten1(i,j,k)-cvf*(xf(i)-cvx)*exp(-cvr)
++            endif
++            if( i.le.ni )then
++              cvr = ((xh(i)-cvx)**2+(yf(j)-cvy)**2)/var11**2
++              vten1(i,j,k) = vten1(i,j,k)-cvf*(yf(j)-cvy)*exp(-cvr)
++            endif
++          endif
++        enddo
++        enddo
++        enddo
++      endif
++
+       IF( iinit.eq.10 .and. mtime.lt.t2_uforce )THEN
+         ! u-forcing for squall-line initialization:
+         ! (Morrison et al, 2015, JAS, pg 315)

@@ -301,6 +301,72 @@ Share of the points at cloud base that deliver in the Texas run at 15 min, by di
 
 **What this says about where to release.** In a mature storm, release at cloud base on the inflow side of the strongest updraft, 1 to 2.5 km out; the strongest updraft itself is only slightly slower. In a decaying storm, the strongest base updraft is the wrong place, and the inflow flank 2.5 to 4 km out is the right one. This is one sounding, one trigger, and one model at coarse resolution. tempestates's ranking is right about time and roughly right about the area, wrong about the side, and wrong once the storm is multicellular.
 
+### Texas evenings: the same flares in CM1 and in tempestates
+
+Nine real Texas evenings, five in summer and four in spring, in CM1 at 200 m (`tools/cm1/run_evening.sh`, inputs in `tools/cm1/evenings/`, results in `tools/cm1/results/texas-evenings/`). The storms start on heated ground with a gentle lift at low levels. Parcels let go 10 m below cloud base every 5 min, 400 m apart, stand for flares. They count as delivered when they are in cloud between −5 and −18 °C within 30 min. In tempestates the same evening gets its sounding, its wind, and one storm with the median peak and radius of the simulated updrafts; it moves with the wind 3 km up and pulses as in the app. Every updraft that reaches 3 km above cloud base with 5 m/s or more is used, 1063 updraft-minutes in all.
+
+**Close to the updraft it holds.** Share delivered from within 1 km:
+
+| Evening | CM1 | tempestates |
+|---|---|---|
+| summer-22 | 7 % | 5 % |
+| summer-00 | 4 % | 0 % |
+| summer-02 | 35 % | 56 % |
+| summer-06 | 0 % | 0 % |
+| summer-10 | 53 % | 62 % |
+| spring-03 | 0 % | 0 % |
+| spring-05 | 63 % | 54 % |
+| spring-07 | 12 % | 0 % |
+| spring-12 | 15 % | 9 % |
+| Mean | 21 % | 21 % |
+
+The typical miss is 7 points and the correlation 0.94. Four earlier storms, three started with an artificial push and one on heated ground without the lift, are an independent check: correlation 0.90, but a miss of 15 points, all of it too much delivery (47 against 31 %).
+
+**Further out it delivers too much, on the inflow side.** Mean over the nine evenings, CM1 / tempestates:
+
+| Distance, km | Inflow side | Far side | The other two |
+|---|---|---|---|
+| 0 to 0.5 | 33 / 24 % | 25 / 19 % | 29 / 22 % |
+| 0.5 to 1 | 23 / 26 % | 17 / 16 % | 17 / 20 % |
+| 1 to 1.5 | 16 / 27 % | 11 / 10 % | 10 / 18 % |
+| 1.5 to 2 | 12 / 26 % | 6 / 4 % | 7 / 14 % |
+| 2 to 3 | 11 / 23 % | 2 / 0 % | 4 / 8 % |
+| 3 to 4 | 10 / 20 % | 0 / 0 % | 3 / 3 % |
+
+CM1 agrees that the inflow side is the better one, and more so with distance. tempestates is about twice as generous there, because its updraft is still there when a distant flare arrives.
+
+**What each missing piece does** (`score_evenings.py`; within 1 km, CM1 21 %):
+
+| Change in tempestates | Delivered | Typical miss |
+|---|---|---|
+| None: the app's storm with the evening's strength and width | 21 % | 7 |
+| No pulses | 28 % | 10 |
+| A pulse every 5 min, falling to 65 % | 23 % | 7 |
+| The updraft lives 24 min / 15 min | 5 / 2 % | 16 / 20 |
+| A steady downdraft 1.2 km away, 12 m/s (as `v1-texas-downdraft`) | 5 % | 16 |
+| A steady downdraft 1 km away, 4 m/s | 8 % | 13 |
+| The storm moves as the simulated updrafts did | 21 % | 19 |
+| The app's typical storm on every evening (12 m/s, 0.8 km) | 6 % | 15 |
+
+- **Pulses stay.** They bring the model closer, and their timing hardly matters.
+- **No downdraft or shorter life was added.** Both occur in CM1, but as a steady column and a single life cycle they make the match worse. In CM1 new updrafts follow the old ones and downdrafts come and go.
+- **Motion.** The simulated updrafts drift with the wind near cloud base (within about 2.5 m/s of it, against 5.4 m/s from the wind at 3 km), but an engine storm that moves that way misses by 19 points. Why is not settled: the plume leaves the low levels soon, and one long-lived column may stand in for a row of updrafts that the storm keeps making. The app's rule stays.
+- **The evening's own storm matters most.** The typical storm misses by twice as much as the evening's strength and width do.
+
+**What the simulated updrafts look like** (`evenings.py`, from 30 min):
+
+| Quantity | CM1 | In tempestates |
+|---|---|---|
+| Median peak of the deep updrafts, by evening | 11 to 24 m/s | 8, 12 and 20 m/s |
+| Radius 3 km above cloud base, by evening | 0.5 to 1.2 km | 0.8 km (0.6 narrow) |
+| Life of an updraft at cloud base | 3 to 5 min; 7 to 9 min for those above 8 m/s (4.4 min near Houston, `mckeown2026drafts`) | steady |
+| Time between pulses; lull | 5 min (4 to 7); 0.75 of the peak | 8 min; 0.4 |
+| Lean along the shear | median 0.14 m per m; 0.38 at the strongest shear (0.0066 s⁻¹), −0.15 to 0.14 below 0.002 s⁻¹ | none |
+| Downdraft of 3 m/s or more within 3 km, 2 km above cloud base | next to 84 to 100 % of updrafts, about 1 km away, 4 m/s, on no fixed side | only in the downdraft scenario |
+| The same at cloud base | 8 to 84 %, 1.5 to 2.7 km away | only in the downdraft scenario |
+
+**How far to trust it.** CM1 is a model too. The nine evenings were picked out of 23 because they made the most lasting storms in 400 m trials. The lift was on until the end of every run, so they do not show that a storm lasts by itself. Even a 250 m grid makes too few downdrafts, and too narrow ones (`wang2022grayzone`), so real storms may lose more than CM1 says. tempestates was given the strength and width of the simulated updrafts, which nobody knows beforehand on a real evening. Eight changes were tried on nine evenings, so small differences between them mean nothing.
+
 ## Downdraft, outflow pool, and sinks
 
 | Check | Test | Result |

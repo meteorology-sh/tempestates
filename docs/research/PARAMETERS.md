@@ -97,7 +97,7 @@ Heights from 250 m above cloud base. Above a ratio of 3 the wind is too weak to 
 
 **Limits.** Two storms, one sounding, one model at 500 m spacing. The share scatters widely from core to core.
 
-**Why the updraft does not lean.** Wind shear above about 0.003 s⁻¹ tilts a growing cloud (`damiani2005horizontal`), which 13 % of the summer evenings and 64 % of the spring ones below exceed. The measured shares above already count the lean: what the simulated cores followed by leaning does not blow the plume out of them. A leaning axis on top would count it twice. What the upright column gets wrong is where the plume is aloft, off by the lean. No source in Oracle gives the angle for a Texas storm, and the same Wyoming clouds had thermals that leaned against the shear, so no angle was made up.
+**Why the updraft does not lean.** Wind shear above about 0.003 s⁻¹ tilts a growing cloud (`damiani2005horizontal`), which 13 % of the summer evenings and 64 % of the spring ones below exceed. The measured shares above already count the lean: what the simulated cores followed by leaning does not blow the plume out of them. A leaning axis on top would count it twice. What the upright column gets wrong is where the plume is aloft, off by the lean. No source in Oracle gives the angle for a Texas storm, and the same Wyoming clouds had thermals that leaned against the shear, so no angle was made up. In nine simulated Texas storms (VALIDATION.md, Texas evenings) the axis leaned with the shear by a median of 0.14 m per m of height: −0.15 to 0.14 below 0.002 s⁻¹, and 0.38 at 0.0066 s⁻¹, more than a kilometre between cloud base and 3 km above it.
 
 ## Downdraft, outflow pool, and sinks (`storm.downdraft`, examples `v1-wk82-downdraft`, `v1-texas-downdraft` and `sweep-v1-wk82-downdraft`)
 
@@ -125,6 +125,8 @@ Optional. A second Gaussian column with the opposite sign, `w = -w_max · exp(-(
 | Ahead | 63 % | 66 % |
 
 Its outflow spreads over the ground and pushes the air under the updraft away from it. A flare at the updraft's edge on the far side is pushed out; lit under the core it still gets in.
+
+**Why only one scenario has it.** In nine simulated Texas storms nearly every updraft had a downdraft of about 4 m/s some 1 km away higher up, on no fixed side. Giving the engine's storm a steady one made its deliveries worse, not better: 5 to 8 % from within 1 km against 21 % in CM1 and 21 % without it (VALIDATION.md, Texas evenings). So the scenario shows a strong case, not the usual one.
 
 ## Updraft base (`storm.base`)
 
@@ -261,6 +263,7 @@ With no preferred side the four rows would be 39, 39, 11 and 11 %.
 | Stationary drone: under the core / 1 km ahead | 17 / 23 % | 0 to 51 / 0 to 74 % | |
 
 - **Knowing the inflow side matters as much as anything about the storm.** One kilometre out on that side is as good as under the core; one kilometre straight ahead costs more than half of the delivery.
+- **A cloud model agrees on the side.** In nine simulated Texas storms, flares lit 1 to 4 km out on the inflow side delivered 10 to 16 %, on the far side 0 to 11 % (VALIDATION.md, Texas evenings). The engine gives about twice too much there.
 - **A stationary drone does worse on real evenings** (17 to 23 % against 32 %). In the scenarios' one-direction wind it does as well or better, because the storm passes straight over it.
 - **The strength of the updraft and its pulses matter most.** Pulses halve the delivery of the same peak speed. Before #63 the updraft was even and weaker (9.1 m/s), and the share was 48 %. How far the updraft falls between two pulses is the least known number here.
 - **Spring is harder.** In April and May the typical storm delivers 12 % under the core (35 % with an even updraft) and the strong one 42 %. The wind changes faster with height then: on 64 % of those evenings the shear exceeds the 0.003 s⁻¹ at which clouds lean. The loss already counts the lean (The wind around the updraft, above), but only as measured in two simulated summer storms.
